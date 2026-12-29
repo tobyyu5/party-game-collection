@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;600;700;800;900&display=swap');
 /* Homepage v2 — Traditional Chinese first, quiet line-art collection */
 .home-v2 .desktop-nav a,.home-v2 .nav-profile{font-size:11px;letter-spacing:.04em}
 .home-v2 .hero-v1 h1{font-family:"Noto Sans TC","DM Sans",sans-serif;letter-spacing:-.07em}
@@ -118,7 +119,7 @@
 }
 
 /* Three-font system: handwritten display, clean Traditional Chinese body, Latin UI */
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;600;700;800;900&display=swap');
+
 .home-v2{font-family:"Noto Sans TC",sans-serif}
 .home-v2 .hero-v1 h1,
 .home-v2 .games-v1 .section-heading h2,
@@ -154,4 +155,93 @@
  .home-v2 .game-icon{width:132px;height:112px}
  .home-v2 .game-card-v1 h3{font-size:17px}
  .home-v2 .hero-v1 h1{font-size:clamp(42px,11.5vw,60px)}
+}
+
+/* Approved overview composition — implemented as responsive live homepage */
+.home-v2{max-width:1240px;margin:0 auto;padding:0 38px;background:#f7f3ea}
+.home-v2 .topbar{min-height:76px;border-bottom:1px solid #d7d0bc;display:flex;align-items:center;gap:22px}
+.home-v2 .brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.home-v2 .brand-symbol{width:30px;height:30px}
+.home-v2 .brand-name{font-size:19px;font-weight:800;letter-spacing:.025em;color:#242424}
+.home-v2 .brand-by{font-family:"LXGW WenKai TC",serif;font-size:16px;font-weight:700;color:#777d68;margin-left:2px}
+.home-v2 .desktop-nav{display:flex;gap:28px;margin-left:auto}
+.home-v2 .desktop-nav a{font-size:13px;color:#242424;text-decoration:none}
+.home-v2 .nav-profile{border-radius:30px;background:#777d68;color:#fff;padding:10px 17px}
+.home-v2 .hero-v1{display:grid;grid-template-columns:.85fr 1.15fr;align-items:center;gap:30px;min-height:480px;padding:44px 18px 36px}
+.home-v2 .hero-copy{position:relative;z-index:4}
+.home-v2 .hero-v1 .eyebrow{font-size:13px;letter-spacing:.12em;color:#777d68;font-weight:700;margin-bottom:20px}
+.home-v2 .hero-v1 h1{font-family:"LXGW WenKai TC",serif;font-size:clamp(48px,5.5vw,72px);font-weight:700;letter-spacing:-.06em;line-height:1.2;color:#242424}
+.home-v2 .hero-v1 h1 em{color:#777d68;font-style:normal}
+.home-v2 .hero-description{font-size:15px;line-height:2.1;color:#6f7068;margin-top:22px}
+.home-v2 .primary-link{display:inline-flex;align-items:center;gap:24px;background:#777d68;color:white;border-radius:13px;padding:15px 22px;margin-top:24px;text-decoration:none;font-family:"Noto Sans TC",sans-serif;font-size:14px}
+.home-v2 .hero-footnote{font-size:11px;color:#8b897d;margin-top:24px}
+.home-v2 .hero-illustration{position:relative;width:100%;height:365px;border-radius:48% 52% 45% 55% / 50% 46% 54% 50%;background:#e8e5d7;overflow:hidden}
+.home-v2 .hero-sun{position:absolute;width:270px;height:270px;border-radius:50%;background:#d6d6b4;right:14%;top:10%}
+.home-v2 .hero-loop{position:absolute;border:1px solid #aaa995;border-radius:50%;width:340px;height:190px;left:12%;top:30%;transform:rotate(-18deg)}
+.home-v2 .hero-loop.loop-b{transform:rotate(28deg);left:18%;top:23%}
+.home-v2 .hero-mascots{width:min(86%,400px);top:43%;left:50%;transform:translate(-50%,-50%)}
+.home-v2 .hero-question{bottom:42px;left:50%;font-size:20px;background:#d9c89e;border:2px solid #242424;border-radius:12px;padding:10px 22px;box-shadow:3px 4px 0 #242424}
+.home-v2 .hero-caption{bottom:13px;font-size:9px}
+.home-v2 .games-section{padding:25px 0 65px}
+.home-v2 .section-heading{display:flex;align-items:end;gap:24px;margin-bottom:25px}
+.home-v2 .section-heading h2{font-family:"LXGW WenKai TC",serif;font-size:38px;font-weight:700;letter-spacing:-.04em}
+.home-v2 .section-heading h2 span{color:#777d68}
+.home-v2 .section-aside{border-left:1px solid #777d68;padding-left:22px;font-size:12px;line-height:1.9;color:#6f7068}
+.home-v2 .game-grid-v1{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.home-v2 .game-card-v1{position:relative;min-height:300px;border:1.5px solid #ded6c0;border-radius:20px;background:#fbf7ed;padding:12px 13px 15px;overflow:hidden;box-shadow:0 2px 0 rgba(48,43,30,.025);transition:transform .2s ease,box-shadow .2s ease}
+.home-v2 .game-card-v1:hover{transform:translateY(-4px);box-shadow:0 10px 25px rgba(48,43,30,.08)}
+.home-v2 .card-top{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.home-v2 .game-number{font-family:"DM Sans",sans-serif;font-size:9px;letter-spacing:.1em;color:#8a877a}
+.home-v2 .status{background:#e8e6d9;color:#6d735d;border-radius:20px;padding:4px 8px;font-size:9px}
+.home-v2 .game-art{height:160px;margin:7px -13px 7px;background:#e8e7d9!important;display:grid;place-items:center}
+.home-v2 .tone-sand .game-art{background:#eee6d5!important}
+.home-v2 .tone-sage .game-art{background:#e2e6d8!important}
+.home-v2 .tone-clay .game-art{background:#eee1d7!important}
+.home-v2 .tone-mist .game-art{background:#e5e8e3!important}
+.home-v2 .tone-gold .game-art{background:#f0e8d3!important}
+.home-v2 .tone-stone .game-art{background:#e8e5dc!important}
+.home-v2 .tone-dark .game-art{background:#e5e5d9!important}
+.home-v2 .game-icon{width:165px;height:140px;color:#242424}
+.home-v2 .game-english{font-family:"DM Sans",sans-serif;font-size:9px;letter-spacing:.07em;color:#777d68;margin-bottom:4px}
+.home-v2 .game-card-v1 h3{font-family:"LXGW WenKai TC",serif;font-size:18px;line-height:1.35;color:#242424}
+.home-v2 .game-card-v1 .game-description{font-family:"Noto Sans TC",sans-serif;font-size:11px;color:#77766e;line-height:1.7;margin-top:6px}
+.home-v2 .card-arrow{position:absolute;right:14px;bottom:13px;color:#242424;font-size:17px}
+.home-v2 .featured-game{background:#e7e5d8;border-color:#d2c8ac}
+.home-v2 .featured-game .game-art{background:#dfe2d3!important}
+.home-v2 .featured-game .game-english{color:#777d68}
+.home-v2 .featured-game h3{font-size:20px}
+.home-v2 .club-note{margin:0 -38px;padding:50px 60px;background:#777d68;color:#f7f3ea;display:flex;align-items:center;gap:28px}
+.home-v2 .club-note h2{font-family:"LXGW WenKai TC",serif;font-size:32px;line-height:1.4}
+.home-v2 .club-note p:not(.eyebrow){font-size:12px;line-height:1.9}
+.home-v2 .club-note>a{margin-left:auto;color:#fff;text-decoration:none;border-bottom:1px solid #d8c7a0;padding-bottom:6px;white-space:nowrap}
+.home-v2 .footer-v1{padding:24px 0;display:flex;justify-content:center;align-items:center;gap:28px;font-size:11px;color:#777d68}
+.home-v2 .footer-brand{display:flex;align-items:center;gap:8px;font-weight:700;color:#242424}
+.home-v2 .footer-brand .brand-symbol{width:24px;height:24px}
+@media(max-width:760px){
+ .home-v2{padding:0 20px}
+ .home-v2 .topbar{min-height:65px}
+ .home-v2 .brand-name{font-size:15px}
+ .home-v2 .brand-by{font-size:13px}
+ .home-v2 .desktop-nav{display:none}
+ .home-v2 .nav-profile{margin-left:auto}
+ .home-v2 .hero-v1{grid-template-columns:1fr;gap:24px;padding:34px 0 30px;min-height:auto}
+ .home-v2 .hero-v1 h1{font-size:clamp(43px,11vw,60px)}
+ .home-v2 .hero-description{font-size:14px;margin-top:15px}
+ .home-v2 .hero-illustration{height:275px;grid-row:1}
+ .home-v2 .hero-copy{grid-row:2}
+ .home-v2 .hero-mascots{width:270px}
+ .home-v2 .hero-question{font-size:17px;bottom:34px}
+ .home-v2 .section-heading{display:block}
+ .home-v2 .section-heading h2{font-size:31px}
+ .home-v2 .section-aside{border:0;padding:8px 0 0;font-size:11px}
+ .home-v2 .game-grid-v1{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ .home-v2 .game-card-v1{min-height:260px;padding:9px 9px 13px;border-radius:15px}
+ .home-v2 .game-art{height:120px;margin:6px -9px}
+ .home-v2 .game-icon{width:128px;height:110px}
+ .home-v2 .game-card-v1 h3{font-size:16px}
+ .home-v2 .game-card-v1 .game-description{font-size:10px}
+ .home-v2 .club-note{margin:0 -20px;padding:34px 22px;display:block}
+ .home-v2 .club-note h2{font-size:27px}
+ .home-v2 .club-note>a{display:inline-block;margin:20px 0 0}
+ .home-v2 .footer-v1{flex-wrap:wrap;gap:12px;font-size:9px}
 }
