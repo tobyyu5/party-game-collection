@@ -1,108 +1,39 @@
 const games = [
-  { number: "01", slug: "most-likely", title: "誰最有可能？", en: "MOST LIKELY TO", description: "用投票選出最符合題目的人。", status: "可遊玩", kind: "vote", tone: "olive" },
-  { number: "02", slug: "undercover", title: "臥底就在我們之中", en: "UNDERCOVER", description: "找出藏在人群裡的那個人。", status: "即將推出", kind: "undercover", tone: "sand" },
-  { number: "03", slug: "fate-wheel", title: "命運轉盤", en: "FATE WHEEL", description: "轉動轉盤，交給命運決定下一步。", status: "即將推出", kind: "wheel", tone: "sage" },
-  { number: "04", slug: "broken-telephone", title: "崩壞傳聲筒", en: "BROKEN TELEPHONE", description: "一句話傳下去，最後會變成什麼？", status: "即將推出", kind: "telephone", tone: "clay" },
-  { number: "05", slug: "know-me", title: "你真的認識我嗎？", en: "HOW WELL DO YOU KNOW ME", description: "看看彼此到底有多了解。", status: "即將推出", kind: "know", tone: "mist" },
-  { number: "06", slug: "reaction-test", title: "反應力大考驗", en: "REACTION TEST", description: "比比看誰的反應最快。", status: "即將推出", kind: "reaction", tone: "gold" },
-  { number: "07", slug: "whodunit", title: "誰是兇手？", en: "WHODUNIT", description: "觀察線索，找出事件真相。", status: "即將推出", kind: "detective", tone: "stone" },
-  { number: "08", slug: "ranking-chaos", title: "排名大亂鬥", en: "RANKING CHAOS", description: "排出你的名次，看看大家合不合拍。", status: "即將推出", kind: "ranking", tone: "sage" },
-  { number: "09", slug: "music-quiz", title: "音樂搶答王", en: "MUSIC QUIZ", description: "聽前奏、猜歌名，搶先答對。", status: "即將推出", kind: "music", tone: "clay" },
-  { number: "10", slug: "secret-mission", title: "秘密任務", en: "SECRET MISSION", description: "不露痕跡地完成你的隱藏任務。", status: "即將推出", kind: "secret", tone: "mist" },
-  { number: "11", slug: "time-bomb", title: "炸彈派對", en: "TIME BOMB PARTY", description: "傳遞倒數中的炸彈，別讓它在你手上爆炸。", status: "經典遊戲", kind: "bomb", tone: "dark", featured: true },
+ {number:"01",slug:"most-likely",title:"誰最有可能？",en:"WHO'S MOST LIKELY?",description:"用投票選出最符合題目的人。",status:"可遊玩",kind:"vote",tone:"olive"},
+ {number:"02",slug:"undercover",title:"臥底就在我們之中",en:"UNDERCOVER",description:"找出藏在人群裡的那個人。",status:"即將推出",kind:"undercover",tone:"sand"},
+ {number:"03",slug:"fate-wheel",title:"命運轉盤",en:"FATE WHEEL",description:"轉動轉盤，交給命運決定下一步。",status:"即將推出",kind:"wheel",tone:"sage"},
+ {number:"04",slug:"broken-telephone",title:"崩壞傳聲筒",en:"BROKEN TELEPHONE",description:"一句話傳下去，最後會變成什麼？",status:"即將推出",kind:"telephone",tone:"clay"},
+ {number:"05",slug:"know-me",title:"你真的認識我嗎？",en:"HOW WELL DO YOU KNOW ME",description:"看看彼此到底有多了解。",status:"即將推出",kind:"know",tone:"mist"},
+ {number:"06",slug:"reaction-test",title:"反應力大考驗",en:"REACTION TEST",description:"比比看誰的反應最快。",status:"即將推出",kind:"reaction",tone:"gold"},
+ {number:"07",slug:"whodunit",title:"誰是兇手？",en:"WHODUNIT",description:"觀察線索，找出事件真相。",status:"即將推出",kind:"detective",tone:"stone"},
+ {number:"08",slug:"ranking-chaos",title:"排名大亂鬥",en:"RANKING CHAOS",description:"排出你的名次，看看大家合不合拍。",status:"即將推出",kind:"ranking",tone:"sage"},
+ {number:"09",slug:"music-quiz",title:"音樂搶答王",en:"MUSIC QUIZ",description:"聽前奏、猜歌名，搶先答對。",status:"即將推出",kind:"music",tone:"clay"},
+ {number:"10",slug:"secret-mission",title:"秘密任務",en:"SECRET MISSION",description:"不露痕跡地完成你的隱藏任務。",status:"即將推出",kind:"secret",tone:"mist"},
+ {number:"11",slug:"炸彈派對",title:"炸彈派對",en:"TIME BOMB PARTY",description:"傳遞倒數中的炸彈，別讓它在你手上爆炸。",status:"經典遊戲",kind:"bomb",tone:"dark",featured:true},
 ];
-
-function BrandMark() {
-  return (
-    <svg viewBox="0 0 48 48" role="img" aria-label="Party Game Club" className="brand-symbol">
-      <rect x="2" y="2" width="44" height="44" rx="15" fill="currentColor" />
-      <path d="M14 25.5 24 12l10 13.5-10 10.5-10-10.5Z" fill="#F6F4EF" />
-      <circle cx="24" cy="25" r="4.2" fill="#777D68" />
-    </svg>
-  );
+function BrandMark(){return <svg viewBox="0 0 48 48" className="brand-symbol" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="15" fill="currentColor"/><path d="M14 25.5 24 12l10 13.5-10 10.5-10-10.5Z" fill="#F6F4EF"/><circle cx="24" cy="25" r="4.2" fill="#777D68"/></svg>}
+function GameIcon({kind}:{kind:string}){
+ const line={fill:"none",stroke:"currentColor",strokeWidth:4,strokeLinecap:"round" as const,strokeLinejoin:"round" as const};
+ return <svg className="game-icon" viewBox="0 0 220 180" fill="none" aria-hidden="true">
+  <path d="M34 130C12 98 29 44 74 32c42-12 82 4 106 34 21 27 13 69-17 87-36 21-105 11-129-23Z" stroke="currentColor" strokeOpacity=".16" strokeWidth="2" strokeDasharray="5 8"/>
+  {kind==="vote"&&<g {...line}><path d="M69 47h78a9 9 0 0 1 9 9v91H60V56a9 9 0 0 1 9-9Z"/><path d="M82 35h52M80 91l20 20 39-43"/><path d="M49 119c-18-4-24 13-14 24 8 9 20 7 27 1M158 118c18-7 29 9 20 22-7 10-19 10-28 3"/></g>}
+  {kind==="undercover"&&<g {...line}><path d="M59 145V88c0-31 22-54 51-54s51 23 51 54v57"/><path d="M77 86c9-9 20-13 33-13s24 4 33 13"/><path d="M91 105h1m36 0h1M98 125c8 7 17 7 25 0"/><path d="m160 38 17 17-17 17-17-17z" fill="#D8C7A0" strokeWidth="3"/></g>}
+  {kind==="wheel"&&<g {...line}><circle cx="110" cy="91" r="61"/><path d="M110 30v122M49 91h122M67 48l86 86M153 48l-86 86"/><circle cx="110" cy="91" r="11" fill="#D8C7A0"/><path d="m99 21 11-15 11 15" strokeWidth="5"/></g>}
+  {kind==="telephone"&&<g {...line}><path d="M62 54c-14 7-18 27-14 51 4 23 15 34 27 28l20-12-12-20-18 9M158 54c14 7 18 27 14 51-4 23-15 34-27 28l-20-12 12-20 18 9"/><path d="M84 62c15-13 37-13 52 0M84 112c15 13 37 13 52 0"/><path d="M99 82h1m20 0h1"/></g>}
+  {kind==="know"&&<g {...line}><path d="M110 146 55 96C17 59 72 18 110 57c38-39 93 2 55 39z" fill="#D8C7A0" fillOpacity=".48"/><path d="M87 87h1m44 0h1M96 108c9 8 19 8 28 0"/></g>}
+  {kind==="reaction"&&<g {...line}><path d="m124 17-64 87h43l-7 60 67-96h-45z" fill="#D8C7A0" strokeWidth="4"/><path d="m40 48 8 8m-8 0 8-8m126 65 8 8m-8 0 8-8"/></g>}
+  {kind==="detective"&&<g {...line}><circle cx="96" cy="82" r="43"/><path d="m128 114 39 39"/><path d="M63 66c17-18 45-22 66-10" /><path d="M80 85h1m31 0h1"/><path d="m61 35 69 0 15 18H46z" fill="#D8C7A0"/></g>}
+  {kind==="ranking"&&<g {...line}><path d="M47 44h126M47 90h126M47 136h126"/><circle cx="68" cy="44" r="15" fill="#D8C7A0"/><circle cx="110" cy="90" r="15" fill="#D8C7A0"/><circle cx="151" cy="136" r="15" fill="#D8C7A0"/><path d="M68 37v14m-7-7h14M103 90h14"/></g>}
+  {kind==="music"&&<g {...line}><path d="M126 34v82c0 14-12 24-27 24-13 0-23-8-23-18s10-18 23-18c11 0 20 5 27 12"/><path d="m126 34 42-10v83"/><path d="M168 107c0 13-11 22-25 22-13 0-23-7-23-17"/></g>}
+  {kind==="secret"&&<g {...line}><rect x="55" y="38" width="110" height="108" rx="14"/><path d="M77 69h62M77 91h43"/><path d="m104 119 13 13 28-31"/><circle cx="159" cy="39" r="17" fill="#D8C7A0"/></g>}
+  {kind==="bomb"&&<g {...line}><circle cx="105" cy="100" r="47" fill="#D8C7A0" fillOpacity=".65"/><path d="M104 53c-2-17 9-30 24-33 12-2 22 5 24 17"/><path d="m148 35 15-13M103 74v29l20 12"/><path d="M61 67 48 54M145 132l14 14"/></g>}
+ </svg>
 }
-
-function GameIcon({ kind }: { kind: string }) {
-  const common = { fill: "none", stroke: "currentColor", strokeWidth: 2.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  return (
-    <svg className="game-icon" viewBox="0 0 160 140" aria-hidden="true">
-      <circle className="icon-halo" cx="80" cy="70" r="53" fill="none" stroke="currentColor" strokeOpacity=".22" strokeWidth="1.2" strokeDasharray="3 6" />
-      {kind === "vote" && <g {...common}><path d="M49 42h62v72H49z" /><path d="m64 77 11 11 23-27" /><path d="M61 28h38M68 18h24" /><path d="M111 95h17M119 87v16" /></g>}
-      {kind === "undercover" && <g {...common}><path d="M43 111V75c0-21 15-37 37-37s37 16 37 37v36" /><path d="M55 70c8-8 17-12 25-12s17 4 25 12" /><path d="M63 83h.1M97 83h.1M69 99c7 6 15 6 22 0" /><path d="m119 31 8 8-8 8-8-8z" /></g>}
-      {kind === "wheel" && <g {...common}><circle cx="80" cy="72" r="48" /><path d="M80 24v96M32 72h96M46 38l68 68M114 38l-68 68" /><circle cx="80" cy="72" r="9" /><path d="m71 20 9-12 9 12" /></g>}
-      {kind === "telephone" && <g {...common}><path d="M45 42c-9 8-9 48 0 56 8 8 18 1 23-6l-12-15-10 5M115 42c9 8 9 48 0 56-8 8-18 1-23-6l12-15 10 5" /><path d="M65 55c10-8 20-8 30 0M65 85c10 8 20 8 30 0" /></g>}
-      {kind === "know" && <g {...common}><path d="M80 113 42 78C14 50 54 23 80 51c26-28 66-1 38 27z" /><path d="M61 76h.1M99 76h.1M69 91c7 6 15 6 22 0" /></g>}
-      {kind === "reaction" && <g {...common}><path d="m88 15-42 61h29l-4 49 43-69H85z" /><circle cx="31" cy="42" r="5" /><circle cx="128" cy="100" r="5" /></g>}
-      {kind === "detective" && <g {...common}><circle cx="70" cy="62" r="33" /><path d="m95 87 31 31" /><path d="M48 55c12-13 30-17 45-8" /><path d="M55 71h.1M82 71h.1" /><path d="m48 26 44 0 12 14H37z" /></g>}
-      {kind === "ranking" && <g {...common}><path d="M39 35h82M39 70h82M39 105h82" /><circle cx="53" cy="35" r="12" /><circle cx="80" cy="70" r="12" /><circle cx="107" cy="105" r="12" /><path d="M53 29v12M47 35h12M74 64h12M101 99h12" /></g>}
-      {kind === "music" && <g {...common}><path d="M91 28v67c0 10-9 17-20 17-10 0-17-6-17-14s7-14 17-14c8 0 14 3 20 8" /><path d="m91 28 31-8v67" /><path d="M122 87c0 9-8 16-18 16-9 0-16-5-16-12" /></g>}
-      {kind === "secret" && <g {...common}><rect x="40" y="35" width="80" height="72" rx="8" /><path d="M57 58h45M57 75h30" /><path d="m91 92 9 9 19-22" /><circle cx="111" cy="35" r="14" /></g>}
-      {kind === "bomb" && <g {...common}><circle cx="77" cy="78" r="37" /><path d="M77 41c-2-12 7-22 18-24 9-2 16 4 18 12" /><path d="m109 24 10-9M76 57v24l16 10" /><path d="M48 48 39 39M111 98l10 10" /></g>}
-    </svg>
-  );
-}
-
-export default function Home() {
-  return (
-    <main className="page-shell home-v1 home-v2">
-      <nav className="topbar">
-        <a className="brand" href="/" aria-label="PARTY GAME CLUB 首頁">
-          <BrandMark />
-          <span className="brand-name">PARTY GAME <b>CLUB</b></span>
-        </a>
-        <div className="desktop-nav">
-          <a href="#games">遊戲收藏</a>
-          <a href="#how-to-play">怎麼玩</a>
-          <a href="#about">關於我們</a>
-        </div>
-        <a className="nav-profile" href="/profile" aria-label="玩家個人頁"><span>玩家專區</span><span className="profile-dot">↗</span></a>
-      </nav>
-
-      <section className="hero hero-v1">
-        <div className="hero-copy">
-          <p className="eyebrow"><span className="eyebrow-line" /> 為每一次相聚而設計</p>
-          <h1>聚在一起，<br /><em>玩出好時光。</em></h1>
-          <p className="hero-description">從破冰、猜心到派對挑戰，<br />挑一款遊戲，讓今晚多一點笑聲。</p>
-          <a className="primary-link" href="#games">探索所有遊戲 <span aria-hidden="true">↘</span></a>
-          <p className="hero-footnote">11 款派對遊戲 <span>·</span> 為朋友相聚而生</p>
-        </div>
-        <div className="hero-art hero-illustration" aria-label="派對遊戲主視覺">
-          <div className="hero-sun" />
-          <div className="hero-loop loop-a" /><div className="hero-loop loop-b" />
-          <div className="hero-tile tile-back"><span>一起</span><b>開玩</b></div>
-          <div className="hero-tile tile-front"><span className="tile-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5v38M5 24h38M10.5 10.5l27 27m0-27-27 27" /></svg></span><b>今晚<br />玩點<br />不一樣</b><small>PARTY GAME CLUB</small></div>
-          <span className="hero-spark spark-a" aria-hidden="true"></span><span className="hero-spark spark-b" aria-hidden="true"></span><span className="hero-spark spark-c" aria-hidden="true"></span>
-        </div>
-      </section>
-
-      <section className="games-section games-v1" id="games">
-        <div className="section-heading">
-          <div><p className="eyebrow">遊戲收藏 · 11 款精選</p><h2>今晚玩哪一款<span>？</span></h2></div>
-          <p className="section-aside">每一款遊戲，都是聚會的新話題。<br />Find a game. Make a memory.</p>
-        </div>
-        <div className="game-grid game-grid-v1">
-          {games.map((game) => (
-            <a href={`/games/${game.slug}`} className={`game-card game-card-v1 tone-${game.tone} ${game.featured ? "featured-game" : ""}`} key={game.number}>
-              <div className="card-top"><span className="game-number">遊戲 {game.number}</span><span className="status">{game.status}</span></div>
-              <div className="game-art"><GameIcon kind={game.kind} /></div>
-              <div className="card-copy"><p className="game-english">{game.en}</p><h3>{game.title}</h3><p className="game-description">{game.description}</p></div>
-              <span className="card-arrow" aria-hidden="true">↗</span>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      <section className="club-note" id="how-to-play">
-        <div className="club-note-mark"><BrandMark /></div>
-        <div><p className="eyebrow">為每一次相聚而存在</p><h2>少一點滑手機，<br /><em>多一點一起玩。</em></h2><p>不用複雜準備。找幾個朋友、選一款遊戲，讓聚會自然熱鬧起來。</p></div>
-        <a href="#games">挑選你的遊戲 ↗</a>
-      </section>
-
-      <footer className="footer footer-v1" id="about">
-        <div className="footer-brand"><BrandMark /><span>PARTY GAME CLUB</span></div>
-        <span>相聚 · 開玩 · 再來一次</span>
-        <span>DESIGNED & CURATED BY 晨</span>
-      </footer>
-    </main>
-  );
-}
+export default function Home(){return <main className="page-shell home-v1 home-v2">
+ <nav className="topbar"><a className="brand" href="/" aria-label="PARTY GAME CLUB 首頁"><BrandMark/><span className="brand-name">PARTY GAME <b>CLUB</b></span></a><div className="desktop-nav"><a href="#games">遊戲收藏</a><a href="#how-to-play">玩法介紹</a><a href="#about">關於我們</a></div><a className="nav-profile" href="/profile"><span>玩家專區</span><span className="profile-dot">↗</span></a></nav>
+ <section className="hero hero-v1"><div className="hero-copy"><p className="eyebrow"><span className="eyebrow-line"/>為每一次相聚而設計</p><h1>聚在一起，<br/><em>玩出好時光。</em></h1><p className="hero-description">從破冰、猜心到派對挑戰，<br/>挑一款遊戲，讓今晚多一點笑聲。</p><a className="primary-link" href="#games">探索所有遊戲 <span>↘</span></a><p className="hero-footnote">11 款派對遊戲 <span>·</span> 為朋友相聚而生</p></div>
+ <div className="hero-art hero-illustration"><div className="hero-sun"/><div className="hero-loop loop-a"/><div className="hero-loop loop-b"/><div className="hero-mascots"><svg viewBox="0 0 330 250" aria-hidden="true"><g fill="#F6F4EF" stroke="#242424" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"><path d="M50 188c-30-8-38-42-22-66 11-16 31-22 48-14 4-36 37-59 73-48 19-6 47 6 54 29 32-6 60 16 60 47 24 7 31 40 13 58-20 20-190 24-226-6Z"/><path d="M85 106c-8-36 15-62 41-63 21 0 34 17 32 36-2 17-17 29-37 29"/><path d="M180 91c-2-32 18-53 42-48 19 4 25 25 16 41-6 11-18 15-31 14"/></g><g fill="#242424"><ellipse cx="102" cy="113" rx="5" ry="9"/><ellipse cx="132" cy="113" rx="5" ry="9"/><ellipse cx="199" cy="113" rx="5" ry="9"/><ellipse cx="225" cy="113" rx="5" ry="9"/></g><path d="M112 137c10 9 19 9 28 0M207 137c8 8 16 8 23 0" stroke="#242424" strokeWidth="4" strokeLinecap="round" fill="none"/><path d="m122 42-8-28 25 13 17-25 11 33" fill="#D8C7A0" stroke="#242424" strokeWidth="4" strokeLinejoin="round"/></svg></div><div className="hero-question">誰最有可能？</div><span className="hero-caption">一群朋友 · 一場遊戲 · 很多笑聲</span></div></section>
+ <section className="games-section games-v1" id="games"><div className="section-heading"><div><p className="eyebrow">遊戲收藏 · 11 款精選</p><h2>今晚玩哪一款<span>？</span></h2></div><p className="section-aside">每一款遊戲，都是聚會的新話題。<br/>Find a game. Make a memory.</p></div><div className="game-grid game-grid-v1">{games.map(game=><a href={`/games/${game.slug}`} className={`game-card game-card-v1 tone-${game.tone} ${game.featured?"featured-game":""}`} key={game.number}><div className="card-top"><span className="game-number">遊戲 {game.number}</span><span className="status">{game.status}</span></div><div className="game-art"><GameIcon kind={game.kind}/></div><div className="card-copy"><p className="game-english">{game.en}</p><h3>{game.title}</h3><p className="game-description">{game.description}</p></div><span className="card-arrow">↗</span></a>)}</div></section>
+ <section className="club-note" id="how-to-play"><div className="club-note-mark"><BrandMark/></div><div><p className="eyebrow">為每一次相聚而存在</p><h2>少一點滑手機，<br/><em>多一點一起玩。</em></h2><p>不用複雜準備。找幾個朋友、選一款遊戲，讓聚會自然熱鬧起來。</p></div><a href="#games">挑選你的遊戲 ↗</a></section>
+ <footer className="footer footer-v1" id="about"><div className="footer-brand"><BrandMark/><span>PARTY GAME CLUB</span></div><span>相聚 · 開玩 · 再來一次</span><span>DESIGNED & CURATED BY 晨</span></footer>
+ </main>}
