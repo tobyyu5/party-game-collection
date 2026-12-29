@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "一起玩｜Party Game Collection",
-  description: "把朋友聚在一起的派對遊戲收藏。",
+  title: "PARTY GAME CLUB｜Gather. Play. Repeat.",
+  description: "為每一次相聚，創造值得記住的時刻。探索朋友聚會的派對遊戲收藏。",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
