@@ -13,20 +13,22 @@ const games = [
 ];
 function BrandMark(){return <svg viewBox="0 0 48 48" className="brand-symbol" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="15" fill="currentColor"/><path d="M14 25.5 24 12l10 13.5-10 10.5-10-10.5Z" fill="#F6F4EF"/><circle cx="24" cy="25" r="4.2" fill="#777D68"/></svg>}
 function GameIcon({kind}:{kind:string}){
- const line={fill:"none",stroke:"currentColor",strokeWidth:4,strokeLinecap:"round" as const,strokeLinejoin:"round" as const};
- return <svg className="game-icon" viewBox="0 0 220 180" fill="none" aria-hidden="true">
-  <path d="M34 130C12 98 29 44 74 32c42-12 82 4 106 34 21 27 13 69-17 87-36 21-105 11-129-23Z" stroke="currentColor" strokeOpacity=".16" strokeWidth="2" strokeDasharray="5 8"/>
-  {kind==="vote"&&<g {...line}><path d="M69 47h78a9 9 0 0 1 9 9v91H60V56a9 9 0 0 1 9-9Z"/><path d="M82 35h52M80 91l20 20 39-43"/><path d="M49 119c-18-4-24 13-14 24 8 9 20 7 27 1M158 118c18-7 29 9 20 22-7 10-19 10-28 3"/></g>}
-  {kind==="undercover"&&<g {...line}><path d="M59 145V88c0-31 22-54 51-54s51 23 51 54v57"/><path d="M77 86c9-9 20-13 33-13s24 4 33 13"/><path d="M91 105h1m36 0h1M98 125c8 7 17 7 25 0"/><path d="m160 38 17 17-17 17-17-17z" fill="#D8C7A0" strokeWidth="3"/></g>}
-  {kind==="wheel"&&<g {...line}><circle cx="110" cy="91" r="61"/><path d="M110 30v122M49 91h122M67 48l86 86M153 48l-86 86"/><circle cx="110" cy="91" r="11" fill="#D8C7A0"/><path d="m99 21 11-15 11 15" strokeWidth="5"/></g>}
-  {kind==="telephone"&&<g {...line}><path d="M62 54c-14 7-18 27-14 51 4 23 15 34 27 28l20-12-12-20-18 9M158 54c14 7 18 27 14 51-4 23-15 34-27 28l-20-12 12-20 18 9"/><path d="M84 62c15-13 37-13 52 0M84 112c15 13 37 13 52 0"/><path d="M99 82h1m20 0h1"/></g>}
-  {kind==="know"&&<g {...line}><path d="M110 146 55 96C17 59 72 18 110 57c38-39 93 2 55 39z" fill="#D8C7A0" fillOpacity=".48"/><path d="M87 87h1m44 0h1M96 108c9 8 19 8 28 0"/></g>}
-  {kind==="reaction"&&<g {...line}><path d="m124 17-64 87h43l-7 60 67-96h-45z" fill="#D8C7A0" strokeWidth="4"/><path d="m40 48 8 8m-8 0 8-8m126 65 8 8m-8 0 8-8"/></g>}
-  {kind==="detective"&&<g {...line}><circle cx="96" cy="82" r="43"/><path d="m128 114 39 39"/><path d="M63 66c17-18 45-22 66-10" /><path d="M80 85h1m31 0h1"/><path d="m61 35 69 0 15 18H46z" fill="#D8C7A0"/></g>}
-  {kind==="ranking"&&<g {...line}><path d="M47 44h126M47 90h126M47 136h126"/><circle cx="68" cy="44" r="15" fill="#D8C7A0"/><circle cx="110" cy="90" r="15" fill="#D8C7A0"/><circle cx="151" cy="136" r="15" fill="#D8C7A0"/><path d="M68 37v14m-7-7h14M103 90h14"/></g>}
-  {kind==="music"&&<g {...line}><path d="M126 34v82c0 14-12 24-27 24-13 0-23-8-23-18s10-18 23-18c11 0 20 5 27 12"/><path d="m126 34 42-10v83"/><path d="M168 107c0 13-11 22-25 22-13 0-23-7-23-17"/></g>}
-  {kind==="secret"&&<g {...line}><rect x="55" y="38" width="110" height="108" rx="14"/><path d="M77 69h62M77 91h43"/><path d="m104 119 13 13 28-31"/><circle cx="159" cy="39" r="17" fill="#D8C7A0"/></g>}
-  {kind==="bomb"&&<g {...line}><circle cx="105" cy="100" r="47" fill="#D8C7A0" fillOpacity=".65"/><path d="M104 53c-2-17 9-30 24-33 12-2 22 5 24 17"/><path d="m148 35 15-13M103 74v29l20 12"/><path d="M61 67 48 54M145 132l14 14"/></g>}
+ const base={stroke:"#242424",strokeWidth:5,strokeLinecap:"round" as const,strokeLinejoin:"round" as const};
+ return <svg className="game-icon" viewBox="0 0 220 180" aria-hidden="true">
+  <g {...base} fill="#F6F4EF">
+  {kind==="vote"&&<><path d="M72 37h77q10 0 10 10v104H61V47q0-10 11-10Z" fill="#F7F2E7"/><path d="m83 93 19 19 39-43" fill="none"/><path d="M85 27h52" fill="none"/><path d="M45 113c-18-7-28 13-17 27 9 11 24 10 32 1M161 119c18-12 33 4 25 20-6 13-22 16-33 7" fill="#DDE1D2"/><circle cx="42" cy="93" r="4" fill="#242424" stroke="none"/><path d="m172 47 8-13 8 13" fill="#E7B94D"/></>}
+  {kind==="undercover"&&<><path d="M58 146V88c0-32 22-55 52-55s52 23 52 55v58" fill="#E8E1D0"/><path d="m58 75 27-31 25 9 27-15 25 28" fill="#C9B48C"/><path d="M85 101h1m49 0h1M99 124q11 8 22 0" fill="none"/><path d="m161 39 18 17-18 17-18-17z" fill="#D9C7A0"/></>}
+  {kind==="wheel"&&<><circle cx="110" cy="92" r="61" fill="#F5F0E5"/><path d="M110 31v122M49 92h122M67 49l86 86M153 49l-86 86" fill="none"/><path d="M110 31a61 61 0 0 1 61 61h-61Z" fill="#DDE1D2" stroke="none"/><path d="M110 92h61a61 61 0 0 1-61 61Z" fill="#E8D7B6" stroke="none"/><circle cx="110" cy="92" r="10" fill="#E7B94D"/><path d="m100 20 10-14 10 14" fill="#E7B94D"/></>}
+  {kind==="telephone"&&<><path d="M61 51q-20 13-12 58 6 33 29 25l19-12-12-20-19 10M159 51q20 13 12 58-6 33-29 25l-19-12 12-20 19 10" fill="#E8DED2"/><path d="M84 68q26-22 52 0M89 115q21 17 42 0" fill="none"/><path d="m101 87 1 1m18-1 1 1" fill="none"/><path d="m178 45 9-12 9 12" fill="#E7B94D"/></>}
+  {kind==="know"&&<><path d="M110 148 55 96C16 58 72 17 110 58c38-41 94 0 55 38Z" fill="#D8C7A0"/><path d="M86 89h1m45 0h1M96 111q14 12 28 0" fill="none"/><path d="m39 61-10-10m150 10 10-10" fill="none"/></>}
+  {kind==="reaction"&&<><path d="m124 18-65 88h44l-8 58 68-98h-45z" fill="#E7B94D"/><path d="m40 46 8 9m-8 0 8-9m126 69 8 9m-8 0 8-9" fill="none"/></>}
+  {kind==="detective"&&<><circle cx="98" cy="88" r="43" fill="#F4EFE4"/><path d="m129 119 39 39" fill="none"/><path d="M62 62q36-35 76-4l-8 13H54Z" fill="#C9B48C"/><path d="M82 91h1m29 0h1M91 108q9 8 18 0" fill="none"/><circle cx="97" cy="88" r="20" fill="#DDE1D2" fillOpacity=".45"/></>}
+  {kind==="ranking"&&<><path d="M48 44h124M48 90h124M48 136h124" fill="none"/><circle cx="68" cy="44" r="16" fill="#E7B94D"/><circle cx="110" cy="90" r="16" fill="#DDE1D2"/><circle cx="152" cy="136" r="16" fill="#D8C7A0"/><path d="M68 36v16m-8-8h16M103 90h14" fill="none"/></>}
+  {kind==="music"&&<><path d="M126 31v83q0 23-25 23-23 0-23-18 0-18 23-18 14 0 25 11" fill="#D8C7A0"/><path d="m126 31 43-10v83" fill="none"/><path d="M169 104q0 24-25 24-23 0-23-18" fill="#DDE1D2"/><path d="m46 53 8-13 8 13m-8-20v-9" fill="none"/></>}
+  {kind==="secret"&&<><rect x="55" y="38" width="110" height="108" rx="15" fill="#F6F1E6"/><path d="M78 68h62M78 91h44" fill="none"/><path d="m102 119 14 13 28-31" fill="none"/><circle cx="160" cy="39" r="17" fill="#E7B94D"/></>}
+  {kind==="bomb"&&<><circle cx="105" cy="101" r="48" fill="#DDE1D2"/><path d="M104 53q-2-21 20-28 16-4 24 11" fill="none"/><path d="m147 35 17-16" fill="none"/><path d="M105 77v25l19 12" fill="none"/><path d="m53 65-12-12m111 91 12 12" fill="none"/><circle cx="91" cy="95" r="3" fill="#242424" stroke="none"/><circle cx="119" cy="95" r="3" fill="#242424" stroke="none"/><path d="M95 115q10 8 20 0" fill="none"/></>}
+  </g>
+  <g fill="none" stroke="#E7B94D" strokeWidth="5" strokeLinecap="round"><path d="m34 40 5-9m10 15 8-6"/></g>
  </svg>
 }
 export default function Home(){return <main className="page-shell home-v1 home-v2">
