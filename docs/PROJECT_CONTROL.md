@@ -24,8 +24,8 @@ This is the handoff document for continuing work across sessions. Read this file
 
 These are the agreed direction, not proof that services have already been provisioned or connected.
 
-## Ten-game collection
-All ten game routes and individual specification documents have been scaffolded. See `docs/GAME_BACKLOG.md` for current status and links. Games 02–10 have placeholder entry pages only; their mechanics remain unconfirmed and must be discussed with the user before implementation. Game 01 has a local UI prototype only, not real multiplayer.
+## Game collection
+The original ten game routes and individual specification documents have been scaffolded. Game 11, Time Bomb Party, has been added from the recovered legacy repository `tobyyu5/Time-bomb`. Its original `index2.html` is preserved at `public/time-bomb/index.html` and displayed through `/games/time-bomb`. This keeps the legacy implementation isolated from the Next.js app while making it part of the collection. The legacy app uses Firebase Realtime Database REST/SSE plus BroadcastChannel; this is separate from the planned shared Supabase platform. See `docs/GAME_BACKLOG.md` for current status. Games 02–10 remain placeholders; Game 01 remains a local UI prototype.
 
 ## Voting behavior already discussed
 For games that use player voting, the agreed default is:
@@ -40,11 +40,12 @@ For games that use player voting, the agreed default is:
 ## Current milestone sequence
 1. [x] Commit and maintain the project control documents.
 2. [x] Scaffold the Next.js application.
-3. [x] Establish the shared home page and ten game entry routes.
-4. [x] Create individual specification records for all ten games.
-5. [ ] Confirm rules and detailed interaction flows game by game.
-6. [ ] Connect Supabase when the data model and realtime needs are ready.
-7. [ ] Deploy through Vercel and verify the public URL.
+3. [x] Establish the shared home page and ten original game entry routes.
+4. [x] Integrate the recovered Time Bomb Party legacy app as Game 11.
+5. [x] Create individual specification records for all ten original games.
+6. [ ] Confirm rules and detailed interaction flows game by game.
+7. [ ] Connect Supabase when the data model and realtime needs are ready.
+8. [ ] Deploy through Vercel and verify the public URL.
 
 ## Guardrails
 - Do not claim a feature, deployment, database, or integration works until it has been tested.
