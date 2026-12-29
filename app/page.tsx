@@ -26,7 +26,7 @@ function GameIcon({ kind }: { kind: string }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 2.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg className="game-icon" viewBox="0 0 160 140" aria-hidden="true">
-      <circle className="icon-halo" cx="80" cy="70" r="53" />
+      <circle className="icon-halo" cx="80" cy="70" r="53" fill="none" stroke="currentColor" strokeOpacity=".22" strokeWidth="1.2" strokeDasharray="3 6" />
       {kind === "vote" && <g {...common}><path d="M49 42h62v72H49z" /><path d="m64 77 11 11 23-27" /><path d="M61 28h38M68 18h24" /><path d="M111 95h17M119 87v16" /></g>}
       {kind === "undercover" && <g {...common}><path d="M43 111V75c0-21 15-37 37-37s37 16 37 37v36" /><path d="M55 70c8-8 17-12 25-12s17 4 25 12" /><path d="M63 83h.1M97 83h.1M69 99c7 6 15 6 22 0" /><path d="m119 31 8 8-8 8-8-8z" /></g>}
       {kind === "wheel" && <g {...common}><circle cx="80" cy="72" r="48" /><path d="M80 24v96M32 72h96M46 38l68 68M114 38l-68 68" /><circle cx="80" cy="72" r="9" /><path d="m71 20 9-12 9 12" /></g>}
@@ -70,8 +70,8 @@ export default function Home() {
           <div className="hero-sun" />
           <div className="hero-loop loop-a" /><div className="hero-loop loop-b" />
           <div className="hero-tile tile-back"><span>一起</span><b>開玩</b></div>
-          <div className="hero-tile tile-front"><span className="tile-star">✳</span><b>今晚<br />玩點<br />不一樣</b><small>PARTY GAME CLUB</small></div>
-          <span className="hero-spark spark-a">✦</span><span className="hero-spark spark-b">✳</span><span className="hero-spark spark-c">●</span>
+          <div className="hero-tile tile-front"><span className="tile-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5v38M5 24h38M10.5 10.5l27 27m0-27-27 27" /></svg></span><b>今晚<br />玩點<br />不一樣</b><small>PARTY GAME CLUB</small></div>
+          <span className="hero-spark spark-a" aria-hidden="true"></span><span className="hero-spark spark-b" aria-hidden="true"></span><span className="hero-spark spark-c" aria-hidden="true"></span>
         </div>
       </section>
 
