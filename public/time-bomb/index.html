@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TIME BOMB PARTY 2.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Noto+Sans+TC:wght@400;600;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+      margin: 0;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes pulse-danger {
+      0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.35); border-color: rgba(239, 68, 68, 0.8); }
+      50% { box-shadow: 0 0 55px rgba(239, 68, 68, 0.75); border-color: rgba(248, 113, 113, 1); }
+    }
+    .danger-pulse {
+      animation: pulse-danger 0.8s infinite;
+    }
+    .big-timer {
+      font-size: clamp(4.5rem, 19vw, 18rem);
+      line-height: 0.95;
+      letter-spacing: -0.04em;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="app" class="flex-1 flex flex-col"></div>
+
+  <script>
+    // ====== Firebase 雲端即時資料庫設定 ======
+    const FIREBASE_BASE = "https://time-boon-default-rtdb.firebaseio.com";
+
+    // ====== 音效引擎 (Web Audio API) ======
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playBeep(freq = 880, duration = 0.08, type = 'sine', volume = 0.12) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(volume, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playExplosion() {
+      if (!soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(30, ctx.currentTime + 0.65);
+        gain.gain.setValueAtTime(0.4, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.7);
+      } catch (e) {}
+    }
+
+    // ====== 遊戲狀態與模式 ======
+    const MODES = [
+      { id: 'accumulation', name: '累進制', sub: '目標秒數內累積，超過即引爆懲罰', defaultTarget: 10 },
+      { id: 'classic', name: '簡單倒數', sub: '固定秒數歸零即爆炸', defaultTarget: 15 },
+      { id: 'random', name: '隨機炸彈', sub: '系統隨機決定倒數時間', defaultTarget: 12 },
+      { id: 'fate', name: '命運炸彈', sub: '含加減秒與指定接手事件', defaultTarget: 15 },
+      { id: 'survival', name: '生存淘汰', sub: '爆炸者淘汰直到最後一人', defaultTarget: 10 },
+      { id: 'sudden', name: '極限挑戰', sub: '每輪時間越來越短', defaultTarget: 8 },
+    ];
+
+    const params = new URLSearchParams(window.location.search);
+    const initialRoom = params.get('room') || String(Math.floor(1000 + Math.random() * 9000));
+    const initialRole = params.get('role') || 'home'; // home | display | controller
+
+    const state = {
+      room: initialRoom,
+      role: initialRole,
+      mode: 'accumulation',
+      targetSec: 10,
+      round: 1,
+      holderIndex: 0,
+      players: ['玩家 01', '玩家 02', '玩家 03', '玩家 04'],
+      running: false,
+      exploded: false,
+      accumulatedMs: 0,
+      startedAt: null,
+      lastLapMs: 0,
+      statusText: '等待開始',
+      hideChrome: false,
+      updatedAt: 0,
+      cloudConnected: false,
+    };
+
+    const roomUrl = () => `${FIREBASE_BASE}/rooms/${state.room}.json`;
+    const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('tbp_' + state.room) : null;
+
+    // 寫入雲端與本機
+    async function syncOut() {
+      state.updatedAt = Date.now();
+      const payload = {
+        mode: state.mode,
+        targetSec: state.targetSec,
+        round: state.round,
+        holderIndex: state.holderIndex,
+        players: state.players,
+        running: state.running,
+        exploded: state.exploded,
+        accumulatedMs: state.accumulatedMs,
+        startedAt: state.startedAt,
+        lastLapMs: state.lastLapMs,
+        statusText: state.statusText,
+        updatedAt: state.updatedAt,
+      };
+      if (channel) channel.postMessage({ type: 'SYNC', payload });
+      try {
+        await fetch(roomUrl(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        state.cloudConnected = true;
+      } catch (e) {
+        state.cloudConnected = false;
+      }
+    }
+
+    function applyIncoming(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      if (payload.updatedAt && payload.updatedAt <= state.updatedAt) return;
+      const prevExploded = state.exploded;
+      const prevRunning = state.running;
+      state.mode = payload.mode ?? state.mode;
+      state.targetSec = payload.targetSec ?? state.targetSec;
+      state.round = payload.round ?? state.round;
+      state.holderIndex = payload.holderIndex ?? state.holderIndex;
+      if (Array.isArray(payload.players)) state.players = payload.players;
+      state.running = Boolean(payload.running);
+      state.exploded = Boolean(payload.exploded);
+      state.accumulatedMs = Number(payload.accumulatedMs) || 0;
+      state.startedAt = payload.startedAt || null;
+      state.lastLapMs = Number(payload.lastLapMs) || 0;
+      state.statusText = payload.statusText || state.statusText;
+      state.updatedAt = payload.updatedAt || Date.now();
+      state.cloudConnected = true;
+
+      if (!prevRunning && state.running) playBeep(980, 0.08, 'sine', 0.14);
+      if (!prevExploded && state.exploded) playExplosion();
+      render();
+    }
+
+    if (channel) {
+      channel.onmessage = (e) => {
+        if (e.data && e.data.type === 'SYNC') applyIncoming(e.data.payload);
+      };
+    }
+
+    // 啟動 Firebase SSE 即時監聽 + 備援輪詢
+    function startCloudListener() {
+      // 首次拉取
+      fetch(roomUrl())
+        .then(r => r.json())
+        .then(data => {
+          state.cloudConnected = true;
+          if (data) applyIncoming(data);
+        })
+        .catch(() => { state.cloudConnected = false; });
+
+      // SSE 即時推播（毫秒級同步）
+      if (typeof EventSource !== 'undefined') {
+        try {
+          const es = new EventSource(roomUrl());
+          es.addEventListener('put', (e) => {
+            try {
+              const msg = JSON.parse(e.data);
+              if (msg && msg.data) applyIncoming(msg.data);
+            } catch (err) {}
+          });
+          es.addEventListener('patch', (e) => {
+            try {
+              const msg = JSON.parse(e.data);
+              if (msg && msg.data) applyIncoming({ ...state, ...msg.data });
+            } catch (err) {}
+          });
+          es.onopen = () => { state.cloudConnected = true; };
+        } catch (err) {}
+      }
+
+      // 備援每 1 秒拉取一次（防止 iOS Safari 鎖屏喚醒後斷線）
+      setInterval(() => {
+        fetch(roomUrl())
+          .then(r => r.json())
+          .then(data => {
+            if (!state.cloudConnected) { state.cloudConnected = true; render(); }
+            if (data) applyIncoming(data);
+          })
+          .catch(() => {});
+      }, 1000);
+    }
+
+    startCloudListener();
+
+    function getCurrentElapsedMs() {
+      if (!state.running || !state.startedAt) return state.accumulatedMs;
+      return state.accumulatedMs + Math.max(0, Date.now() - state.startedAt);
+    }
+
+    function getDisplayMs() {
+      const elapsed = getCurrentElapsedMs();
+      if (state.mode === 'accumulation') return elapsed;
+      return Math.max(0, state.targetSec * 1000 - elapsed);
+    }
+
+    function formatTime(ms) {
+      const safe = Math.max(0, ms);
+      const sec = Math.floor(safe / 1000);
+      const cs = Math.floor((safe % 1000) / 10);
+      return `${String(sec).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+    }
+
+    // ====== 核心操作 ======
+    function toggleTimer() {
+      getAudioCtx();
+      if (state.exploded) {
+        resetRound(true);
+        return;
+      }
+
+      if (!state.running) {
+        state.running = true;
+        state.startedAt = Date.now();
+        state.statusText = '計時進行中...';
+        playBeep(980, 0.09, 'sine', 0.15);
+      } else {
+        const nowElapsed = getCurrentElapsedMs();
+        state.lastLapMs = nowElapsed - state.accumulatedMs;
+        state.accumulatedMs = nowElapsed;
+        state.running = false;
+        state.startedAt = null;
+
+        if (state.mode === 'accumulation') {
+          if (state.accumulatedMs > state.targetSec * 1000) {
+            state.exploded = true;
+            state.statusText = `爆炸！${state.players[state.holderIndex]} 超過目標時間`;
+            playExplosion();
+          } else {
+            const remain = Math.max(0, state.targetSec * 1000 - state.accumulatedMs);
+            state.statusText = `安全過關！剩餘 ${formatTime(remain)} 秒`;
+            state.holderIndex = (state.holderIndex + 1) % state.players.length;
+            playBeep(660, 0.12, 'triangle', 0.12);
+          }
+        } else {
+          if (state.accumulatedMs >= state.targetSec * 1000) {
+            state.exploded = true;
+            state.statusText = `爆炸！${state.players[state.holderIndex]} 中獎`;
+            playExplosion();
+          } else {
+            state.statusText = '已暫停，準備換下一位';
+            state.holderIndex = (state.holderIndex + 1) % state.players.length;
+            playBeep(660, 0.12, 'triangle', 0.12);
+          }
+        }
+      }
+      syncOut();
+      render();
+    }
+
+    function resetRound(nextRound = false) {
+      state.running = false;
+      state.exploded = false;
+      state.accumulatedMs = 0;
+      state.startedAt = null;
+      state.lastLapMs = 0;
+      if (nextRound) {
+        state.round += 1;
+        state.holderIndex = (state.holderIndex + 1) % state.players.length;
+        if (state.mode === 'random') {
+          state.targetSec = Math.floor(Math.random() * 11) + 6;
+        } else if (state.mode === 'sudden') {
+          state.targetSec = Math.max(4, state.targetSec - 1);
+        }
+      }
+      state.statusText = '準備開始';
+      syncOut();
+      render();
+    }
+
+    function setRole(role) {
+      state.role = role;
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', state.room);
+      url.searchParams.set('role', role);
+      window.history.replaceState({}, '', url);
+      render();
+    }
+
+    function copyLink(role) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', state.room);
+      url.searchParams.set('role', role);
+      navigator.clipboard.writeText(url.toString()).then(() => {
+        alert(`已複製 ${role === 'display' ? 'iPad 顯示端' : 'iPhone 遙控端'} 連結！`);
+      });
+    }
+
+    // 60fps 計時更新
+    setInterval(() => {
+      if (state.running && !state.exploded) {
+        const elapsed = getCurrentElapsedMs();
+        if (elapsed >= state.targetSec * 1000 && state.mode !== 'accumulation') {
+          state.accumulatedMs = state.targetSec * 1000;
+          state.running = false;
+          state.startedAt = null;
+          state.exploded = true;
+          state.statusText = `BOOM！${state.players[state.holderIndex]} 爆炸了`;
+          playExplosion();
+          syncOut();
+          render();
+          return;
+        }
+        const timerEl = document.getElementById('display-timer');
+        const barEl = document.getElementById('display-bar');
+        if (timerEl) {
+          timerEl.textContent = formatTime(getDisplayMs());
+          const ratio = Math.min(1, elapsed / (state.targetSec * 1000));
+          if (barEl) barEl.style.width = `${ratio * 100}%`;
+          if (elapsed > state.targetSec * 1000 && state.mode === 'accumulation') {
+            timerEl.classList.add('text-red-500');
+          }
+        }
+      }
+    }, 33);
+
+    // ====== 畫面渲染 ======
+    function render() {
+      const app = document.getElementById('app');
+      const syncBadge = `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold ${state.cloudConnected ? 'text-emerald-400' : 'text-amber-400'}">
+        <span class="w-2 h-2 rounded-full ${state.cloudConnected ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
+        ${state.cloudConnected ? '雲端已連線' : '連線中...'}
+      </span>`;
+
+      if (state.role === 'home') {
+        app.innerHTML = `
+          <div class="max-w-xl mx-auto w-full px-5 py-10 flex flex-col gap-6">
+            <div class="text-center space-y-2">
+              <div class="flex items-center justify-center gap-2">
+                <div class="inline-block px-3 py-1 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold tracking-widest">
+                  ROOM ${state.room}
+                </div>
+                ${syncBadge}
+              </div>
+              <h1 class="text-4xl font-black tracking-tight">TIME BOMB <span class="text-red-500">2.0</span></h1>
+              <p class="text-zinc-400 text-sm">iPad 橫放大字顯示 × iPhone 純盲按遙控器</p>
+            </div>
+
+            <div class="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-5 space-y-4">
+              <div>
+                <label class="text-xs text-zinc-400 font-bold">選擇模式</label>
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                  ${MODES.map(m => `
+                    <button onclick="state.mode='${m.id}'; state.targetSec=${m.defaultTarget}; syncOut(); render();"
+                      class="text-left p-3 rounded-xl border transition ${state.mode === m.id ? 'bg-red-500/20 border-red-500 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-400'}">
+                      <div class="font-bold text-sm">${m.name}</div>
+                      <div class="text-[11px] opacity-75 mt-0.5">${m.sub}</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-4 pt-2 border-t border-zinc-800">
+                <label class="text-sm font-bold text-zinc-300">目標秒數 (秒)</label>
+                <input type="number" min="3" max="120" value="${state.targetSec}"
+                  onchange="state.targetSec = Math.max(3, Number(this.value) || 10); syncOut();"
+                  class="w-24 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-center font-mono-num font-bold text-lg" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3">
+              <button onclick="setRole('display')"
+                class="w-full py-4 rounded-2xl bg-zinc-100 text-zinc-950 font-black text-lg active:scale-[0.98] transition">
+                進入 iPad 大螢幕顯示端（橫放）
+              </button>
+              <button onclick="setRole('controller')"
+                class="w-full py-4 rounded-2xl bg-red-600 text-white font-black text-lg active:scale-[0.98] transition shadow-lg shadow-red-600/30">
+                進入 iPhone 盲按遙控端（隱藏秒數）
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <button onclick="copyLink('display')" class="py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300">複製 iPad 連結</button>
+              <button onclick="copyLink('controller')" class="py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300">複製 iPhone 連結</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // ====== iPad 橫放大字顯示端 ======
+      if (state.role === 'display') {
+        const modeObj = MODES.find(m => m.id === state.mode) || MODES[0];
+        const ratio = Math.min(1, getCurrentElapsedMs() / (state.targetSec * 1000));
+        app.innerHTML = `
+          <div class="flex-1 flex flex-col justify-between p-4 md:p-6 min-h-screen ${state.exploded ? 'bg-red-950/60' : 'bg-zinc-950'}">
+            ${!state.hideChrome ? `
+              <div class="flex items-center justify-between gap-2 text-xs md:text-sm">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button onclick="setRole('home')" class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300">返回</button>
+                  <span class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 font-bold text-zinc-200">${modeObj.name}｜目標 ${state.targetSec}.00s</span>
+                  <span class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400">ROOM ${state.room}</span>
+                  ${syncBadge}
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="soundEnabled=!soundEnabled; render();" class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800">${soundEnabled ? '🔊 音效開' : '🔇 靜音'}</button>
+                  <button onclick="state.hideChrome=true; render();" class="px-3 py-1.5 rounded-lg bg-zinc-800 text-white font-bold">隱藏列</button>
+                </div>
+              </div>
+            ` : `
+              <button onclick="state.hideChrome=false; render();" class="fixed top-3 right-3 z-50 px-3 py-1.5 rounded-full bg-zinc-900/70 border border-zinc-700 text-xs text-zinc-300">顯示操作列</button>
+            `}
+
+            <div class="flex-1 flex flex-col items-center justify-center my-2">
+              <div class="text-red-400 font-bold tracking-[0.25em] text-sm md:text-lg mb-2">
+                ROUND ${String(state.round).padStart(2, '0')} · ${state.exploded ? 'BOOM!' : (state.running ? 'RUNNING' : 'READY')}
+              </div>
+              <div id="display-timer" class="font-mono-num font-extrabold big-timer ${state.exploded ? 'text-red-500' : 'text-white'}">
+                ${formatTime(getDisplayMs())}
+              </div>
+              <div class="mt-4 text-base md:text-xl font-bold ${state.exploded ? 'text-red-300' : 'text-zinc-300'}">
+                ${state.statusText}
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div class="w-full h-3 md:h-4 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800">
+                <div id="display-bar" class="h-full ${state.exploded ? 'bg-red-500' : 'bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500'} transition-all duration-75" style="width:${ratio * 100}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-xs md:text-sm text-zinc-400">
+                <span>目前持有：<strong class="text-white text-base">${state.players[state.holderIndex]}</strong></span>
+                ${!state.hideChrome ? `<button onclick="resetRound(false)" class="px-4 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold">重置本輪</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // ====== iPhone 純盲按遙控端（完全不顯示秒數與進度條） ======
+      app.innerHTML = `
+        <div class="flex-1 flex flex-col justify-between p-6 min-h-screen bg-zinc-950">
+          <div class="flex items-center justify-between text-xs">
+            <button onclick="setRole('home')" class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400">返回</button>
+            <div class="flex items-center gap-2">
+              ${syncBadge}
+              <span class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400">ROOM ${state.room}</span>
+            </div>
+          </div>
+
+          <div class="flex-1 flex flex-col items-center justify-center gap-6">
+            <div class="text-center">
+              <div class="text-zinc-500 text-xs font-bold tracking-widest">CURRENT HOLDER</div>
+              <div class="text-3xl font-black text-white mt-1">${state.players[state.holderIndex]}</div>
+            </div>
+
+            <button onclick="toggleTimer()"
+              class="w-64 h-64 rounded-full font-black text-4xl tracking-wider border-4 transition active:scale-95 flex flex-col items-center justify-center gap-2
+              ${state.exploded
+                ? 'bg-red-600 border-red-300 text-white shadow-[0_0_60px_rgba(220,38,38,0.6)]'
+                : state.running
+                  ? 'bg-amber-500 border-amber-200 text-zinc-950 danger-pulse'
+                  : 'bg-emerald-500 border-emerald-200 text-zinc-950 shadow-[0_0_40px_rgba(16,185,129,0.35)]'}">
+              <span>${state.exploded ? '下一輪' : (state.running ? '暫停' : '開始')}</span>
+              <span class="text-xs font-bold opacity-80 tracking-widest">
+                ${state.exploded ? 'NEXT ROUND' : (state.running ? 'STOP' : 'START')}
+              </span>
+            </button>
+          </div>
+
+          <div class="text-center text-xs text-zinc-600">
+            此畫面已隱藏所有秒數與進度條
+          </div>
+        </div>
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>
