@@ -3,9 +3,11 @@
 Notable project changes are recorded here.
 
 ## 2026-12-30
-
 - Added the initial project entry point and control documentation.
 - Recorded the agreed Next.js, Vercel, Supabase, and GitHub direction.
 - Documented mobile-first, multiplayer, persistence, maintainability, and portability requirements.
 - Recorded the agreed default voting behavior.
-- Left first-game selection open rather than assuming a choice.
+- Created dedicated route scaffolds and specification documents for Games 02–10.
+- Updated the home page to list all ten planned games.
+- Expanded the game backlog to track all ten games and distinguish scaffolding from completed gameplay.
+- Kept unconfirmed game rules explicitly open rather than inventing mechanics.
