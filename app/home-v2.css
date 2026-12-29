@@ -1,0 +1,41 @@
+/* Homepage v2 — Traditional Chinese first, quiet line-art collection */
+.home-v2 .desktop-nav a,.home-v2 .nav-profile{font-size:11px;letter-spacing:.04em}
+.home-v2 .hero-v1 h1{font-family:"Noto Sans TC","DM Sans",sans-serif;letter-spacing:-.07em}
+.home-v2 .hero-v1 .hero-description{font-family:"Noto Sans TC",sans-serif}
+.home-v2 .hero-footnote{letter-spacing:.08em}
+.home-v2 .games-v1 .section-heading h2{font-family:"Noto Sans TC",sans-serif;font-weight:600;letter-spacing:-.06em}
+.home-v2 .section-aside{font-family:"Noto Sans TC",sans-serif}
+.home-v2 .game-card-v1{background:#eeece5;border-color:#e3dfd5;min-height:330px}
+.home-v2 .game-art{height:166px;margin:12px -17px 15px;display:grid;place-items:center;position:relative}
+.home-v2 .tone-olive .game-art{background:#e4e7dd}
+.home-v2 .tone-sand .game-art{background:#eae5d9}
+.home-v2 .tone-sage .game-art{background:#dfe4d9}
+.home-v2 .tone-clay .game-art{background:#eaded6}
+.home-v2 .tone-mist .game-art{background:#e1e5e4}
+.home-v2 .tone-gold .game-art{background:#eee7d5}
+.home-v2 .tone-stone .game-art{background:#e5e2da}
+.home-v2 .tone-dark .game-art{background:#41453e}
+.home-v2 .game-icon{width:142px;height:126px;color:#343831;position:relative;z-index:1;overflow:visible}
+.home-v2 .icon-halo{fill:none;stroke:#a6aa98;stroke-width:1.3;stroke-dasharray:3 6}
+.home-v2 .tone-clay .game-icon{color:#8c6f60}
+.home-v2 .tone-gold .game-icon{color:#9a7b3f}
+.home-v2 .tone-dark .game-icon{color:#e7dfcd}
+.home-v2 .tone-dark .icon-halo{stroke:#a9a58f}
+.home-v2 .game-english{font-size:8px;letter-spacing:.12em;color:#858777}
+.home-v2 .game-card-v1 h3{font-family:"Noto Sans TC",sans-serif;font-size:17px;font-weight:650;letter-spacing:-.035em}
+.home-v2 .game-card-v1 .game-description{font-family:"Noto Sans TC",sans-serif;font-size:11px;line-height:1.8}
+.home-v2 .game-card-v1 .status{font-family:"Noto Sans TC",sans-serif;font-size:9px;letter-spacing:0}
+.home-v2 .featured-game{background:#343831;border-color:#343831}
+.home-v2 .featured-game .game-art{background:#41453e}
+.home-v2 .featured-game .game-english{color:#d8c7a0}
+.home-v2 .featured-game h3{font-size:23px}
+.home-v2 .featured-game .game-description{color:#d4d2ca}
+.home-v2 .club-note p:not(.eyebrow){font-family:"Noto Sans TC",sans-serif}
+.home-v2 .club-note>a{font-family:"Noto Sans TC",sans-serif;font-size:10px;letter-spacing:.04em}
+.home-v2 .footer-v1{letter-spacing:.06em}
+@media(max-width:600px){
+ .home-v2 .game-card-v1{min-height:280px}
+ .home-v2 .game-art{height:122px}
+ .home-v2 .game-icon{width:116px;height:106px}
+ .home-v2 .game-card-v1 h3{font-size:15px}
+}
