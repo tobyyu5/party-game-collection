@@ -11,3 +11,5 @@ Notable project changes are recorded here.
 - Updated the home page to list all ten planned games.
 - Expanded the game backlog to track all ten games and distinguish scaffolding from completed gameplay.
 - Kept unconfirmed game rules explicitly open rather than inventing mechanics.
+
+- Recovered the original Time Bomb Party source from `tobyyu5/Time-bomb` and integrated its `index2.html` as Game 11 at `/games/time-bomb`, preserving the existing standalone implementation and Firebase-based sync.
