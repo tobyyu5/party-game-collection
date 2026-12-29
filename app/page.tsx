@@ -9,6 +9,7 @@ const games = [
   { number: "08", slug: "ranking-chaos", title: "排名大亂鬥", description: "把選項排出名次，看看大家想法有多不同。", status: "規劃中", tone: "blue" },
   { number: "09", slug: "music-quiz", title: "音樂搶答王", description: "從音樂線索中搶先猜出正確答案。", status: "規劃中", tone: "lavender" },
   { number: "10", slug: "secret-mission", title: "秘密任務", description: "在聚會過程中完成自己的隱藏任務。", status: "規劃中", tone: "peach" },
+  { number: "11", slug: "time-bomb", title: "Time Bomb Party", description: "傳遞炸彈、盲按計時，在爆炸前把緊張感傳給下一位。", status: "原版已整合", tone: "blue" },
 ];
 
 export default function Home() {
@@ -32,12 +33,12 @@ export default function Home() {
         </div>
       </section>
       <section className="games-section" id="games">
-        <div className="section-heading"><div><p className="eyebrow">THE COLLECTION · 10 GAMES</p><h2>遊戲選單<span>。</span></h2></div><p className="section-aside">挑一款遊戲，讓今晚有點不一樣。</p></div>
+        <div className="section-heading"><div><p className="eyebrow">THE COLLECTION · 11 GAMES</p><h2>遊戲選單<span>。</span></h2></div><p className="section-aside">挑一款遊戲，讓今晚有點不一樣。</p></div>
         <div className="game-grid">
           {games.map((game) => (
             <a href={`/games/${game.slug}`} className={`game-card ${game.tone}`} key={game.number}>
               <div className="card-top"><span className="game-number">{game.number} / GAME</span><span className="status">{game.status}</span></div>
-              <div className="game-symbol" aria-hidden="true">{game.number === "01" ? "◎" : game.number === "03" ? "◉" : game.number === "09" ? "♫" : "✳"}</div>
+              <div className="game-symbol" aria-hidden="true">{game.number === "01" ? "◎" : game.number === "03" ? "◉" : game.number === "09" ? "♫" : game.number === "11" ? "◷" : "✳"}</div>
               <h3>{game.title}</h3><p>{game.description}</p>
               <span className="card-arrow" aria-hidden="true">↗</span>
             </a>
