@@ -334,3 +334,9 @@
 .home-v2 .game-icon-secret{background-position:66.666% 100%}
 .home-v2 .game-icon-bomb{background-position:100% 100%}
 @media(max-width:760px){.home-v2 .hero-sprite{height:245px}.home-v2 .game-icon{height:125px}}
+
+/* Inline artwork replaces the faulty sprite sheet: all illustrations render independently */
+.home-v2 .hero-sprite{display:block;width:100%;height:100%;max-width:520px;aspect-ratio:4/3;background:none!important;position:relative;inset:auto;transform:none}
+.home-v2 .game-icon{display:block;width:min(100%,205px);height:165px;max-width:205px;background:none!important;overflow:visible;flex:none}
+.home-v2 .game-art{overflow:hidden}
+@media(max-width:760px){.home-v2 .hero-sprite{height:245px}.home-v2 .game-icon{width:min(100%,160px);height:125px}}
