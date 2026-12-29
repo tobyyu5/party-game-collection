@@ -1,6 +1,6 @@
 # Game Backlog
 
-This is the source of truth for the ten-game collection and implementation status.
+This is the source of truth for the game collection and implementation status.
 
 ## Status definitions
 - Proposed: recorded in the collection; detailed rules are not yet confirmed.
@@ -31,8 +31,10 @@ This is the source of truth for the ten-game collection and implementation statu
 | 08 | 排名大亂鬥 | Proposed | `/games/ranking-chaos` | [GAME_08_RANKING_CHAOS.md](GAME_08_RANKING_CHAOS.md) |
 | 09 | 音樂搶答王 | Proposed | `/games/music-quiz` | [GAME_09_MUSIC_QUIZ.md](GAME_09_MUSIC_QUIZ.md) |
 | 10 | 秘密任務 | Proposed | `/games/secret-mission` | [GAME_10_SECRET_MISSION.md](GAME_10_SECRET_MISSION.md) |
+| 11 | Time Bomb Party | Integrated (legacy standalone app) | `/games/time-bomb` | [GAME_11_TIME_BOMB.md](GAME_11_TIME_BOMB.md) |
 
 ## Notes
 - Games 02–10 currently have route scaffolds and initial specification records only. Their detailed mechanics are intentionally not invented.
+- Game 11 preserves the recovered `index2.html` implementation from `tobyyu5/Time-bomb` as a standalone static app embedded at `/games/time-bomb`. It includes six modes, a large display view, a blind controller view, Web Audio effects, and Firebase Realtime Database REST/SSE synchronization. This is an integration of the legacy implementation, not a rewrite into the shared platform. Production behavior still requires browser/device testing.
 - Game 01 has an interactive local UI prototype, but real multiplayer and realtime synchronization are not implemented.
 - For voting games, the current default is one vote per player per question, self-voting allowed, hidden choices until all players finish, then display counts and percentages. Highest vote wins; ties are shared. Individual games may specify different rules.
