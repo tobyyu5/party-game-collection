@@ -317,3 +317,20 @@
  .home-v2 .club-note{margin:0 -18px;padding:30px 22px}
  .home-v2 .footer-v1{margin:0 -18px;padding:20px 18px}
 }
+
+/* Actual illustration asset: one approved sprite, individually framed per game */
+.home-v2 .hero-sprite,.home-v2 .game-icon{display:block;background-image:url('/images/party-game-sprite.webp');background-repeat:no-repeat;background-size:400% 300%;background-color:transparent}
+.home-v2 .hero-sprite{width:100%;height:100%;max-width:520px;aspect-ratio:1.33;background-position:0% 0%;background-size:400% 300%;position:relative;top:auto;left:auto;transform:none}
+.home-v2 .game-icon{width:100%;height:165px;max-width:205px;background-size:400% 300%}
+.home-v2 .game-icon-vote{background-position:33.333% 0%}
+.home-v2 .game-icon-undercover{background-position:66.666% 0%}
+.home-v2 .game-icon-wheel{background-position:100% 0%}
+.home-v2 .game-icon-telephone{background-position:0% 50%}
+.home-v2 .game-icon-know{background-position:33.333% 50%}
+.home-v2 .game-icon-reaction{background-position:66.666% 50%}
+.home-v2 .game-icon-detective{background-position:100% 50%}
+.home-v2 .game-icon-ranking{background-position:0% 100%}
+.home-v2 .game-icon-music{background-position:33.333% 100%}
+.home-v2 .game-icon-secret{background-position:66.666% 100%}
+.home-v2 .game-icon-bomb{background-position:100% 100%}
+@media(max-width:760px){.home-v2 .hero-sprite{height:245px}.home-v2 .game-icon{height:125px}}
