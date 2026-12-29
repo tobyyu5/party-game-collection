@@ -32,7 +32,7 @@ function GameIcon({kind}:{kind:string}){
  </svg>
 }
 export default function Home(){return <main className="page-shell home-v1 home-v2">
- <nav className="topbar"><a className="brand" href="/" aria-label="PARTY GAME CLUB 首頁"><BrandMark/><span className="brand-name">PARTY GAME <b>CLUB</b></span><span className="brand-by">by 晨</span></a><div className="desktop-nav"><a href="#games">遊戲收藏</a><a href="#how-to-play">玩法介紹</a><a href="#about">關於我們</a></div><a className="nav-profile" href="/profile"><span>玩家專區</span><span className="profile-dot">↗</span></a></nav>
+ <nav className="topbar"><a className="brand" href="/" aria-label="PARTY GAME CLUB 首頁"><span className="brand-name">PARTY GAME CLUB</span><span className="brand-by">by 晨</span></a><div className="desktop-nav"><a className="active" href="/">首頁</a><a href="#games">所有遊戲</a><a href="#how-to-play">玩法指南</a><a href="#about">關於</a></div></nav>
  <section className="hero hero-v1"><div className="hero-copy"><p className="eyebrow"><span className="eyebrow-line"/>為每一次相聚而設計</p><h1>聚在一起，<br/><em>玩出好時光。</em></h1><p className="hero-description">從破冰、猜心到派對挑戰，<br/>挑一款遊戲，讓今晚多一點笑聲。</p><a className="primary-link" href="#games">探索所有遊戲 <span>↘</span></a><p className="hero-footnote">11 款派對遊戲 <span>·</span> 為朋友相聚而生</p></div>
  <div className="hero-art hero-illustration"><div className="hero-sun"/><div className="hero-loop loop-a"/><div className="hero-loop loop-b"/><div className="hero-mascots"><svg viewBox="0 0 520 390" aria-hidden="true">
 <g stroke="#242424" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
@@ -58,7 +58,7 @@ export default function Home(){return <main className="page-shell home-v1 home-v
 </g>
 <g fill="#E7B94D" stroke="#242424" strokeWidth="5" strokeLinejoin="round"><path d="m255 72 9-31 12 29 27-17-9 32Z"/><path d="m452 160 8-25 10 22 22-8-13 25Z"/></g>
 <g fill="none" stroke="#777D68" strokeWidth="6" strokeLinecap="round"><path d="m75 126-12-19m31 9-2-24m-42 51-23-4m405 16 12-19m14 38 21-7"/></g>
-</svg></div><div className="hero-question">誰最有可能？</div><span className="hero-caption">一群朋友 · 一場遊戲 · 很多笑聲</span></div></section>
+</svg></div><span className="hero-caption">一群朋友 · 一場遊戲 · 很多笑聲</span></div></section>
  <section className="games-section games-v1" id="games"><div className="section-heading"><div><p className="eyebrow">今晚的好玩提案</p><h2>今晚玩哪一款<span>？</span></h2></div><p className="section-aside">每一款遊戲，都是聚會的新話題。<br/>Find a game. Make a memory.</p></div><div className="game-grid game-grid-v1">{games.map(game=><a href={`/games/${game.slug}`} className={`game-card game-card-v1 tone-${game.tone} ${game.featured?"featured-game":""}`} key={game.number}><div className="card-top"><span className="game-number">遊戲 {game.number}</span><span className="status">{game.status}</span></div><div className="game-art"><GameIcon kind={game.kind}/></div><div className="card-copy"><p className="game-english">{game.en}</p><h3>{game.title}</h3><p className="game-description">{game.description}</p></div><span className="card-arrow">↗</span></a>)}</div></section>
  <section className="club-note" id="how-to-play"><div className="club-note-mark"><BrandMark/></div><div><p className="eyebrow">為每一次相聚而存在</p><h2>少一點滑手機，<br/><em>多一點一起玩。</em></h2><p>不用複雜準備。找幾個朋友、選一款遊戲，讓聚會自然熱鬧起來。</p></div><a href="#games">挑選你的遊戲 ↗</a></section>
  <footer className="footer footer-v1" id="about"><div className="footer-brand"><BrandMark/><span>PARTY GAME CLUB</span></div><span>相聚 · 開玩 · 再來一次</span><span>DESIGNED & CURATED BY 晨</span></footer>
