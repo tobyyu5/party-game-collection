@@ -21,7 +21,14 @@ This is the source of truth for game selection and implementation status.
 
 ## Game-specific backlog
 
-No first game is marked as selected in this document yet. Add each game with its rules, player count, round flow, edge cases, and acceptance criteria before implementation.
+## 1. 誰最有可能？ — In progress
+
+- [x] Confirm game rules and voting defaults
+- [x] Add first interactive UI flow (setup, lobby, vote, results)
+- [ ] Connect real multiplayer rooms and realtime state with Supabase
+- [ ] Test across multiple devices
+
+See [GAME_01_MOST_LIKELY.md](GAME_01_MOST_LIKELY.md) for the detailed specification and acceptance tests.
 
 ## Voting behavior reference
 
