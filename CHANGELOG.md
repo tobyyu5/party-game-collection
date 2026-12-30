@@ -13,3 +13,5 @@ Notable project changes are recorded here.
 - Kept unconfirmed game rules explicitly open rather than inventing mechanics.
 
 - Recovered the original Time Bomb Party source from `tobyyu5/Time-bomb` and integrated its `index2.html` as Game 11 at `/games/time-bomb`, preserving the existing standalone implementation and Firebase-based sync.
+
+- Updated Game 04 “崩壞傳聲筒” with a three-mode selector: drawing telephone, whisper telephone, and mixed mode. Recorded high-level flows while keeping detailed mechanics explicitly unconfirmed.
