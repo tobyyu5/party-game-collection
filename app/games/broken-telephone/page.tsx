@@ -6,7 +6,6 @@ import { BROKEN_TELEPHONE_PROMPTS, type BrokenTelephoneDifficulty } from "@/lib/
 type Mode = "draw-chain" | "alternate" | "charades";
 type StepKind = "text" | "draw" | "act";
 type Step = { player: number; kind: StepKind; value: string; label: string };
-type Player = { name: string };
 
 const MODES: { id: Mode; number: string; title: string; subtitle: string; flow: string }[] = [
   { id: "draw-chain", number: "01", title: "畫畫接力", subtitle: "文字先出發，接著讓畫面一路走樣。", flow: "文字描述 → 畫圖 → 畫圖 → …… → 文字描述" },
@@ -14,17 +13,10 @@ const MODES: { id: Mode; number: string; title: string; subtitle: string; flow: 
   { id: "charades", number: "03", title: "動作接力", subtitle: "不能說話，只能靠動作把意思傳下去。", flow: "文字描述 → 比手畫腳 → 比手畫腳 → …… → 文字描述" },
 ];
 
-function kindFor(mode: Mode, index: number, total: number): StepKind {
-  if (index === 0 || index === total - 1) return "text";
-  if (mode === "draw-chain") return "draw";
-  if (mode === "alternate") return index % 2 === 1 ? "draw" : "text";
-  return "act";
-}
-
 export default function BrokenTelephonePage() {
   const [mode, setMode] = useState<Mode>("draw-chain");
   const [difficulty, setDifficulty] = useState<BrokenTelephoneDifficulty>("easy");
-  const [players, setPlayers] = useState<Player[]>([{ name: "玩家 1" }, { name: "玩家 2" }, { name: "玩家 3" }, { name: "玩家 4" }, { name: "玩家 5" }]);
+  const [isFinalTurn, setIsFinalTurn] = useState(false);
   const [phase, setPhase] = useState<"setup" | "handoff" | "turn" | "reveal">("setup");
   const [steps, setSteps] = useState<Step[]>([]);
   const [turn, setTurn] = useState(0);
@@ -34,9 +26,7 @@ export default function BrokenTelephonePage() {
   const [notice, setNotice] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
-  const modeInfo = MODES.find(item => item.id === mode)!;
-  const currentKind = kindFor(mode, turn, players.length);
-  const currentPlayer = players[turn];
+  const currentKind = isFinalTurn ? "text" : (turn === 0 ? "text" : mode === "draw-chain" ? "draw" : mode === "alternate" ? (turn % 2 === 1 ? "draw" : "text") : "act");
   const previous = steps[steps.length - 1];
   const filteredPrompts = useMemo(() => BROKEN_TELEPHONE_PROMPTS.filter(item => item.difficulty === difficulty), [difficulty]);
 
@@ -51,13 +41,12 @@ export default function BrokenTelephonePage() {
   }, [phase, turn, currentKind]);
 
   function startGame() {
-    if (players.length < 3) { setNotice("至少需要 3 位玩家才能開始。"); return; }
-    if (mode === "alternate" && players.length % 2 === 0) { setNotice("圖文交替需要奇數人，才能確保最後一棒是文字描述。請增加或減少一位玩家。"); return; }
     const pool = filteredPrompts;
     const selected = pool[Math.floor(Math.random() * pool.length)];
     setPrompt(selected.prompt);
     setSteps([]);
     setTurn(0);
+    setIsFinalTurn(false);
     setDraft("");
     setNotice("");
     setPhase("handoff");
@@ -71,8 +60,8 @@ export default function BrokenTelephonePage() {
     setSteps(updated);
     setDraft("");
     setNotice("");
-    if (turn === players.length - 1) setPhase("reveal");
-    else { setTurn(turn + 1); setPhase("handoff"); }
+    if (isFinalTurn) setPhase("reveal");
+    else { setTurn(turn + 1); setIsFinalTurn(false); setPhase("handoff"); }
   }
 
   function pointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -102,10 +91,7 @@ export default function BrokenTelephonePage() {
     if (!canvas || !ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "#fffdf8"; ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  function updatePlayer(index: number, name: string) {
-    setPlayers(old => old.map((player, i) => i === index ? { name } : player));
-  }
-  function reset() { setPhase("setup"); setSteps([]); setPrompt(""); setTurn(0); setDraft(""); setNotice(""); }
+  function reset() { setPhase("setup"); setSteps([]); setPrompt(""); setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice(""); }
 
   return <main className="game-page broken-page">
     <header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 04 / BROKEN TELEPHONE</span></header>
@@ -125,26 +111,23 @@ export default function BrokenTelephonePage() {
           <div className="step-label">02 — 選擇題目難度</div>
           <div className="broken-difficulty"><button className={difficulty === "easy" ? "selected" : ""} onClick={() => setDifficulty("easy")}><strong>簡單</strong><span>生活中看得到的物品或事物</span><small>100 題</small></button><button className={difficulty === "hell" ? "selected" : ""} onClick={() => setDifficulty("hell")}><strong>地獄</strong><span>一個主詞＋一個動作，加上情境修飾</span><small>100 題</small></button></div>
         </section>
-        <section className="broken-panel">
-          <div className="step-label">03 — 玩家名單</div>
-          <div className="broken-player-list">{players.map((player, index) => <label key={index}><span>PLAYER {String(index + 1).padStart(2, "0")}</span><input value={player.name} maxLength={12} onChange={event => updatePlayer(index, event.target.value)} /></label>)}</div>
-          <div className="broken-player-actions"><button onClick={() => setPlayers(old => old.length >= 12 ? old : [...old, { name: `玩家 ${old.length + 1}` }])} disabled={players.length >= 12}>＋ 增加玩家</button><button onClick={() => setPlayers(old => old.length <= 3 ? old : old.slice(0, -1))} disabled={players.length <= 3}>－ 移除最後一位</button><span>{players.length} 位玩家</span></div>
-          {mode === "alternate" && players.length % 2 === 0 && <p className="broken-warning">圖文交替需要奇數人，確保最後一棒以文字描述收尾。</p>}
-        </section>
+        <p className="broken-player-hint">建議 4–8 人參與。不用事先輸入玩家名單或設定人數，遊戲進行中由大家自行決定何時交出最後一棒。圖文交替模式需以奇數人結束，才能讓最後一棒是文字描述。</p>
         <button className="game-primary broken-start" onClick={startGame}>抽出題目，開始傳遞 <span>↗</span></button>
         {notice && <p className="broken-notice">{notice}</p>}
       </>}
 
       {phase === "handoff" && <section className="broken-panel broken-handoff">
-        <div className="step-label">PASS THE PHONE · {turn + 1} / {players.length}</div>
-        <h2>請交給 {currentPlayer.name}</h2>
+        <div className="step-label">PASS THE PHONE · 第 {turn + 1} 棒</div>
+        <h2>請交給下一位玩家</h2>
         <p>確認只有這位玩家正在看螢幕，再開始這一棒。</p>
         <div className="broken-privacy">下一位玩家請勿偷看前面的紀錄。</div>
-        <button className="game-primary" onClick={() => { setDraft(""); setNotice(""); setPhase("turn"); }}>我是 {currentPlayer.name}，開始這一棒 <span>↗</span></button>
+        {turn > 0 && (mode !== "alternate" || turn % 2 === 0) && <button className="game-secondary" onClick={() => { setIsFinalTurn(true); setDraft(""); setNotice(""); setPhase("turn"); }}>由我負責最後一棒（文字描述）</button>}
+        {mode === "alternate" && turn % 2 === 1 && <p className="broken-warning">圖文交替需奇數人，這一棒請先畫圖，下一位才能接最後的文字描述。</p>}
+        <button className="game-primary" onClick={() => { setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); }}>開始這一棒 <span>↗</span></button>
       </section>}
 
       {phase === "turn" && <section className="broken-panel">
-        <div className="step-label">PLAYER {turn + 1} / {players.length} · {currentPlayer.name}</div>
+        <div className="step-label">第 {turn + 1} 棒</div>
         <h2>{currentKind === "text" ? (turn === 0 ? "請把題目換句話說。" : "看完上一棒，寫下你的理解。") : currentKind === "draw" ? "請根據眼前內容畫下來。" : "請用動作把內容演出來。"}</h2>
         <p className="broken-turn-hint">{currentKind === "text" ? "不要直接照抄題目，也不要向其他玩家求證。" : currentKind === "draw" ? "不能寫字或數字，只能用圖畫表達。" : "不能說話、不能比字，只能用肢體動作傳達。"}</p>
         {turn === 0 ? <div className="broken-source"><small>本局原始題目</small><strong>{prompt}</strong></div> : previous && previous.kind !== "act" ? <div className="broken-previous"><small>上一棒留下的內容 · {previous.label}</small>{previous.kind === "draw" ? <img src={previous.value} alt="上一位玩家的畫作" /> : <strong>{previous.value}</strong>}</div> : <div className="broken-previous"><small>上一棒的表演</small><strong>請觀察上一位玩家的動作，不要詢問題目或看更早的紀錄。</strong></div>}
@@ -158,7 +141,7 @@ export default function BrokenTelephonePage() {
         <div className="step-label">THE BIG REVEAL · 全部揭曉</div>
         <h2>看看這個題目走鐘到哪裡。</h2>
         <div className="broken-source broken-final-source"><small>原始題目</small><strong>{prompt}</strong></div>
-        <div className="broken-timeline">{steps.map((step, index) => <article key={index} className="broken-timeline-item"><div><small>PLAYER {step.player + 1} · {players[step.player]?.name}</small><b>{step.label}</b></div>{step.kind === "draw" ? <img src={step.value} alt={`玩家 ${step.player + 1} 的畫作`} /> : <p>{step.value}</p>}</article>)}</div>
+        <div className="broken-timeline">{steps.map((step, index) => <article key={index} className="broken-timeline-item"><div><small>第 {step.player + 1} 棒</small><b>{step.label}</b></div>{step.kind === "draw" ? <img src={step.value} alt={`第 ${step.player + 1} 棒的畫作`} /> : <p>{step.value}</p>}</article>)}</div>
         <div className="broken-reveal-actions"><button className="game-secondary" onClick={reset}>回到設定</button><button className="game-primary" onClick={startGame}>再玩一局 <span>↗</span></button></div>
       </section>}
       {phase !== "setup" && <button className="broken-exit" onClick={reset}>結束本局，返回設定</button>}
