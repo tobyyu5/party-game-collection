@@ -118,7 +118,7 @@ export default function UndercoverGame() {
     if (room.civilians + room.undercover + room.blank > 0) {
       setRoleCounts([room.civilians, room.undercover, room.blank]); setMode(room.mode); setSetupTotal(room.max_players);
     } else {
-      setRoleCounts(recommended(room.players.length)); setSetupTotal(room.max_players);
+      setRoleCounts(recommended(room.max_players)); setSetupTotal(room.max_players);
     }
   }, [room?.players.length, room?.phase, room?.civilians, room?.undercover, room?.blank, room?.mode]);
 
