@@ -17,7 +17,7 @@ export default function BrokenTelephonePage() {
   const [mode, setMode] = useState<Mode>("draw-chain");
   const [difficulty, setDifficulty] = useState<BrokenTelephoneDifficulty>("easy");
   const [isFinalTurn, setIsFinalTurn] = useState(false);
-  const [phase, setPhase] = useState<"setup" | "handoff" | "turn" | "reveal">("setup");
+  const [phase, setPhase] = useState<"setup" | "source" | "handoff" | "turn" | "reveal">("setup");
   const [steps, setSteps] = useState<Step[]>([]);
   const [turn, setTurn] = useState(0);
   const [prompt, setPrompt] = useState("");
@@ -26,7 +26,7 @@ export default function BrokenTelephonePage() {
   const [notice, setNotice] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
-  const currentKind = isFinalTurn ? "text" : (turn === 0 ? "text" : mode === "draw-chain" ? "draw" : mode === "alternate" ? (turn % 2 === 1 ? "draw" : "text") : "act");
+  const currentKind = isFinalTurn ? "text" : (mode === "draw-chain" ? "draw" : mode === "alternate" ? (turn % 2 === 1 ? "draw" : "text") : "act");
   const previous = steps[steps.length - 1];
   const filteredPrompts = useMemo(() => BROKEN_TELEPHONE_PROMPTS.filter(item => item.difficulty === difficulty), [difficulty]);
 
@@ -45,11 +45,11 @@ export default function BrokenTelephonePage() {
     const selected = pool[Math.floor(Math.random() * pool.length)];
     setPrompt(selected.prompt);
     setSteps([]);
-    setTurn(0);
+    setTurn(1);
     setIsFinalTurn(false);
     setDraft("");
     setNotice("");
-    setPhase("handoff");
+    setPhase("source");
   }
 
   function saveStep(value: string) {
@@ -98,7 +98,7 @@ export default function BrokenTelephonePage() {
     <section className="game-wrap broken-wrap">
       <p className="game-eyebrow">PASS IT ON. WATCH IT CHANGE.</p>
       <h1>崩壞傳聲筒</h1>
-      <p className="game-intro">一個題目，經過不同人的轉譯，最後會崩壞成什麼模樣？</p>
+      <p className="game-intro">只有第一位看得到題目，接下來靠畫圖與表演一路傳遞，最後會變成什麼模樣？</p>
 
       {phase === "setup" && <>
         <section className="broken-panel">
@@ -111,10 +111,18 @@ export default function BrokenTelephonePage() {
           <div className="step-label">02 — 選擇題目難度</div>
           <div className="broken-difficulty"><button className={difficulty === "easy" ? "selected" : ""} onClick={() => setDifficulty("easy")}><strong>簡單</strong><span>生活中看得到的物品或事物</span><small>100 題</small></button><button className={difficulty === "hell" ? "selected" : ""} onClick={() => setDifficulty("hell")}><strong>地獄</strong><span>一個主詞＋一個動作，加上情境修飾</span><small>100 題</small></button></div>
         </section>
-        <p className="broken-player-hint">建議 4–8 人參與。不用事先輸入玩家名單或設定人數，遊戲進行中由大家自行決定何時交出最後一棒。圖文交替模式需以奇數人結束，才能讓最後一棒是文字描述。</p>
+        <p className="broken-player-hint">建議 4–8 人參與。不用輸入玩家名單或設定人數。第一位玩家只看原始題目，之後每一棒只能看上一棒的內容；最後一位負責文字描述。圖文交替模式需讓最後一棒接在畫圖之後。</p>
         <button className="game-primary broken-start" onClick={startGame}>抽出題目，開始傳遞 <span>↗</span></button>
         {notice && <p className="broken-notice">{notice}</p>}
       </>}
+
+      {phase === "source" && <section className="broken-panel broken-handoff">
+        <div className="step-label">ORIGINAL PROMPT · 僅限第一位玩家</div>
+        <h2>請記住這個題目</h2>
+        <p>只有第一位玩家可以看原始題目。看完後請交出手機，後面的人只能看到上一棒留下的內容。</p>
+        <div className="broken-source"><small>本局原始題目</small><strong>{prompt}</strong></div>
+        <button className="game-primary" onClick={() => { setTurn(1); setPhase("handoff"); }}>看完了，交給下一位 <span>↗</span></button>
+      </section>}
 
       {phase === "handoff" && <section className="broken-panel broken-handoff">
         <div className="step-label">PASS THE PHONE · 第 {turn + 1} 棒</div>
@@ -128,9 +136,9 @@ export default function BrokenTelephonePage() {
 
       {phase === "turn" && <section className="broken-panel">
         <div className="step-label">第 {turn + 1} 棒</div>
-        <h2>{currentKind === "text" ? (turn === 0 ? "請把題目換句話說。" : "看完上一棒，寫下你的理解。") : currentKind === "draw" ? "請根據眼前內容畫下來。" : "請用動作把內容演出來。"}</h2>
+        <h2>{currentKind === "text" ? "看完上一棒，寫下你的理解。" : currentKind === "draw" ? "請根據眼前內容畫下來。" : "請用動作把內容演出來。"}</h2>
         <p className="broken-turn-hint">{currentKind === "text" ? "不要直接照抄題目，也不要向其他玩家求證。" : currentKind === "draw" ? "不能寫字或數字，只能用圖畫表達。" : "不能說話、不能比字，只能用肢體動作傳達。"}</p>
-        {turn === 0 ? <div className="broken-source"><small>本局原始題目</small><strong>{prompt}</strong></div> : previous && previous.kind !== "act" ? <div className="broken-previous"><small>上一棒留下的內容 · {previous.label}</small>{previous.kind === "draw" ? <img src={previous.value} alt="上一位玩家的畫作" /> : <strong>{previous.value}</strong>}</div> : <div className="broken-previous"><small>上一棒的表演</small><strong>請觀察上一位玩家的動作，不要詢問題目或看更早的紀錄。</strong></div>}
+        {previous && previous.kind !== "act" ? <div className="broken-previous"><small>上一棒留下的內容 · {previous.label}</small>{previous.kind === "draw" ? <img src={previous.value} alt="上一位玩家的畫作" /> : <strong>{previous.value}</strong>}</div> : <div className="broken-previous"><small>上一棒的表演</small><strong>請觀察上一位玩家的動作，不要詢問題目或看更早的紀錄。</strong></div>}
         {currentKind === "text" && <><textarea className="broken-textarea" value={draft} onChange={event => setDraft(event.target.value)} placeholder="寫下你理解到的內容……" rows={4} /><button className="game-primary" onClick={() => saveStep(draft)}>交出文字描述 <span>↗</span></button></>}
         {currentKind === "draw" && <><div className="broken-canvas-wrap"><canvas ref={canvasRef} width={900} height={560} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} /></div><div className="broken-draw-tools"><button onClick={() => setBrush("#25241f")} className={brush === "#25241f" ? "active" : ""}>黑筆</button><button onClick={() => setBrush("#d66b4f")} className={brush === "#d66b4f" ? "active" : ""}>紅筆</button><button onClick={() => setBrush("#66806a")} className={brush === "#66806a" ? "active" : ""}>綠筆</button><button onClick={clearDrawing}>清除畫布</button></div><button className="game-primary" onClick={finishDrawing}>完成畫作，交給下一位 <span>↗</span></button></>}
         {currentKind === "act" && <><div className="broken-act-card"><span>NO TALKING</span><strong>看著上一位玩家的動作，<br/>用自己的方式再演一次。</strong><small>表演完成後，按下按鈕交棒。不要說出你猜到的內容。</small></div><button className="game-primary" onClick={() => saveStep("")}>表演完成，交給下一位 <span>↗</span></button></>}
