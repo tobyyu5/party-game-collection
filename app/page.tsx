@@ -1,6 +1,6 @@
 const games = [
  {number:"01",slug:"most-likely",title:"誰最有可能？",en:"WHO'S MOST LIKELY?",description:"用投票選出最符合題目的人。",status:"可遊玩",kind:"vote",tone:"olive"},
- {number:"02",slug:"undercover",title:"臥底就在我們之中",en:"UNDERCOVER",description:"找出藏在人群裡的那個人。",status:"即將推出",kind:"undercover",tone:"sand"},
+ {number:"02",slug:"undercover",title:"臥底就在我們之中",en:"UNDERCOVER",description:"找出藏在人群裡的那個人。",status:"可遊玩",kind:"undercover",tone:"sand"},
  {number:"03",slug:"fate-wheel",title:"命運轉盤",en:"FATE WHEEL",description:"轉動轉盤，交給命運決定下一步。",status:"即將推出",kind:"wheel",tone:"sage"},
  {number:"04",slug:"broken-telephone",title:"崩壞傳聲筒",en:"BROKEN TELEPHONE",description:"一句話傳下去，最後會變成什麼？",status:"即將推出",kind:"telephone",tone:"clay"},
  {number:"05",slug:"know-me",title:"你真的認識我嗎？",en:"HOW WELL DO YOU KNOW ME",description:"看看彼此到底有多了解。",status:"即將推出",kind:"know",tone:"mist"},
