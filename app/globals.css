@@ -172,3 +172,39 @@ h1 em{font-style:normal;color:var(--orange)}
 .game-page .field-hint{display:block;margin-top:7px;color:#77746d;font-size:11px}
 .game-page .player-heading span{font-variant-numeric:tabular-nums}
 @media(max-width:520px){.game-page .how-to-panel{padding:18px 15px}.game-page .how-to-grid{grid-template-columns:1fr 1fr}.game-page .how-to-grid span{font-size:11px}}
+
+/* Undercover — Classic + Action modes */
+.undercover-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}
+.undercover-mode{display:flex;flex-direction:column;gap:10px;text-align:left;padding:18px;border:1px solid #dedad1;border-radius:7px;background:#fffdfa;color:#20201e;font:inherit;cursor:pointer;min-height:130px}
+.undercover-mode strong{font-size:17px}.undercover-mode span{font-size:12px;line-height:1.7;color:#77746d}
+.undercover-mode.selected{border:2px solid #f06a45;background:#fff3ed;padding:17px}
+.undercover-mode:disabled{opacity:.7;cursor:default}
+.undercover-third-party{border-top:1px solid #dedad1;padding-top:15px;font-size:11px;line-height:1.8;color:#77746d}
+.undercover-third-party>span{font-weight:800;color:#20201e;margin-right:7px}
+.undercover-third-party a{font-weight:800;color:#f06a45;text-decoration:underline;text-underline-offset:3px}
+.undercover-third-party small{display:block;color:#8b877f}
+.undercover-config{margin:22px 0 12px;padding:18px;background:#f6f3ed;border-radius:7px}
+.undercover-config-row{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.undercover-config-row label{margin:8px 0;font-size:11px}
+.undercover-config-row input{margin-top:7px;padding:12px 8px;text-align:center;font-size:18px;font-weight:800}
+.undercover-total{font-size:12px;font-weight:800;color:#c45d42;margin-top:10px}
+.undercover-total.valid{color:#687b53}
+.undercover-recommend{font-size:11px!important;line-height:1.8!important;margin:12px 0!important;color:#77746d}
+.undercover-selected-mode{font-size:12px;font-weight:800;border-top:1px solid #e4dfd5;padding-top:12px}
+.undercover-secret-card{display:flex;flex-direction:column;align-items:center;text-align:center;background:#e9e4d6;border:1px solid #d8d0bd;border-radius:9px;padding:28px 18px;margin:22px 0}
+.undercover-secret-card small,.undercover-turn-card small{font-size:9px;font-weight:800;letter-spacing:.16em;color:#777d68}
+.undercover-secret-card strong{font-size:clamp(32px,8vw,48px);font-weight:900;letter-spacing:-.05em;margin:13px 0}
+.undercover-secret-card>span{font-size:18px;font-weight:800}
+.undercover-secret-card p{font-size:11px;color:#77746d;line-height:1.7;margin:18px 0 0}
+.undercover-turn-card{background:#f1d6c9;border-radius:8px;padding:22px;margin:22px 0}
+.undercover-turn-card>strong{display:block;font-size:30px;font-weight:900;margin:12px 0}
+.undercover-turn-card p{font-size:13px;line-height:1.8;color:#5f5b54}
+.undercover-progress{font-size:12px;color:#77746d;text-align:center}
+.undercover-finish-card{background:#e9e4d6;border-radius:8px;padding:22px;margin:22px 0}
+.undercover-finish-card strong{font-size:18px}
+.undercover-finish-card p{font-size:13px;line-height:1.8}
+.undercover-finish-card small{font-size:11px;line-height:1.8;color:#77746d}
+.undercover-room-actions{display:flex;justify-content:flex-end;margin-top:18px}
+.game-text-button{border:0;background:transparent;color:#77746d;font:inherit;font-size:11px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px}
+.undercover-page .game-wrap h1 span{display:inline-block;color:#77805b;margin-left:8px}
+@media(max-width:520px){.undercover-mode-grid{grid-template-columns:1fr}.undercover-mode{min-height:0}.undercover-config{padding:14px}.undercover-config-row{gap:6px}}
