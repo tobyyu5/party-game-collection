@@ -1,41 +1,87 @@
-# Game 02 — 臥底就在我們之中
+# Game 02 — 臥底就在我們之中（UNDERCOVER）
 
-## Purpose
-身分與線索推理類派對遊戲。
+## Confirmed product scope
 
-## Confirmed information
-- This game is part of the agreed initial collection of ten party games.
-- A dedicated route and specification record have been created.
-- The exact rules and interaction details have not yet been confirmed.
+The game entry contains three choices:
 
-## Rules and flow
-**Status: To be defined with the user.**
+1. **經典臥底** — first-party mode; players describe their secret word without saying it.
+2. **動作臥底** — first-party mode; players act out their secret word without speaking, mouthing words, or writing clues.
+3. **音樂臥底** — third-party link to https://musicimpostor.com/. Credit: Music Impostor / 職業學生. Clearly disclose that it is made and operated by the third party, not PARTY GAME CLUB. Open the external site rather than reproducing its game.
 
-Do not infer or finalize player counts, turn order, scoring, win conditions, elimination, timers, or other mechanics without user confirmation.
+This implementation milestone covers modes 1 and 2 together. Both use one shared room, role configuration, secret assignment, voting, elimination, and results system. The only mode-specific core difference is the expression phase (spoken description versus silent acting).
 
-## Experience and screens
-To be designed after the rules are confirmed:
-- Entry / room setup
-- Lobby / player list (if multiplayer is required)
-- Main gameplay
-- Round or game results
-- Replay / return to game collection
+## Shared setup and role configuration
 
-## Technical requirements to assess
-- Whether the game requires realtime multiplayer.
-- Whether game state must persist between refreshes or reconnects.
-- Whether a host or moderator role is needed.
-- Whether the game needs a timer, randomization, media, or external permissions.
-- Server-side validation and abuse prevention where relevant.
+- Multiplayer room capacity: 4–12 players.
+- Host creates the room and chooses Classic or Action.
+- Civilian is required; the host chooses the number of civilians, undercover players, and blank players. Undercover and blank counts are independently configurable, including zero.
+- Show a recommended role setup alongside the controls, based on total player count. Recommendations are presets, not restrictions; host edits are allowed.
+- The sum of all selected roles must equal the locked player count. Do not start while counts are invalid.
+- Lock the roster and role counts when the host starts the game.
+- The host is also a player and receives only their own role/word. Host status must not grant access to other players' secrets.
 
-## Current implementation status
-- [x] Dedicated route scaffold created.
-- [x] Specification document created.
-- [ ] Rules confirmed.
-- [ ] Detailed interaction flow approved.
-- [ ] Gameplay implementation.
-- [ ] Multiplayer / persistence implementation (if required).
-- [ ] Cross-device and acceptance testing.
+## Recommended role presets
 
-## Open decisions
-All gameplay decisions remain open until discussed and confirmed with the user.
+| Players | Civilian | Undercover | Blank |
+|---:|---:|---:|---:|
+| 4 | 2 | 1 | 1 |
+| 5 | 3 | 1 | 1 |
+| 6 | 4 | 1 | 1 |
+| 7 | 5 | 1 | 1 |
+| 8 | 5 | 2 | 1 |
+| 9 | 6 | 2 | 1 |
+| 10 | 7 | 2 | 1 |
+| 11 | 7 | 2 | 2 |
+| 12 | 8 | 2 | 2 |
+
+These are starting recommendations only. The host can change the counts.
+
+## Secret assignment
+
+- Civilians share one word.
+- Undercover players share a different, related word.
+- Blank players receive no word.
+- Each player can retrieve only their own role and word. Never send the complete secret-role mapping to the browser and hide it with CSS.
+- Secret assignment is generated once per game and remains stable after refresh/reconnect.
+
+## Shared round flow
+
+Room creation → mode and role setup → players join → host locks roster and starts → private role/word reveal → expression phase → vote → reveal elimination → evaluate win conditions → next round or final results.
+
+Voting, tie handling, elimination, and final win-condition rules remain a separate rule-validation item before production release; do not silently invent them in code.
+
+## Mode-specific expression
+
+### Classic Undercover
+- Each active player takes a turn and gives one spoken description of their word.
+- The player must not say, spell, or directly reveal the word.
+- After all active players have described, proceed to the shared vote phase.
+
+### Action Undercover
+- Same roles and word-pair mechanism as Classic.
+- Each active player silently acts out their word in their turn.
+- No speech, sound hints, lip spelling, writing, or directly tracing letters/numbers.
+- After all active players have acted, proceed to the shared vote phase.
+
+## Technical and security requirements
+
+- Reuse PARTY GAME CLUB's existing multiplayer room foundation and the same Supabase project used by the collection.
+- Keep game-specific state separate from shared room/player infrastructure.
+- Server-side RPCs must validate room membership, host-only configuration/start actions, role-count totals, one-time secret assignment, and each player's access to private role data.
+- Poll/realtime state must synchronize all clients; refresh/reconnect must restore the player's own state.
+- Keep secrets out of public room state and event payloads.
+- Preserve the homepage, Game 01, and the standalone Time Bomb Party project/database.
+
+## Implementation status
+
+- [x] User confirmed three-mode structure and external Music Impostor attribution.
+- [x] User confirmed Classic and Action should be implemented together.
+- [x] Development branch created from `homepage-refine-v2`.
+- [ ] Shared room integration for Undercover.
+- [ ] Host role-count controls and recommended presets.
+- [ ] Private role/word assignment and recovery.
+- [ ] Classic description phase.
+- [ ] Action silent-acting phase.
+- [ ] Shared voting, elimination, and results.
+- [ ] Multiplayer security and cross-device acceptance tests.
+- [ ] Production deployment after verification.
