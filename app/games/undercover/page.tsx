@@ -1,20 +1,256 @@
-export default function GamePage() {
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+type Player = { id: string; name: string; is_host: boolean; is_ready: boolean };
+type UndercoverRoom = {
+  room_code: string; status: "lobby" | "playing" | "finished"; phase: "setup" | "reveal" | "expression" | "expression_complete" | string;
+  round_number: number; players: Player[]; is_host: boolean; player_id: string; max_players: number;
+  mode: "classic" | "action"; civilians: number; undercover: number; blank: number; ready_count: number;
+  my_ready: boolean; my_role: "civilian" | "undercover" | "blank" | null; my_word: string | null;
+  current_player_id: string | null; current_player_name: string | null; turn_index: number; turn_total: number;
+};
+
+let supabase: SupabaseClient | null = null;
+function getSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new Error("多人連線設定尚未完成，請稍後再試。");
+  supabase ??= createClient(url, key);
+  return supabase;
+}
+
+function recommended(count: number): [number, number, number] {
+  const presets: Record<number, [number, number, number]> = {
+    4: [2, 1, 1], 5: [3, 1, 1], 6: [4, 1, 1], 7: [5, 1, 1],
+    8: [5, 2, 1], 9: [6, 2, 1], 10: [7, 2, 1], 11: [7, 2, 2], 12: [8, 2, 2],
+  };
+  return presets[count] ?? [Math.max(1, count - 2), 1, 1];
+}
+const roleLabels = { civilian: "平民", undercover: "臥底", blank: "白板" };
+
+export default function UndercoverGame() {
+  const [stage, setStage] = useState<"setup" | "room">("setup");
+  const [name, setName] = useState("");
+  const [roomCode, setRoomCode] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [maxPlayers, setMaxPlayers] = useState(8);
+  const [mode, setMode] = useState<"classic" | "action">("classic");
+  const [playerId, setPlayerId] = useState("");
+  const [room, setRoom] = useState<UndercoverRoom | null>(null);
+  const [roleCounts, setRoleCounts] = useState<[number, number, number]>([5, 2, 1]);
+  const [notice, setNotice] = useState("建立房間後，分享六位數代碼，讓朋友從自己的裝置加入。");
+  const [busy, setBusy] = useState(false);
+
+  const totalRoles = roleCounts.reduce((sum, value) => sum + value, 0);
+  const playerCount = room?.players.length ?? 0;
+  const currentPlayerTurn = room?.current_player_id === playerId;
+  const expressionProgress = useMemo(() => room ? Math.min(room.turn_index, room.turn_total) : 0, [room?.turn_index, room?.turn_total]);
+
+  const refresh = useCallback(async (code: string, id: string) => {
+    const { data, error } = await getSupabase().rpc("get_undercover_room_state", { p_room_code: code, p_player_id: id });
+    if (error) throw error;
+    setRoom(data as UndercoverRoom);
+  }, []);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("undercover-player-session");
+    if (!saved) return;
+    try {
+      const session = JSON.parse(saved) as { roomCode: string; playerId: string; name: string };
+      if (!session.roomCode || !session.playerId) return;
+      setRoomCode(session.roomCode); setPlayerId(session.playerId); setName(session.name ?? ""); setStage("room");
+      void refresh(session.roomCode, session.playerId).catch(() => {
+        window.localStorage.removeItem("undercover-player-session");
+        setStage("setup"); setNotice("上次的房間已失效，請重新建立或加入。");
+      });
+    } catch {
+      window.localStorage.removeItem("undercover-player-session");
+    }
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!roomCode || !playerId) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const { data, error } = await getSupabase().rpc("get_undercover_room_state", { p_room_code: roomCode, p_player_id: playerId });
+        if (error) throw error;
+        if (active) setRoom(data as UndercoverRoom);
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "同步失敗，請重新整理。");
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 1800);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [roomCode, playerId]);
+
+  useEffect(() => {
+    if (!room || room.phase !== "setup") return;
+    if (room.civilians + room.undercover + room.blank > 0) {
+      setRoleCounts([room.civilians, room.undercover, room.blank]); setMode(room.mode);
+    } else {
+      setRoleCounts(recommended(room.players.length));
+    }
+  }, [room?.players.length, room?.phase, room?.civilians, room?.undercover, room?.blank, room?.mode]);
+
+  async function enterRoom(kind: "create" | "join") {
+    const displayName = name.trim();
+    if (!displayName) return setNotice("請先輸入你的暱稱。");
+    if (kind === "join" && joinCode.trim().length !== 6) return setNotice("請輸入六位數房間代碼。");
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabase().rpc(
+        kind === "create" ? "create_party_room" : "join_party_room",
+        kind === "create"
+          ? { p_game_slug: "undercover", p_display_name: displayName, p_max_players: maxPlayers }
+          : { p_room_code: joinCode.trim().toUpperCase(), p_display_name: displayName },
+      );
+      if (error) throw error;
+      const result = data as { room_code: string; player_id: string };
+      setRoomCode(result.room_code); setPlayerId(result.player_id); setStage("room");
+      window.localStorage.setItem("undercover-player-session", JSON.stringify({ roomCode: result.room_code, playerId: result.player_id, name: displayName }));
+      await refresh(result.room_code, result.player_id);
+      setNotice(kind === "create" ? "房間已建立，等朋友加入後設定角色。" : "成功加入房間，等待主持人設定角色。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "操作失敗，請再試一次。");
+    } finally { setBusy(false); }
+  }
+
+  async function hostStart() {
+    if (!room || !roomCode || !playerId) return;
+    if (playerCount < 4 || playerCount > 12) return setNotice("臥底遊戲需要四至十二位玩家。");
+    if (totalRoles !== playerCount) return setNotice(`角色總數目前是 ${totalRoles} 人，玩家共有 ${playerCount} 人，請調整一致。`);
+    if (roleCounts[0] < 1) return setNotice("至少需要一位平民。");
+    setBusy(true);
+    try {
+      const { error: configError } = await getSupabase().rpc("configure_undercover_room", {
+        p_room_code: roomCode, p_player_id: playerId, p_mode: mode,
+        p_civilians: roleCounts[0], p_undercover: roleCounts[1], p_blank: roleCounts[2],
+      });
+      if (configError) throw configError;
+      const { error: startError } = await getSupabase().rpc("start_undercover_game", { p_room_code: roomCode, p_player_id: playerId });
+      if (startError) throw startError;
+      await refresh(roomCode, playerId);
+      setNotice("身分已分配。請各自查看自己的畫面，記住身分後再確認。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "開始遊戲失敗。");
+    } finally { setBusy(false); }
+  }
+
+  async function runPlayerAction(fn: "undercover_confirm_role" | "undercover_complete_turn", success: string) {
+    if (!roomCode || !playerId) return;
+    setBusy(true);
+    try {
+      const { error } = await getSupabase().rpc(fn, { p_room_code: roomCode, p_player_id: playerId });
+      if (error) throw error;
+      await refresh(roomCode, playerId); setNotice(success);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "操作失敗，請再試一次。");
+    } finally { setBusy(false); }
+  }
+
+  function leaveRoom() {
+    window.localStorage.removeItem("undercover-player-session");
+    setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
+    setNotice("已清除這台裝置的房間記錄。原房間不會被刪除。");
+  }
+
   return (
-    <main className="page-shell">
-      <nav className="topbar">
-        <a className="brand" href="/" aria-label="一起玩首頁"><span className="brand-mark">玩</span><span>一起玩</span></a>
-        <span className="topbar-note">GAME 02 / 10</span>
-      </nav>
-      <section className="hero" style={{ minHeight: "56vh" }}>
-        <div className="hero-copy">
-          <p className="eyebrow">GAME 02 · IN THE COLLECTION</p>
-          <h1>臥底就在我們之中</h1>
-          <p className="hero-description">身分與線索推理類派對遊戲。</p>
-          <p className="hero-description">這款遊戲已建立專屬入口與規格紀錄，詳細玩法及操作流程尚待確認，暫未開放遊玩。</p>
-          <a className="primary-link" href="/">返回遊戲選單 <span aria-hidden="true">↗</span></a>
+    <main className="game-page undercover-page">
+      <header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 02 / UNDERCOVER</span></header>
+      <section className="game-wrap">
+        <p className="game-eyebrow">FIND THE UNDERCOVER</p>
+        <h1>臥底就在我們之中<span>✳</span></h1>
+        <p className="game-intro">同一場遊戲，兩種玩法。找出藏在人群裡的臥底。</p>
+        <section className="how-to-panel">
+          <h2>選擇你的玩法</h2>
+          <div className="undercover-mode-grid">
+            <button className={mode === "classic" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("classic")} disabled={stage === "room" && room?.phase !== "setup"}>
+              <strong>經典臥底</strong><span>輪流用語言描述自己的詞語，不可以直接說出答案。</span>
+            </button>
+            <button className={mode === "action" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("action")} disabled={stage === "room" && room?.phase !== "setup"}>
+              <strong>動作臥底</strong><span>不能說話，用肢體動作表演自己的詞語。</span>
+            </button>
+          </div>
+          <div className="undercover-third-party"><span>音樂臥底</span> 由外部服務提供：<a href="https://musicimpostor.com/" target="_blank" rel="noreferrer">Music Impostor ↗</a> <small>第三方網站，非 PARTY GAME CLUB 製作或營運。</small></div>
+        </section>
+
+        <div className="game-panel">
+          {stage === "setup" && <>
+            <div className="step-label">01 — 建立或加入遊戲</div>
+            <h2>先取個暱稱吧。</h2><p>建立房間後，把六位數代碼分享給朋友。</p>
+            <label htmlFor="undercover-name">你的暱稱</label>
+            <input id="undercover-name" value={name} onChange={e => setName(e.target.value)} placeholder="例如：阿明" maxLength={20}/>
+            <label htmlFor="undercover-capacity">房間人數上限</label>
+            <select id="undercover-capacity" value={maxPlayers} onChange={e => setMaxPlayers(Number(e.target.value))}>
+              {Array.from({ length: 9 }, (_, i) => i + 4).map(n => <option key={n} value={n}>{n} 人</option>)}
+            </select>
+            <small className="field-hint">四至十二人；建議依照實際參加人數設定。</small>
+            <button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
+            <div className="or-line"><span>或</span></div>
+            <label htmlFor="undercover-code">輸入朋友的房間代碼</label>
+            <div className="join-row"><input id="undercover-code" value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="六位數代碼" maxLength={6}/><button className="game-secondary" disabled={busy} onClick={() => enterRoom("join")}>加入</button></div>
+          </>}
+
+          {stage === "room" && room && <>
+            <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "reveal" ? "確認個人身分" : room.phase === "expression" ? "描述／表演階段" : "本輪表演完成"} · ROUND {room.round_number}</div>
+            <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "reveal" ? "只看自己的身分。" : room.phase === "expression" ? "輪到玩家出場。" : "所有人都完成了。"}</h2>
+            <div className="room-code"><small>ROOM CODE</small><strong>{room.room_code}</strong><span>分享給朋友加入</span></div>
+            <div className="player-heading"><strong>玩家名單</strong><span>{playerCount} / {room.max_players} 人</span></div>
+            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認</small>}</div>)}</div>
+
+            {room.phase === "setup" && <>
+              {room.is_host ? <>
+                <div className="undercover-config">
+                  <div className="player-heading"><strong>角色配置</strong><span>依目前 {playerCount} 位玩家</span></div>
+                  <div className="undercover-config-row">
+                    <label>平民<input type="number" min={1} max={12} value={roleCounts[0]} onChange={e => setRoleCounts([Number(e.target.value), roleCounts[1], roleCounts[2]])}/></label>
+                    <label>臥底<input type="number" min={0} max={12} value={roleCounts[1]} onChange={e => setRoleCounts([roleCounts[0], Number(e.target.value), roleCounts[2]])}/></label>
+                    <label>白板<input type="number" min={0} max={12} value={roleCounts[2]} onChange={e => setRoleCounts([roleCounts[0], roleCounts[1], Number(e.target.value)])}/></label>
+                  </div>
+                  <div className={totalRoles === playerCount ? "undercover-total valid" : "undercover-total"}>目前配置：{totalRoles} / {playerCount} 人 {totalRoles === playerCount ? "✓" : "— 請調整角色數量"}</div>
+                  <p className="undercover-recommend">建議配置：平民 {recommended(playerCount)[0]} 人、臥底 {recommended(playerCount)[1]} 人、白板 {recommended(playerCount)[2]} 人。主持人可自行修改。</p>
+                  <div className="undercover-selected-mode">本局玩法：{mode === "classic" ? "經典臥底（語言描述）" : "動作臥底（無聲表演）"}</div>
+                </div>
+                <button className="game-primary" disabled={busy || playerCount < 4 || totalRoles !== playerCount || roleCounts[0] < 1 || roleCounts.some(v => !Number.isInteger(v) || v < 0)} onClick={hostStart}>鎖定名單並開始 <span>↗</span></button>
+              </> : <p>等待主持人設定角色數量並開始遊戲……</p>}
+            </>}
+
+            {room.phase === "reveal" && <>
+              <div className="undercover-secret-card">
+                <small>YOUR SECRET ROLE</small><strong>{room.my_role ? roleLabels[room.my_role] : "身分讀取中"}</strong>
+                <span>{room.my_role === "blank" ? "你沒有拿到詞語。觀察其他人的描述或動作，想辦法融入其中。" : `你的詞語：${room.my_word ?? "讀取中"}`}</span>
+                <p>不要把手機畫面給其他玩家看，也不要透露自己的角色或詞語。</p>
+              </div>
+              <p>{room.ready_count} / {playerCount} 位玩家已確認身分。</p>
+              <button className="game-primary" disabled={busy || room.my_ready || !room.my_role} onClick={() => runPlayerAction("undercover_confirm_role", "已確認身分，等待其他玩家。")}>{room.my_ready ? "已確認，等待其他玩家" : "我已記住身分"}</button>
+            </>}
+
+            {room.phase === "expression" && <>
+              <div className="undercover-turn-card">
+                <small>PLAYER TURN · {expressionProgress + 1} / {room.turn_total}</small><strong>{room.current_player_name ?? "等待同步"}</strong>
+                {currentPlayerTurn ? <>
+                  <p>{room.mode === "classic" ? "請用一句話描述你的詞語，不可以直接說出、拼出或拆解答案。" : "請用肢體動作表演你的詞語，不可以說話、發聲、寫字或比出字母數字。"}</p>
+                  <button className="game-primary" disabled={busy} onClick={() => runPlayerAction("undercover_complete_turn", "這位玩家已完成，換下一位。")}>{room.mode === "classic" ? "我描述完了" : "我表演完了"} <span>↗</span></button>
+                </> : <p>請看現場玩家依序描述／表演。輪到你時，畫面會出現操作按鈕。</p>}
+              </div>
+              <p className="undercover-progress">{expressionProgress} / {room.turn_total} 位玩家已完成。</p>
+            </>}
+
+            {room.phase === "expression_complete" && <>
+              <div className="undercover-finish-card">
+                <strong>描述／表演階段結束。</strong><p>所有玩家都已完成本輪。接下來應進入投票、淘汰與勝負判定。</p>
+                <small>投票平手處理、白板勝利條件及結束條件尚未由主持人確認，因此暫時不自動淘汰任何人。</small>
+              </div>
+            </>}
+            <div className="undercover-room-actions"><button className="game-text-button" onClick={leaveRoom}>清除這台裝置的房間記錄</button></div>
+          </>}
+          <div className="game-notice">{notice}</div>
         </div>
+        <p className="rules-note">平民、臥底與白板由主持人配置；每位玩家只會讀取自己的身分與詞語。</p>
       </section>
-      <footer className="footer"><span>MAKE A MOMENT. MAKE A MEMORY.</span><span>一起玩 © 2026</span></footer>
     </main>
   );
 }
