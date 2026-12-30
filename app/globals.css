@@ -208,3 +208,10 @@ h1 em{font-style:normal;color:var(--orange)}
 .game-text-button{border:0;background:transparent;color:#77746d;font:inherit;font-size:11px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px}
 .undercover-page .game-wrap h1 span{display:inline-block;color:#77805b;margin-left:8px}
 @media(max-width:520px){.undercover-mode-grid{grid-template-columns:1fr}.undercover-mode{min-height:0}.undercover-config{padding:14px}.undercover-config-row{gap:6px}}
+
+.undercover-vote-list{display:grid;gap:8px;margin-top:16px}
+.undercover-vote-option{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border:1px solid #d8d0bd;border-radius:7px;background:#fffdfa;color:#20201e;text-align:left;font:inherit;cursor:pointer}
+.undercover-vote-option span{font-size:14px;font-weight:800}
+.undercover-vote-option small{font-size:10px;color:#77746d}
+.undercover-vote-option.selected{border:2px solid #f06a45;background:#fff3ed;padding:13px 15px}
+.undercover-vote-option:disabled{opacity:.65;cursor:default}
