@@ -1,5 +1,7 @@
 "use client";
 
+import GameHowTo from "@/components/game-how-to";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -229,6 +231,8 @@ export default function UndercoverGame() {
         <p className="game-eyebrow">FIND THE UNDERCOVER</p>
         <h1>臥底就在我們之中</h1>
         <p className="game-intro">同一場遊戲，兩種玩法。找出藏在人群裡的臥底。</p>
+        <GameHowTo description="每位玩家會拿到自己的身分與詞語。平民要辨認臥底，臥底則要隱藏身分並推測平民的詞語；若有白板角色，還要設法混入局勢。" items={[{label:"👥 遊玩人數",value:"4–12 人，依房間設定角色配置"},{label:"🎭 經典臥底",value:"輪流描述自己的詞語，不可直接說出答案"},{label:"🤫 動作臥底",value:"不能說話，以肢體動作表演自己的詞語"},{label:"🗳️ 遊戲流程",value:"查看身分 → 依序描述／表演 → 投票 → 淘汰與結算"}]} note="音樂臥底由外部 Music Impostor 服務提供，並非本網站內建模式。" />
+
         {stage === "setup" && <section className="how-to-panel">
           <h2>選擇你的玩法</h2>
           <div className="undercover-mode-grid">
