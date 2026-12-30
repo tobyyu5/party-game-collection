@@ -97,13 +97,15 @@ export default function MostLikelyGame() {
   const [host, setHost] = useState("");
   const [roomCode, setRoomCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
-  const [maxPlayers, setMaxPlayers] = useState(8);\n  const [selectedDeck, setSelectedDeck] = useState<"light" | "spicy">("light");
+  const [maxPlayers, setMaxPlayers] = useState(8);
+  const [selectedDeck, setSelectedDeck] = useState<"light" | "spicy">("light");
   const [playerId, setPlayerId] = useState("");
   const [room, setRoom] = useState<RoomState | null>(null);
   const [notice, setNotice] = useState("建立房間後，分享代碼給朋友，就能從不同裝置加入。");
   const [busy, setBusy] = useState(false);
 
-  const questionIndex = room?.state.question_index ?? 0;\n  const prompts = questionDecks[room?.state.question_deck ?? selectedDeck];
+  const questionIndex = room?.state.question_index ?? 0;
+  const prompts = questionDecks[room?.state.question_deck ?? selectedDeck];
   const votes = room?.state.votes ?? {};
   const myVote = playerId ? votes[playerId] ?? null : null;
   const counts = useMemo(() => (room?.players ?? []).map(p => ({
@@ -157,7 +159,11 @@ export default function MostLikelyGame() {
       );
       if (error) throw error;
       const result = data as { room_code: string; player_id: string };
-      if (mode === "create") {\n        const { error: deckError } = await getSupabase().rpc("set_most_likely_deck", { p_room_code: result.room_code, p_player_id: result.player_id, p_deck_id: selectedDeck });\n        if (deckError) throw deckError;\n      }\n      setRoomCode(result.room_code);
+      if (mode === "create") {
+        const { error: deckError } = await getSupabase().rpc("set_most_likely_deck", { p_room_code: result.room_code, p_player_id: result.player_id, p_deck_id: selectedDeck });
+        if (deckError) throw deckError;
+      }
+      setRoomCode(result.room_code);
       setPlayerId(result.player_id);
       setStage("room");
       setNotice(mode === "create" ? "房間已建立，等待朋友加入。" : "成功加入房間！");
