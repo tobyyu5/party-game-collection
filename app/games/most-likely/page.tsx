@@ -13,6 +13,7 @@ type RoomState = {
   players: Player[];
   is_host: boolean;
   player_id: string;
+  max_players: number;
 };
 
 const prompts = [
@@ -38,6 +39,7 @@ export default function MostLikelyGame() {
   const [host, setHost] = useState("");
   const [roomCode, setRoomCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  const [maxPlayers, setMaxPlayers] = useState(8);
   const [playerId, setPlayerId] = useState("");
   const [room, setRoom] = useState<RoomState | null>(null);
   const [notice, setNotice] = useState("建立房間後，分享代碼給朋友，就能從不同裝置加入。");
@@ -92,7 +94,7 @@ export default function MostLikelyGame() {
       const { data, error } = await getSupabase().rpc(
         mode === "create" ? "create_party_room" : "join_party_room",
         mode === "create"
-          ? { p_game_slug: "most-likely", p_display_name: name }
+          ? { p_game_slug: "most-likely", p_display_name: name, p_max_players: maxPlayers }
           : { p_room_code: joinCode.trim().toUpperCase(), p_display_name: name },
       );
       if (error) throw error;
@@ -147,7 +149,7 @@ export default function MostLikelyGame() {
       <section className="game-wrap">
         <p className="game-eyebrow">WHO IS MOST LIKELY TO…</p>
         <h1>誰最有可能？<span>✳</span></h1>
-        <p className="game-intro">丟出一個問題，選出你心中最符合的那個人。</p>
+        <p className="game-intro">丟出一個問題，選出你心中最符合的那個人。</p>\n        <section className="how-to-panel"><h2>遊戲怎麼玩？</h2><p>每回合會出現一個「誰最有可能……？」的題目，所有玩家各自選出一位最符合的人。投票期間彼此看不到選擇，房主公布結果後，就能一起看誰拿到最多票。</p><div className="how-to-grid"><div><strong>👥 遊玩人數</strong><span>2–12 人；建議 4–8 人</span></div><div><strong>🗳️ 遊戲方式</strong><span>每人每題投 1 票，可投給自己</span></div><div><strong>🏁 回合結算</strong><span>最高票者成為本題主角；同票並列</span></div><div><strong>🎮 遊戲流程</strong><span>加入房間 → 看題目 → 匿名投票 → 公布結果 → 下一題</span></div></div></section>
         <div className="game-panel">
           {stage === "setup" && <>
             <div className="step-label">01 — 建立或加入遊戲</div>
@@ -155,7 +157,7 @@ export default function MostLikelyGame() {
             <p>建立房間後，把六位數代碼分享給朋友。</p>
             <label htmlFor="host-name">你的暱稱</label>
             <input id="host-name" value={host} onChange={e => setHost(e.target.value)} placeholder="例如：阿明" maxLength={20}/>
-            <button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
+            <label htmlFor="max-players">房間人數上限</label><select id="max-players" value={maxPlayers} onChange={e => setMaxPlayers(Number(e.target.value))}>{Array.from({length:11},(_,i)=>i+2).map(n=><option key={n} value={n}>{n} 人</option>)}</select><small className="field-hint">你可以依照今晚的人數設定，最多 12 人。</small><button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
             <div className="or-line"><span>或</span></div>
             <label htmlFor="join-code">輸入朋友的房間代碼</label>
             <div className="join-row"><input id="join-code" value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="六位數代碼" maxLength={6}/><button className="game-secondary" disabled={busy} onClick={() => enterRoom("join")}>加入</button></div>
@@ -164,7 +166,7 @@ export default function MostLikelyGame() {
             <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "vote" ? "匿名投票" : "本題結果"} · ROUND {room.round_number}</div>
             <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "vote" ? "選出你心中的人。" : "投票結果揭曉。"}</h2>
             <div className="room-code"><small>ROOM CODE</small><strong>{room.room_code}</strong><span>分享給朋友加入</span></div>
-            <div className="player-heading"><strong>玩家名單</strong><span>{room.players.length} / 12 人</span></div>
+            <div className="player-heading"><strong>玩家名單</strong><span>{room.players.length} / {room.max_players} 人</span></div>
             <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}</div>)}</div>
             {room.phase === "setup" && room.is_host && <button className="game-primary" disabled={busy || room.players.length < 2} onClick={() => runAction("start_party_game", {}, "遊戲開始！")}>開始遊戲 <span>↗</span></button>}
             {room.phase === "setup" && !room.is_host && <p>等待房主開始遊戲…</p>}
