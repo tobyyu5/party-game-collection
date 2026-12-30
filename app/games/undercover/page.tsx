@@ -40,6 +40,7 @@ export default function UndercoverGame() {
   const [roomCode, setRoomCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [maxPlayers, setMaxPlayers] = useState(8);
+  const [setupTotal, setSetupTotal] = useState(8);
   const [mode, setMode] = useState<"classic" | "action">("classic");
   const [playerId, setPlayerId] = useState("");
   const [room, setRoom] = useState<UndercoverRoom | null>(null);
@@ -115,9 +116,9 @@ export default function UndercoverGame() {
   useEffect(() => {
     if (!room || room.phase !== "setup") return;
     if (room.civilians + room.undercover + room.blank > 0) {
-      setRoleCounts([room.civilians, room.undercover, room.blank]); setMode(room.mode);
+      setRoleCounts([room.civilians, room.undercover, room.blank]); setMode(room.mode); setSetupTotal(room.max_players);
     } else {
-      setRoleCounts(recommended(room.players.length));
+      setRoleCounts(recommended(room.players.length)); setSetupTotal(room.max_players);
     }
   }, [room?.players.length, room?.phase, room?.civilians, room?.undercover, room?.blank, room?.mode]);
 
@@ -250,11 +251,11 @@ export default function UndercoverGame() {
             <h2>先取個暱稱吧。</h2><p>建立房間後，把六位數代碼分享給朋友。</p>
             <label htmlFor="undercover-name">你的暱稱</label>
             <input id="undercover-name" value={name} onChange={e => setName(e.target.value)} placeholder="例如：阿明" maxLength={20}/>
-            <label htmlFor="undercover-capacity">房間人數上限</label>
+            <label htmlFor="undercover-capacity">預計總人數</label>
             <select id="undercover-capacity" value={maxPlayers} onChange={e => setMaxPlayers(Number(e.target.value))}>
               {Array.from({ length: 9 }, (_, i) => i + 4).map(n => <option key={n} value={n}>{n} 人</option>)}
             </select>
-            <small className="field-hint">四至十二人；建議依照實際參加人數設定。</small>
+            <small className="field-hint">先選擇本局預計參加總人數；房間最多可容納十二人。</small>
             <button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
             <div className="or-line"><span>或</span></div>
             <label htmlFor="undercover-code">輸入朋友的房間代碼</label>
@@ -271,14 +272,24 @@ export default function UndercoverGame() {
             {room.phase === "setup" && <>
               {room.is_host ? <>
                 <div className="undercover-config">
-                  <div className="player-heading"><strong>角色配置</strong><span>依目前 {playerCount} 位玩家</span></div>
-                  <div className="undercover-config-row">
-                    <label>平民<input type="number" min={1} max={12} value={roleCounts[0]} onChange={e => setRoleCounts([Number(e.target.value), roleCounts[1], roleCounts[2]])}/></label>
-                    <label>臥底<input type="number" min={0} max={12} value={roleCounts[1]} onChange={e => setRoleCounts([roleCounts[0], Number(e.target.value), roleCounts[2]])}/></label>
-                    <label>白板<input type="number" min={0} max={12} value={roleCounts[2]} onChange={e => setRoleCounts([roleCounts[0], roleCounts[1], Number(e.target.value)])}/></label>
+                  <div className="player-heading"><strong>角色配置</strong><span>目前已加入 {playerCount} 位玩家</span></div>
+                  <label className="undercover-total-select">本局總人數
+                    <select value={setupTotal} onChange={e => { const n = Number(e.target.value); setSetupTotal(n); setMaxPlayers(n); setRoleCounts([Math.max(1,n-2),1,1]); }}>
+                      {Array.from({length:9},(_,i)=>i+4).map(n=><option key={n} value={n}>{n} 人</option>)}
+                    </select>
+                  </label>
+                  <p className="undercover-recommend">選好總人數後，選擇一種推薦配置：</p>
+                  <div className="undercover-recommend-grid">
+                    <button type="button" onClick={()=>setRoleCounts([setupTotal-1,1,0])}><strong>配置 A｜平民＋臥底</strong><span>平民 {setupTotal-1} 人・臥底 1 人・白板 0 人</span></button>
+                    <button type="button" onClick={()=>setRoleCounts([setupTotal-2,1,1])}><strong>配置 B｜加入白板</strong><span>平民 {setupTotal-2} 人・臥底 1 人・白板 1 人</span></button>
                   </div>
-                  <div className={totalRoles === playerCount ? "undercover-total valid" : "undercover-total"}>目前配置：{totalRoles} / {playerCount} 人 {totalRoles === playerCount ? "✓" : "— 請調整角色數量"}</div>
-                  <p className="undercover-recommend">建議配置：平民 {recommended(playerCount)[0]} 人、臥底 {recommended(playerCount)[1]} 人、白板 {recommended(playerCount)[2]} 人。主持人可自行修改。</p>
+                  <div className="undercover-config-row">
+                    <label>平民<select value={roleCounts[0]} onChange={e => setRoleCounts([Number(e.target.value),roleCounts[1],roleCounts[2]])}>{Array.from({length:setupTotal},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} 人</option>)}</select></label>
+                    <label>臥底<select value={roleCounts[1]} onChange={e => setRoleCounts([roleCounts[0],Number(e.target.value),roleCounts[2]])}>{Array.from({length:setupTotal},(_,i)=>i).map(n=><option key={n} value={n}>{n} 人</option>)}</select></label>
+                    <label>白板<select value={roleCounts[2]} onChange={e => setRoleCounts([roleCounts[0],roleCounts[1],Number(e.target.value)])}>{Array.from({length:setupTotal},(_,i)=>i).map(n=><option key={n} value={n}>{n} 人</option>)}</select></label>
+                  </div>
+                  <div className={totalRoles === playerCount ? "undercover-total valid" : "undercover-total"}>目前配置：{totalRoles} / {playerCount} 位已加入玩家 {totalRoles === playerCount ? "✓" : "— 請確認玩家已全數加入且配置相符"}</div>
+                  <p className="undercover-recommend">主持人可再手動調整三種角色人數；開始遊戲時角色總數必須等於實際玩家人數。</p>
                   <div className="undercover-selected-mode">本局玩法：{mode === "classic" ? "經典臥底（語言描述）" : "動作臥底（無聲表演）"}</div>
                 </div>
                 <button className="game-primary" disabled={busy || playerCount < 4 || totalRoles !== playerCount || roleCounts[0] < 1 || roleCounts.some(v => !Number.isInteger(v) || v < 0)} onClick={hostStart}>鎖定名單並開始 <span>↗</span></button>
