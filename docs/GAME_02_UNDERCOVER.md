@@ -48,7 +48,7 @@ These are starting recommendations only. The host can change the counts.
 
 Room creation → mode and role setup → players join → host locks roster and starts → private role/word reveal → expression phase → vote → reveal elimination → evaluate win conditions → next round or final results.
 
-Voting, tie handling, elimination, and final win-condition rules remain a separate rule-validation item before production release; do not silently invent them in code.
+Provisional implementation now exists for voting and elimination: each active player casts one private vote; a first-round tie triggers a runoff among tied candidates; a second tie causes no elimination. Faction win conditions and the blank-role special rule remain intentionally unset until confirmed.
 
 ## Mode-specific expression
 
@@ -77,11 +77,13 @@ Voting, tie handling, elimination, and final win-condition rules remain a separa
 - [x] User confirmed three-mode structure and external Music Impostor attribution.
 - [x] User confirmed Classic and Action should be implemented together.
 - [x] Development branch created from `homepage-refine-v2`.
-- [ ] Shared room integration for Undercover.
-- [ ] Host role-count controls and recommended presets.
-- [ ] Private role/word assignment and recovery.
-- [ ] Classic description phase.
-- [ ] Action silent-acting phase.
-- [ ] Shared voting, elimination, and results.
+- [x] Shared room integration for Undercover.
+- [x] Host role-count controls and recommended presets.
+- [x] Private role/word assignment and recovery (player-ID based RPC access; stronger player authentication still required).
+- [x] Classic description phase.
+- [x] Action silent-acting phase.
+- [x] Shared voting, one runoff on a tie, elimination record, and host-controlled next round.
+- [ ] Confirm faction win conditions and blank-role special rule.
+- [ ] Strengthen player identity checks; current SECURITY DEFINER RPCs accept client-supplied player IDs and Supabase advisors flag public execution.
 - [ ] Multiplayer security and cross-device acceptance tests.
 - [ ] Production deployment after verification.
