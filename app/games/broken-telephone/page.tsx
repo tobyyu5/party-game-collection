@@ -28,7 +28,7 @@ export default function BrokenTelephonePage() {
   const [notice, setNotice] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
-  const currentKind = isFinalTurn ? "text" : (mode === "draw-chain" ? "draw" : mode === "alternate" ? (turn % 2 === 1 ? "draw" : "text") : "act");
+  const currentKind = isFinalTurn ? "text" : (mode === "draw-chain" ? "draw" : mode === "alternate" ? (turn % 2 === 0 ? "draw" : "text") : "act");
   const previous = steps[steps.length - 1];
   const filteredPrompts = useMemo(() => BROKEN_TELEPHONE_PROMPTS.filter(item => item.difficulty === difficulty), [difficulty]);
 
@@ -47,7 +47,7 @@ export default function BrokenTelephonePage() {
     const selected = pool[Math.floor(Math.random() * pool.length)];
     setPrompt(selected.prompt);
     setSteps([]);
-    setTurn(1);
+    setTurn(0);
     setIsFinalTurn(false);
     setDraft("");
     setNotice("");
@@ -125,7 +125,7 @@ export default function BrokenTelephonePage() {
         <h2>請記住這個題目</h2>
         <p>只有第一位玩家可以看原始題目。看完後請交出手機，後面的人只能看到上一棒留下的內容。</p>
         <div className="broken-source"><small>本局原始題目</small><strong>{prompt}</strong></div>
-        <button className="game-primary" onClick={() => { setTurn(1); setPhase("handoff"); }}>看完了，交給下一位 <span>↗</span></button>
+        <button className="game-primary" onClick={() => { setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); }}>看完了，交給下一位 <span>↗</span></button>
       </section>}
 
       {phase === "handoff" && <section className="broken-panel broken-handoff">
