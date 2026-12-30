@@ -10,6 +10,9 @@ type UndercoverRoom = {
   mode: "classic" | "action"; civilians: number; undercover: number; blank: number; ready_count: number;
   my_ready: boolean; my_role: "civilian" | "undercover" | "blank" | null; my_word: string | null;
   current_player_id: string | null; current_player_name: string | null; turn_index: number; turn_total: number;
+  vote_data?: { phase: string; vote_stage: number; my_vote: string | null; vote_count: number; active_count: number;
+    players: { id: string; name: string; eligible: boolean }[]; tied_candidate_ids: string[];
+    eliminated_ids: string[]; result: { status?: string; player_id?: string; reason?: string } | null };
 };
 
 let supabase: SupabaseClient | null = null;
@@ -51,7 +54,13 @@ export default function UndercoverGame() {
   const refresh = useCallback(async (code: string, id: string) => {
     const { data, error } = await getSupabase().rpc("get_undercover_room_state", { p_room_code: code, p_player_id: id });
     if (error) throw error;
-    setRoom(data as UndercoverRoom);
+    const state = data as UndercoverRoom;
+    if (["vote", "tie_vote", "round_complete"].includes(state.phase)) {
+      const { data: voteData, error: voteError } = await getSupabase().rpc("undercover_vote_state", { p_room_code: code, p_player_id: id });
+      if (voteError) throw voteError;
+      state.vote_data = voteData;
+    }
+    setRoom(state);
   }, []);
 
   useEffect(() => {
@@ -77,7 +86,13 @@ export default function UndercoverGame() {
       try {
         const { data, error } = await getSupabase().rpc("get_undercover_room_state", { p_room_code: roomCode, p_player_id: playerId });
         if (error) throw error;
-        if (active) setRoom(data as UndercoverRoom);
+        const state = data as UndercoverRoom;
+        if (["vote", "tie_vote", "round_complete"].includes(state.phase)) {
+          const { data: voteData, error: voteError } = await getSupabase().rpc("undercover_vote_state", { p_room_code: roomCode, p_player_id: playerId });
+          if (voteError) throw voteError;
+          state.vote_data = voteData;
+        }
+        if (active) setRoom(state);
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : "同步失敗，請重新整理。");
       }
@@ -139,6 +154,34 @@ export default function UndercoverGame() {
     } finally { setBusy(false); }
   }
 
+  async function submitVote(targetId: string) {
+    if (!roomCode || !playerId) return;
+    setBusy(true);
+    try {
+      const { error } = await getSupabase().rpc("undercover_submit_vote", {
+        p_room_code: roomCode, p_player_id: playerId, p_target_id: targetId,
+      });
+      if (error) throw error;
+      await refresh(roomCode, playerId);
+      setNotice("投票已送出，等待其他玩家完成投票。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "投票失敗，請再試一次。");
+    } finally { setBusy(false); }
+  }
+
+  async function startNextRound() {
+    if (!roomCode || !playerId) return;
+    setBusy(true);
+    try {
+      const { error } = await getSupabase().rpc("undercover_start_next_round", { p_room_code: roomCode, p_player_id: playerId });
+      if (error) throw error;
+      await refresh(roomCode, playerId);
+      setNotice("下一輪開始，請依序描述或表演。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "無法開始下一輪。");
+    } finally { setBusy(false); }
+  }
+
   async function runPlayerAction(fn: "undercover_confirm_role" | "undercover_complete_turn", success: string) {
     if (!roomCode || !playerId) return;
     setBusy(true);
@@ -195,8 +238,8 @@ export default function UndercoverGame() {
           </>}
 
           {stage === "room" && room && <>
-            <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "reveal" ? "確認個人身分" : room.phase === "expression" ? "描述／表演階段" : "本輪表演完成"} · ROUND {room.round_number}</div>
-            <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "reveal" ? "只看自己的身分。" : room.phase === "expression" ? "輪到玩家出場。" : "所有人都完成了。"}</h2>
+            <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "reveal" ? "確認個人身分" : room.phase === "expression" ? "描述／表演階段" : room.phase === "vote" ? "投票階段" : room.phase === "tie_vote" ? "平票加賽" : room.phase === "round_complete" ? "本輪結算" : "本輪表演完成"} · ROUND {room.round_number}</div>
+            <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "reveal" ? "只看自己的身分。" : room.phase === "expression" ? "輪到玩家出場。" : room.phase === "vote" ? "請投下你的一票。" : room.phase === "tie_vote" ? "最高票平手，再投一次。" : room.phase === "round_complete" ? "本輪投票已結束。" : "所有人都完成了。"}</h2>
             <div className="room-code"><small>ROOM CODE</small><strong>{room.room_code}</strong><span>分享給朋友加入</span></div>
             <div className="player-heading"><strong>玩家名單</strong><span>{playerCount} / {room.max_players} 人</span></div>
             <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認</small>}</div>)}</div>
@@ -237,6 +280,34 @@ export default function UndercoverGame() {
                 </> : <p>請看現場玩家依序描述／表演。輪到你時，畫面會出現操作按鈕。</p>}
               </div>
               <p className="undercover-progress">{expressionProgress} / {room.turn_total} 位玩家已完成。</p>
+            </>}
+
+            {(room.phase === "vote" || room.phase === "tie_vote") && room.vote_data && <>
+              <div className="undercover-turn-card">
+                <small>{room.phase === "tie_vote" ? "TIE BREAK VOTE" : "VOTING"} · {room.vote_data.vote_count} / {room.vote_data.active_count}</small>
+                <strong>{room.phase === "tie_vote" ? "平票加賽" : "選出你認為的臥底"}</strong>
+                <p>{room.phase === "tie_vote" ? "上一輪最高票平手，請只在平票候選人中選一位。" : "每位尚未淘汰的玩家投一票。不能投給自己，送出後可以在投票結束前修改。"}</p>
+                <div className="undercover-vote-list">
+                  {room.vote_data.players.filter(p => p.eligible && p.id !== playerId).map(p => (
+                    <button key={p.id} className={room.vote_data?.my_vote === p.id ? "undercover-vote-option selected" : "undercover-vote-option"} disabled={busy} onClick={() => submitVote(p.id)}>
+                      <span>{p.name}</span><small>{room.vote_data?.my_vote === p.id ? "已投給此玩家" : "投票"}</small>
+                    </button>
+                  ))}
+                </div>
+                {room.vote_data.my_vote && <p className="undercover-progress">你的票已送出；投票尚未結束前可以更改。</p>}
+              </div>
+            </>}
+
+            {room.phase === "round_complete" && room.vote_data && <>
+              <div className="undercover-finish-card">
+                <strong>{room.vote_data.result?.status === "eliminated" ? "本輪淘汰結果" : "本輪無人淘汰"}</strong>
+                <p>{room.vote_data.result?.status === "eliminated"
+                  ? `已淘汰：${room.players.find(p => p.id === room.vote_data?.result?.player_id)?.name ?? "玩家"}`
+                  : "第二次投票仍然平手，本輪不淘汰任何人。"}</p>
+                <small>目前只記錄淘汰結果，角色陣營勝負條件尚未設定；請由主持人確認後再繼續。</small>
+              </div>
+              {room.is_host && <button className="game-primary" disabled={busy || (room.vote_data.players?.length ?? 0) < 2} onClick={startNextRound}>開始下一輪 <span>↗</span></button>}
+              {!room.is_host && <p>等待主持人開始下一輪……</p>}
             </>}
 
             {room.phase === "expression_complete" && <>
