@@ -340,3 +340,32 @@
 .home-v2 .game-icon{display:block;width:min(100%,205px);height:165px;max-width:205px;background:none!important;overflow:visible;flex:none}
 .home-v2 .game-art{overflow:hidden}
 @media(max-width:760px){.home-v2 .hero-sprite{height:245px}.home-v2 .game-icon{width:min(100%,160px);height:125px}}
+
+/* Card hierarchy: Traditional Chinese game title is primary, English is secondary */
+.home-v2 .game-card-v1{position:relative;min-height:286px;padding:0 0 30px;overflow:hidden}
+.home-v2 .game-card-v1 .game-art{height:174px;margin:0;background:var(--card-art-bg,#f0eadc)!important}
+.home-v2 .game-card-v1 .card-copy{padding:8px 12px 0;text-align:center}
+.home-v2 .game-card-v1 .game-english{position:static;display:block;margin:0 0 4px!important;padding:0;background:none;color:#777d50;font-family:"DM Sans",sans-serif;font-size:9px;letter-spacing:.08em;line-height:1.3}
+.home-v2 .game-card-v1 h3{display:block!important;visibility:visible!important;opacity:1!important;color:#25241f!important;font-family:"LXGW WenKai TC","Noto Sans TC",sans-serif;font-size:21px;line-height:1.3;font-weight:700;margin:0 0 5px}
+.home-v2 .game-card-v1 .game-description{display:block;font-size:10px;line-height:1.5;color:#69665b;margin:0 auto;max-width:95%}
+.home-v2 .game-card-v1 .card-arrow{display:none}
+.home-v2 .game-card-v1.tone-olive .game-art{--card-art-bg:#e3e4d4}
+.home-v2 .game-card-v1.tone-sand .game-art{--card-art-bg:#eee5d2}
+.home-v2 .game-card-v1.tone-sage .game-art{--card-art-bg:#e2e5d5}
+.home-v2 .game-card-v1.tone-clay .game-art{--card-art-bg:#eee0d4}
+.home-v2 .game-card-v1.tone-mist .game-art{--card-art-bg:#e8e8de}
+.home-v2 .game-card-v1.tone-gold .game-art{--card-art-bg:#f0e5c9}
+.home-v2 .game-card-v1.tone-stone .game-art{--card-art-bg:#e8e3d8}
+.home-v2 .game-card-v1.tone-dark .game-art{--card-art-bg:#e6e0ce}
+.home-v2 .featured-game{background:#fff8ec!important;border-color:#e2d8c0!important}
+.home-v2 .featured-game h3{color:#25241f!important}
+.home-v2 .featured-game .game-english{color:#777d50!important}
+.home-v2 .featured-game .game-description{color:#69665b!important}
+@media(max-width:760px){
+ .home-v2 .game-card-v1{min-height:236px;padding-bottom:26px}
+ .home-v2 .game-card-v1 .game-art{height:128px}
+ .home-v2 .game-card-v1 .card-copy{padding:7px 7px 0}
+ .home-v2 .game-card-v1 h3{font-size:17px;line-height:1.25}
+ .home-v2 .game-card-v1 .game-english{font-size:7px;margin-bottom:3px!important}
+ .home-v2 .game-card-v1 .game-description{font-size:9px;line-height:1.4}
+}
