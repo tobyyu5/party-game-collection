@@ -37,7 +37,6 @@ export default function UndercoverGame() {
   const [name, setName] = useState("");
   const [roomCode, setRoomCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
-  const [maxPlayers, setMaxPlayers] = useState(12);
   const [setupTotal, setSetupTotal] = useState(8);
   const [mode, setMode] = useState<"classic" | "action">("classic");
   const [playerId, setPlayerId] = useState("");
@@ -292,7 +291,7 @@ export default function UndercoverGame() {
                   <p className="undercover-recommend">目前已加入 {playerCount} / {setupTotal} 人。{playerCount < setupTotal ? "請等待其他玩家加入後再開始。" : playerCount > setupTotal ? "目前玩家已超過預計人數，請調整總人數。" : "人數已到齊，可以開始遊戲。"} 角色數量仍可手動調整。</p>
                   <div className="undercover-selected-mode">本局玩法：{mode === "classic" ? "經典臥底（語言描述）" : "動作臥底（無聲表演）"}</div>
                 </div>
-                <button className="game-primary" disabled={busy || playerCount !== setupTotal || totalRoles !== setupTotal || roleCounts[0] < 1 || roleCounts.some(v => !Number.isInteger(v) || v < 0)} onClick={hostStart}>鎖定名單並開始 <span>↗</span></button>
+                <button className="game-primary" disabled={busy} onClick={hostStart}>鎖定名單並開始 <span>↗</span></button>
               </> : <p>等待主持人設定角色數量並開始遊戲……</p>}
             </>}
 
