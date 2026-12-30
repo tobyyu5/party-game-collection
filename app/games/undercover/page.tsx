@@ -25,12 +25,10 @@ function getSupabase() {
   return supabase;
 }
 
-function recommended(count: number): [number, number, number] {
-  const presets: Record<number, [number, number, number]> = {
-    4: [2, 1, 1], 5: [3, 1, 1], 6: [4, 1, 1], 7: [5, 1, 1],
-    8: [5, 2, 1], 9: [6, 2, 1], 10: [7, 2, 1], 11: [7, 2, 2], 12: [8, 2, 2],
-  };
-  return presets[count] ?? [Math.max(1, count - 2), 1, 1];
+function recommended(count: number, includeBlank = false): [number, number, number] {
+  const undercover = count <= 6 ? 1 : count <= 9 ? 2 : 3;
+  const blank = includeBlank && count >= 7 ? 1 : 0;
+  return [count - undercover - blank, undercover, blank];
 }
 const roleLabels = { civilian: "平民", undercover: "臥底", blank: "白板" };
 
@@ -39,7 +37,7 @@ export default function UndercoverGame() {
   const [name, setName] = useState("");
   const [roomCode, setRoomCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
-  const [maxPlayers, setMaxPlayers] = useState(8);
+  const [maxPlayers, setMaxPlayers] = useState(12);
   const [setupTotal, setSetupTotal] = useState(8);
   const [mode, setMode] = useState<"classic" | "action">("classic");
   const [playerId, setPlayerId] = useState("");
@@ -116,11 +114,11 @@ export default function UndercoverGame() {
   useEffect(() => {
     if (!room || room.phase !== "setup") return;
     if (room.civilians + room.undercover + room.blank > 0) {
-      setRoleCounts([room.civilians, room.undercover, room.blank]); setMode(room.mode); setSetupTotal(room.max_players);
+      setRoleCounts([room.civilians, room.undercover, room.blank]); setMode(room.mode);
     } else {
-      setRoleCounts(recommended(room.max_players)); setSetupTotal(room.max_players);
+      setRoleCounts(recommended(setupTotal));
     }
-  }, [room?.players.length, room?.phase, room?.civilians, room?.undercover, room?.blank, room?.mode]);
+  }, [room?.players.length, room?.phase, room?.civilians, room?.undercover, room?.blank, room?.mode, setupTotal]);
 
   async function enterRoom(kind: "create" | "join") {
     const displayName = name.trim();
@@ -131,7 +129,7 @@ export default function UndercoverGame() {
       const { data, error } = await getSupabase().rpc(
         kind === "create" ? "create_party_room" : "join_party_room",
         kind === "create"
-          ? { p_game_slug: "undercover", p_display_name: displayName, p_max_players: maxPlayers }
+          ? { p_game_slug: "undercover", p_display_name: displayName, p_max_players: 12 }
           : { p_room_code: joinCode.trim().toUpperCase(), p_display_name: displayName },
       );
       if (error) throw error;
@@ -147,8 +145,8 @@ export default function UndercoverGame() {
 
   async function hostStart() {
     if (!room || !roomCode || !playerId) return;
-    if (playerCount < 4 || playerCount > 12) return setNotice("臥底遊戲需要四至十二位玩家。");
-    if (totalRoles !== playerCount) return setNotice(`角色總數目前是 ${totalRoles} 人，玩家共有 ${playerCount} 人，請調整一致。`);
+    if (playerCount !== setupTotal) return setNotice(`目前加入 ${playerCount} 人，請等到預計總人數 ${setupTotal} 人到齊再開始。`);
+    if (totalRoles !== setupTotal) return setNotice(`角色總數目前是 ${totalRoles} 人，預計總人數是 ${setupTotal} 人，請調整一致。`);
     if (roleCounts[0] < 1) return setNotice("至少需要一位平民。");
     setBusy(true);
     try {
@@ -232,7 +230,7 @@ export default function UndercoverGame() {
         <p className="game-eyebrow">FIND THE UNDERCOVER</p>
         <h1>臥底就在我們之中</h1>
         <p className="game-intro">同一場遊戲，兩種玩法。找出藏在人群裡的臥底。</p>
-        <section className="how-to-panel">
+        {stage === "setup" && <section className="how-to-panel">
           <h2>選擇你的玩法</h2>
           <div className="undercover-mode-grid">
             <button className={mode === "classic" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("classic")} disabled={stage === "room" && room?.phase !== "setup"}>
@@ -243,7 +241,7 @@ export default function UndercoverGame() {
             </button>
           </div>
           <div className="undercover-third-party"><span>音樂臥底</span> 由外部服務提供：<a href="https://musicimpostor.com/" target="_blank" rel="noreferrer">Music Impostor ↗</a> <small>第三方網站，非 PARTY GAME CLUB 製作或營運。</small></div>
-        </section>
+        </section>}
 
         <div className="game-panel">
           {stage === "setup" && <>
@@ -251,11 +249,6 @@ export default function UndercoverGame() {
             <h2>先取個暱稱吧。</h2><p>建立房間後，把六位數代碼分享給朋友。</p>
             <label htmlFor="undercover-name">你的暱稱</label>
             <input id="undercover-name" value={name} onChange={e => setName(e.target.value)} placeholder="例如：阿明" maxLength={20}/>
-            <label htmlFor="undercover-capacity">預計總人數</label>
-            <select id="undercover-capacity" value={maxPlayers} onChange={e => setMaxPlayers(Number(e.target.value))}>
-              {Array.from({ length: 9 }, (_, i) => i + 4).map(n => <option key={n} value={n}>{n} 人</option>)}
-            </select>
-            <small className="field-hint">先選擇本局預計參加總人數；房間最多可容納十二人。</small>
             <button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
             <div className="or-line"><span>或</span></div>
             <label htmlFor="undercover-code">輸入朋友的房間代碼</label>
@@ -266,6 +259,13 @@ export default function UndercoverGame() {
             <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "reveal" ? "確認個人身分" : room.phase === "expression" ? "描述／表演階段" : room.phase === "vote" ? "投票階段" : room.phase === "tie_vote" ? "平票加賽" : room.phase === "round_complete" ? "本輪結算" : room.phase === "finished" ? "遊戲結束" : "本輪表演完成"} · ROUND {room.round_number}</div>
             <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "reveal" ? "只看自己的身分。" : room.phase === "expression" ? "輪到玩家出場。" : room.phase === "vote" ? "請投下你的一票。" : room.phase === "tie_vote" ? "最高票平手，再投一次。" : room.phase === "round_complete" ? "本輪投票已結束。" : room.phase === "finished" ? "勝負已揭曉。" : "所有人都完成了。"}</h2>
             <div className="room-code"><small>ROOM CODE</small><strong>{room.room_code}</strong><span>分享給朋友加入</span></div>
+            {room.phase === "setup" && <section className="how-to-panel">
+              <h2>選擇本局玩法</h2>
+              <div className="undercover-mode-grid">
+                <button className={mode === "classic" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("classic")}><strong>經典臥底</strong><span>輪流用語言描述自己的詞語，不可以直接說出答案。</span></button>
+                <button className={mode === "action" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("action")}><strong>動作臥底</strong><span>不能說話，用肢體動作表演自己的詞語。</span></button>
+              </div>
+            </section>}
             <div className="player-heading"><strong>玩家名單</strong><span>{playerCount} / {room.max_players} 人</span></div>
             <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認</small>}</div>)}</div>
 
@@ -273,26 +273,26 @@ export default function UndercoverGame() {
               {room.is_host ? <>
                 <div className="undercover-config">
                   <div className="player-heading"><strong>角色配置</strong><span>目前已加入 {playerCount} 位玩家</span></div>
-                  <label className="undercover-total-select">本局總人數
-                    <select value={setupTotal} onChange={e => { const n = Number(e.target.value); setSetupTotal(n); setMaxPlayers(n); setRoleCounts([Math.max(1,n-2),1,1]); }}>
+                  <label className="undercover-total-select">本局預計總人數
+                    <select value={setupTotal} onChange={e => { const n = Number(e.target.value); setSetupTotal(n); setRoleCounts(recommended(n)); }}>
                       {Array.from({length:9},(_,i)=>i+4).map(n=><option key={n} value={n}>{n} 人</option>)}
                     </select>
                   </label>
-                  <p className="undercover-recommend">選好總人數後，選擇一種推薦配置：</p>
+                  <p className="undercover-recommend">依常見遊戲配置，選擇一種推薦方式：</p>
                   <div className="undercover-recommend-grid">
-                    <button type="button" onClick={()=>setRoleCounts([setupTotal-1,1,0])}><strong>配置 A｜平民＋臥底</strong><span>平民 {setupTotal-1} 人・臥底 1 人・白板 0 人</span></button>
-                    <button type="button" onClick={()=>setRoleCounts([setupTotal-2,1,1])}><strong>配置 B｜加入白板</strong><span>平民 {setupTotal-2} 人・臥底 1 人・白板 1 人</span></button>
+                    <button type="button" onClick={()=>setRoleCounts(recommended(setupTotal,false))}><strong>配置 A｜平民＋臥底</strong><span>平民 {recommended(setupTotal,false)[0]} 人・臥底 {recommended(setupTotal,false)[1]} 人</span></button>
+                    <button type="button" disabled={setupTotal < 7} onClick={()=>setRoleCounts(recommended(setupTotal,true))}><strong>配置 B｜加入白板</strong><span>{setupTotal < 7 ? "建議 7 人以上使用白板" : "平民 " + recommended(setupTotal,true)[0] + " 人・臥底 " + recommended(setupTotal,true)[1] + " 人・白板 1 人"}</span></button>
                   </div>
                   <div className="undercover-config-row">
                     <label>平民<select value={roleCounts[0]} onChange={e => setRoleCounts([Number(e.target.value),roleCounts[1],roleCounts[2]])}>{Array.from({length:setupTotal},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} 人</option>)}</select></label>
                     <label>臥底<select value={roleCounts[1]} onChange={e => setRoleCounts([roleCounts[0],Number(e.target.value),roleCounts[2]])}>{Array.from({length:setupTotal},(_,i)=>i).map(n=><option key={n} value={n}>{n} 人</option>)}</select></label>
                     <label>白板<select value={roleCounts[2]} onChange={e => setRoleCounts([roleCounts[0],roleCounts[1],Number(e.target.value)])}>{Array.from({length:setupTotal},(_,i)=>i).map(n=><option key={n} value={n}>{n} 人</option>)}</select></label>
                   </div>
-                  <div className={totalRoles === playerCount ? "undercover-total valid" : "undercover-total"}>目前配置：{totalRoles} / {playerCount} 位已加入玩家 {totalRoles === playerCount ? "✓" : "— 請確認玩家已全數加入且配置相符"}</div>
-                  <p className="undercover-recommend">主持人可再手動調整三種角色人數；開始遊戲時角色總數必須等於實際玩家人數。</p>
+                  <div className={totalRoles === playerCount ? "undercover-total valid" : "undercover-total"}>目前配置：{totalRoles} / {setupTotal} 人 {totalRoles === setupTotal ? "✓" : "— 請調整角色數量"}</div>
+                  <p className="undercover-recommend">目前已加入 {playerCount} / {setupTotal} 人。{playerCount < setupTotal ? "請等待其他玩家加入後再開始。" : playerCount > setupTotal ? "目前玩家已超過預計人數，請調整總人數。" : "人數已到齊，可以開始遊戲。"} 角色數量仍可手動調整。</p>
                   <div className="undercover-selected-mode">本局玩法：{mode === "classic" ? "經典臥底（語言描述）" : "動作臥底（無聲表演）"}</div>
                 </div>
-                <button className="game-primary" disabled={busy || playerCount < 4 || totalRoles !== playerCount || roleCounts[0] < 1 || roleCounts.some(v => !Number.isInteger(v) || v < 0)} onClick={hostStart}>鎖定名單並開始 <span>↗</span></button>
+                <button className="game-primary" disabled={busy || playerCount !== setupTotal || totalRoles !== setupTotal || roleCounts[0] < 1 || roleCounts.some(v => !Number.isInteger(v) || v < 0)} onClick={hostStart}>鎖定名單並開始 <span>↗</span></button>
               </> : <p>等待主持人設定角色數量並開始遊戲……</p>}
             </>}
 
