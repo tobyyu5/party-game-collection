@@ -205,7 +205,7 @@ export default function UndercoverGame() {
       <header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 02 / UNDERCOVER</span></header>
       <section className="game-wrap">
         <p className="game-eyebrow">FIND THE UNDERCOVER</p>
-        <h1>臥底就在我們之中<span>✳</span></h1>
+        <h1>臥底就在我們之中</h1>
         <p className="game-intro">同一場遊戲，兩種玩法。找出藏在人群裡的臥底。</p>
         <section className="how-to-panel">
           <h2>選擇你的玩法</h2>
