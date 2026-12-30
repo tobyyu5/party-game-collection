@@ -47,7 +47,37 @@ const questionDecks = {
     "誰最有可能在下雨天還堅持不帶傘？",
     "誰最有可能一首歌單曲循環一整天？",
     "誰最有可能把一次聚餐變成年度固定活動？",
-    "誰最有可能成為朋友圈裡最早結婚的人？"
+    "誰最有可能成為朋友圈裡最早結婚的人？",
+    "誰最有可能被外星人綁架後，反而跟外星人成為朋友？",
+    "誰最有可能在荒島求生時，第一件事是找地方拍照？",
+    "誰最有可能因為太相信導航，最後開進一條根本不存在的路？",
+    "誰最有可能跟家裡的寵物吵架，還吵輸？",
+    "誰最有可能突然宣布自己要競選里長，還真的開始拉票？",
+    "誰最有可能在葬禮上因為忍不住笑而被趕出去？",
+    "誰最有可能把自己的黑歷史寫成一本自傳？",
+    "誰最有可能為了證明自己沒醉，做出最不像清醒的人會做的事？",
+    "誰最有可能在百貨公司走失，最後被廣播尋人？",
+    "誰最有可能穿著拖鞋去參加正式的頒獎典禮？",
+    "誰最有可能把一場普通的吵架演成八點檔連續劇？",
+    "誰最有可能被路邊的陌生人說服，加入一個奇怪的團體？",
+    "誰最有可能在遇到殭屍時，第一個被咬還不知道發生什麼事？",
+    "誰最有可能把自己的生日辦成告別式主題派對？",
+    "誰最有可能因為太想省錢，最後花錢請人幫自己省錢？",
+    "誰最有可能在電梯裡遇到熟人，卻因為太尷尬假裝不認識？",
+    "誰最有可能把自己的照片做成大型看板，掛在家門口？",
+    "誰最有可能在陌生人面前講了一堆話，才發現對方根本不是朋友？",
+    "誰最有可能去算命，結果算命師反過來問他人生該怎麼辦？",
+    "誰最有可能為了贏遊戲，突然開始質疑遊戲規則的合法性？",
+    "誰最有可能在餐廳吃飯時，跟隔壁桌的人聊到變成一桌？",
+    "誰最有可能把自己的寵物送去參加選舉？",
+    "誰最有可能在世界末日來臨時，還在猶豫晚餐要吃什麼？",
+    "誰最有可能因為太認真玩遊戲，跟朋友絕交五分鐘？",
+    "誰最有可能在大家面前跌倒，卻順勢假裝自己在跳舞？",
+    "誰最有可能把一件小事講得像自己拯救了全人類？",
+    "誰最有可能突然改名，要求大家從此用新名字稱呼他？",
+    "誰最有可能在鬼屋裡比鬼還像鬼？",
+    "誰最有可能為了逃避尷尬，假裝自己接到一通重要電話？",
+    "誰最有可能在退休後開一間專門賣奇怪東西的店？"
   ],
   spicy: [
     "誰最有可能嘴上說不在意，私下卻偷偷查個不停？",
@@ -79,7 +109,37 @@ const questionDecks = {
     "誰最有可能做過最衝動的浪漫決定？",
     "誰最有可能把曖昧對象的訊息拿給朋友逐字分析？",
     "誰最有可能有過不能公開說的心動對象？",
-    "誰最有可能在感情裡明知故犯，還說下次不會？"
+    "誰最有可能在感情裡明知故犯，還說下次不會？",
+    "誰最有可能明明只是朋友，卻對對方好得像在交往？",
+    "誰最有可能因為對方回訊息的速度，決定自己今天的心情？",
+    "誰最有可能偷偷記住喜歡的人隨口說過的小事？",
+    "誰最有可能在喜歡的人面前突然變得不會說話？",
+    "誰最有可能明明想約對方，卻一直等對方先開口？",
+    "誰最有可能因為一個眼神，就開始幻想兩人的未來？",
+    "誰最有可能把朋友介紹的對象，最後真的交往起來？",
+    "誰最有可能在曖昧時期就開始想像婚禮？",
+    "誰最有可能明明不喜歡對方，卻很享受被追求的感覺？",
+    "誰最有可能為了見喜歡的人，特地打扮得比平常好看？",
+    "誰最有可能在聚會結束後，最期待收到某個人的訊息？",
+    "誰最有可能把對方的一句晚安反覆看好幾次？",
+    "誰最有可能先告白，卻在告白前緊張到想取消？",
+    "誰最有可能喜歡上一個原本完全不是自己理想型的人？",
+    "誰最有可能在朋友面前說沒感覺，私下卻一直偷看對方？",
+    "誰最有可能因為對方的一個小舉動，就心動一整天？",
+    "誰最有可能在曖昧對象面前，故意表現得自己很受歡迎？",
+    "誰最有可能把喜歡的人介紹給朋友，卻反而被朋友先看上？",
+    "誰最有可能在分手後，還記得對方所有喜歡吃的東西？",
+    "誰最有可能在戀愛中變得非常黏人，卻不承認？",
+    "誰最有可能跟朋友說自己不暈，結果暈得最深？",
+    "誰最有可能因為對方一句「到家跟我說」，就覺得自己被愛了？",
+    "誰最有可能在第一次約會前，準備好好幾套備用穿搭？",
+    "誰最有可能在喜歡的人面前，故意講一些很冷的笑話？",
+    "誰最有可能在曖昧還沒開始前，就先吃起醋來？",
+    "誰最有可能跟前任見面後，突然發現自己好像還有感覺？",
+    "誰最有可能在感情裡主動很多，卻又希望對方更主動？",
+    "誰最有可能因為一首歌，突然想起某個曾經喜歡的人？",
+    "誰最有可能在朋友的婚禮上，突然很想談戀愛？",
+    "誰最有可能明明有機會告白，卻因為怕失去現在的關係而退縮？"
   ]
 } as const;
 
@@ -222,7 +282,7 @@ export default function MostLikelyGame() {
             <p>建立房間後，把六位數代碼分享給朋友。</p>
             <label htmlFor="host-name">你的暱稱</label>
             <input id="host-name" value={host} onChange={e => setHost(e.target.value)} placeholder="例如：阿明" maxLength={20}/>
-            <label htmlFor="max-players">房間人數上限</label><select id="max-players" value={maxPlayers} onChange={e => setMaxPlayers(Number(e.target.value))}>{Array.from({length:11},(_,i)=>i+2).map(n=><option key={n} value={n}>{n} 人</option>)}</select><small className="field-hint">你可以依照今晚的人數設定，最多 12 人。</small><label htmlFor="question-deck">選擇題庫</label><select id="question-deck" value={selectedDeck} onChange={e => setSelectedDeck(e.target.value as "light" | "spicy")}><option value="light">題庫一｜輕鬆派對（A+B）</option><option value="spicy">題庫二｜微醺限定（B+C）</option></select><small className="field-hint">{selectedDeck === "light" ? "日常、爆笑、朋友互動與輕鬆戀愛話題。" : "朋友吐槽、曖昧、前任與更直接的成人派對話題。"}</small><details className="question-preview"><summary>先看看這套題庫（{questionDecks[selectedDeck].length} 題）</summary><ol>{questionDecks[selectedDeck].map((q, i) => <li key={i}>{q}</li>)}</ol></details><button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
+            <label htmlFor="max-players">房間人數上限</label><select id="max-players" value={maxPlayers} onChange={e => setMaxPlayers(Number(e.target.value))}>{Array.from({length:11},(_,i)=>i+2).map(n=><option key={n} value={n}>{n} 人</option>)}</select><small className="field-hint">你可以依照今晚的人數設定，最多 12 人。</small><label htmlFor="question-deck">選擇題庫</label><select id="question-deck" value={selectedDeck} onChange={e => setSelectedDeck(e.target.value as "light" | "spicy")}><option value="light">題庫一｜荒謬派對（A+B）</option><option value="spicy">題庫二｜微醺戀愛（B+C）</option></select><small className="field-hint">{selectedDeck === "light" ? "荒謬腦洞、脫序情境與朋友互相吐槽。" : "曖昧、心動、吃醋與戀愛日常，微甜不成人。"}</small><details className="question-preview"><summary>先看看這套題庫（{questionDecks[selectedDeck].length} 題）</summary><ol>{questionDecks[selectedDeck].map((q, i) => <li key={i}>{q}</li>)}</ol></details><button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
             <div className="or-line"><span>或</span></div>
             <label htmlFor="join-code">輸入朋友的房間代碼</label>
             <div className="join-row"><input id="join-code" value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="六位數代碼" maxLength={6}/><button className="game-secondary" disabled={busy} onClick={() => enterRoom("join")}>加入</button></div>
