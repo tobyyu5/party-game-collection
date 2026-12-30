@@ -1,5 +1,7 @@
 "use client";
 
+import GameHowTo from "@/components/game-how-to";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BROKEN_TELEPHONE_PROMPTS, type BrokenTelephoneDifficulty } from "@/lib/broken-telephone-prompts";
 
@@ -99,6 +101,8 @@ export default function BrokenTelephonePage() {
       <p className="game-eyebrow">PASS IT ON. WATCH IT CHANGE.</p>
       <h1>崩壞傳聲筒</h1>
       <p className="game-intro">只有第一位看得到題目，接下來靠畫圖與表演一路傳遞，最後會變成什麼模樣？</p>
+      <GameHowTo description="第一位玩家獨自查看原始題目，之後每位玩家只能根據上一棒留下的內容繼續傳遞，不能回頭查看原題或更早的紀錄。最後一位以文字寫下理解，才公開原題與完整傳遞過程。" items={[{label:"👥 遊玩人數",value:"建議 4–8 人"},{label:"✏️ 畫畫接力",value:"原始文字 → 連續畫圖 → 最後文字描述"},{label:"🔁 圖文交替",value:"文字與畫圖輪流接棒，最後一棒為文字；需安排奇數人"},{label:"🎭 動作接力",value:"原始文字 → 連續比手畫腳 → 最後文字描述"}]} note="每棒只看上一棒內容；第一位看完原題後就不再顯示，直到最後揭曉。" />
+
 
       {phase === "setup" && <>
         <section className="broken-panel">
