@@ -336,7 +336,7 @@ export default function UndercoverGame() {
                 <p>{room.vote_data.result?.status === "eliminated"
                   ? `已淘汰：${room.players.find(p => p.id === room.vote_data?.result?.player_id)?.name ?? "玩家"}`
                   : "第二次投票仍然平手，本輪不淘汰任何人。"}</p>
-                <small>目前只記錄淘汰結果，角色陣營勝負條件尚未設定；請由主持人確認後再繼續。</small>
+                <small>勝負判定會在每次投票結束後自動檢查。若尚未分出勝負，主持人可以開始下一輪。</small>
               </div>
               {room.is_host && <button className="game-primary" disabled={busy || (room.vote_data.players?.length ?? 0) < 2} onClick={startNextRound}>開始下一輪 <span>↗</span></button>}
               {!room.is_host && <p>等待主持人開始下一輪……</p>}
@@ -345,7 +345,7 @@ export default function UndercoverGame() {
             {room.phase === "expression_complete" && <>
               <div className="undercover-finish-card">
                 <strong>描述／表演階段結束。</strong><p>所有玩家都已完成本輪。主持人可以開啟投票，讓尚未淘汰的玩家選出懷疑對象。</p>
-                <small>平票會進入加賽；再次平手則本輪不淘汰。陣營勝負判定仍待確認。</small>
+                <small>平票會進入加賽；再次平手則本輪不淘汰。每次投票結束後都會自動檢查陣營勝負。</small>
               </div>
               {room.is_host && <button className="game-primary" disabled={busy} onClick={beginVote}>開啟投票 <span>↗</span></button>}
               {!room.is_host && <p>等待主持人開啟投票……</p>}
