@@ -169,6 +169,19 @@ export default function UndercoverGame() {
     } finally { setBusy(false); }
   }
 
+  async function beginVote() {
+    if (!roomCode || !playerId) return;
+    setBusy(true);
+    try {
+      const { error } = await getSupabase().rpc("undercover_begin_vote", { p_room_code: roomCode, p_player_id: playerId });
+      if (error) throw error;
+      await refresh(roomCode, playerId);
+      setNotice("投票階段開始，請每位玩家選出一位懷疑對象。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "無法開始投票。");
+    } finally { setBusy(false); }
+  }
+
   async function startNextRound() {
     if (!roomCode || !playerId) return;
     setBusy(true);
@@ -312,9 +325,11 @@ export default function UndercoverGame() {
 
             {room.phase === "expression_complete" && <>
               <div className="undercover-finish-card">
-                <strong>描述／表演階段結束。</strong><p>所有玩家都已完成本輪。接下來應進入投票、淘汰與勝負判定。</p>
-                <small>投票平手處理、白板勝利條件及結束條件尚未由主持人確認，因此暫時不自動淘汰任何人。</small>
+                <strong>描述／表演階段結束。</strong><p>所有玩家都已完成本輪。主持人可以開啟投票，讓尚未淘汰的玩家選出懷疑對象。</p>
+                <small>平票會進入加賽；再次平手則本輪不淘汰。陣營勝負判定仍待確認。</small>
               </div>
+              {room.is_host && <button className="game-primary" disabled={busy} onClick={beginVote}>開啟投票 <span>↗</span></button>}
+              {!room.is_host && <p>等待主持人開啟投票……</p>}
             </>}
             <div className="undercover-room-actions"><button className="game-text-button" onClick={leaveRoom}>清除這台裝置的房間記錄</button></div>
           </>}
