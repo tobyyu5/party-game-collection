@@ -89,7 +89,8 @@ const TRUTH_QUESTIONS: Question[] = [
   { q: "說一個你曾經收到、至今還記得的禮物。" },
   { q: "說一件你曾經臨時起意就出發去做的事。" },
 ];
-\nconst MODES: { id: Mode; no: string; title: string; sub: string; detail: string }[] = [
+
+const MODES: { id: Mode; no: string; title: string; sub: string; detail: string }[] = [
   { id: "guess", no: "01", title: "默契猜猜樂", sub: "猜猜他會怎麼選", detail: "系統提供選項，主角先選一個答案，其他人各自猜他選哪個。" },
   { id: "know", no: "02", title: "誰最懂我", sub: "看誰真的了解你", detail: "主角自由輸入真實答案，其他人寫下自己的猜測，最後比對誰最接近。" },
   { id: "truth", no: "03", title: "真心大考驗", sub: "這句話是真的嗎？", detail: "指定玩家寫下一句關於自己的陳述，並標記真或假，其他人猜真假。" },
@@ -125,7 +126,8 @@ export default function KnowMePage() {
     setTarget(nextTarget);
     setLastTarget(nextTarget);
     const pool = mode === "guess" ? CHOICE_QUESTIONS : mode === "know" ? KNOW_QUESTIONS : TRUTH_QUESTIONS;
-    const previousQuestion = lastQuestionByMode[mode];\n    const questionPool = pool.filter(item => pool.length < 2 || item.q !== previousQuestion);
+    const previousQuestion = lastQuestionByMode[mode];
+    const questionPool = pool.filter(item => pool.length < 2 || item.q !== previousQuestion);
     const nextQuestion = questionPool[Math.floor(Math.random() * questionPool.length)];
     setQuestion(nextQuestion);
     setLastQuestionByMode(old => ({ ...old, [mode]: nextQuestion.q }));
