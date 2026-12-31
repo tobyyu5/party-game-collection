@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type ModeId = "color" | "command" | "chaos";
-type Stage = "welcome" | "setup" | "rules" | "ready" | "playing" | "review" | "modeResult" | "final";
+type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final";
 type Signal = { label: string; color: string; shape?: string; action: string; noAction?: boolean };
 
 const MODES: { id: ModeId; number: string; title: string; subtitle: string; tone: string; description: string; rules: string[] }[] = [
@@ -27,7 +27,7 @@ function buildSignal(mode: ModeId): Signal {
     return { label: c.name, color: c.value, action: ({ 紅色: "拍手", 藍色: "舉手", 綠色: "蹲下", 黃色: "摸頭", 灰色: "保持不動" } as Record<string, string>)[c.name], noAction: c.name === "灰色" };
   }
   if (mode === "command") {
-    const options = [
+    const options: Array<{ label: string; action: string; noAction?: boolean }> = [
       { label: "拍手", action: "拍手" }, { label: "舉手", action: "舉手" }, { label: "蹲下", action: "蹲下" }, { label: "摸頭", action: "摸頭" },
       { label: "不要拍手", action: "舉手" }, { label: "不要舉手", action: "蹲下" }, { label: "不要蹲下", action: "摸頭" }, { label: "不要摸頭", action: "拍手" }, { label: "不要動", action: "保持不動", noAction: true },
     ];
@@ -83,7 +83,7 @@ export default function ReactionTestGame() {
   }, [soundOn]);
 
   useEffect(() => {
-    if (stage !== "ready") return;
+    if (stage !== "countdown") return;
     setCountdown(3);
     const timer = window.setInterval(() => setCountdown(v => {
       if (v <= 1) { window.clearInterval(timer); setStage("playing"); return 0; }
@@ -94,7 +94,7 @@ export default function ReactionTestGame() {
   }, [stage, tone]);
 
   useEffect(() => {
-    if (!soundOn || !["ready", "playing", "review"].includes(stage)) return;
+    if (!soundOn || !["countdown", "playing", "review"].includes(stage)) return;
     const ctx = audioRef.current;
     if (!ctx) return;
     if (ctx.state === "suspended") void ctx.resume();
@@ -133,7 +133,7 @@ export default function ReactionTestGame() {
     return () => window.clearTimeout(timer);
   }, [stage, signalIndex, signalCount, mode.id, questionIndex, tone]);
 
-  const startQuestion = () => { setSignalIndex(0); setSignal(null); setStage("ready"); };
+  const startQuestion = () => { setSignalIndex(0); setSignal(null); setCountdown(3); tone(220, 0.08); setStage("countdown"); };
   const addPlayer = () => {
     const name = newName.trim();
     if (!name || players.some(p => p.toLowerCase() === name.toLowerCase())) return;
@@ -198,9 +198,15 @@ export default function ReactionTestGame() {
           <div className="challenge-heading"><span>第 {questionNumber} 題</span><b>{isChain ? "連續訊號" : "單次訊號"}</b></div>
           <h2>{isChain ? `連續反應 · ${signalCount} 個訊號` : "準備接收訊號"}</h2>
           <p>{isChain ? "每個訊號出現時立即做出反應，不需要記住整串。" : "訊號出現後，依照本模式規則立刻反應。"}</p>
-          <div className="countdown-preview"><span>準備倒數</span><strong>{countdown}</strong><span>2</span><span>1</span></div>
           <div className="reaction-meta"><span>反應時限 <b>{(LIMITS[questionIndex] / 1000).toFixed(1)} 秒</b></span><span>訊號數量 <b>{signalCount}</b></span></div>
           <button className="game-primary" onClick={startQuestion}>開始本題 <span>↗</span></button>
+        </div>}
+
+        {stage === "countdown" && <div className="game-panel">
+          <div className="step-label">MODE {mode.number} · GET READY</div>
+          <h2>集中精神！</h2>
+          <div className="countdown-preview"><span>準備倒數</span><strong>{countdown}</strong></div>
+          <p className="signal-hint">訊號即將出現，準備好就立刻反應！</p>
         </div>}
 
         {stage === "playing" && <div className="game-panel signal-panel">
