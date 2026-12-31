@@ -17,6 +17,7 @@ declare
   v_question integer;
   v_signal integer;
   v_signal_count integer;
+  v_errors_before integer;
 begin
   v_room := public.reaction_test_create_room('RegressionHost', 2);
   v_code := v_room->>'room_code';
@@ -78,7 +79,9 @@ begin
 
   perform public.reaction_test_finish_question(v_code, v_player, 0, 1, false);
 
-  -- Question 2: a no-action signal must not count a missing response as an error.
+  -- Question 2: a no-action signal must not count a missing response as an error,
+  -- while an actual action by another player must add exactly one error.
+  select total_errors into v_errors_before from public.reaction_test_players where id = v_player2;
   perform public.reaction_test_start_signal(v_code, v_player, 0, 1, 0,
     '{"label":"灰色","color":"#8b8d93","expected_action":"保持不動"}'::jsonb, 400);
   v_result := public.reaction_test_submit_response(v_code, v_player2, '拍手');
@@ -92,7 +95,7 @@ begin
   if (v_result->>'missed_count')::integer <> 0 then
     raise exception 'TEST FAILED: no-action signal counted as missed: %', v_result;
   end if;
-  if (select total_errors from public.reaction_test_players where id = v_player2) <> 1 then
+  if (select total_errors from public.reaction_test_players where id = v_player2) <> v_errors_before + 1 then
     raise exception 'TEST FAILED: reacting to a no-action signal did not add exactly one error';
   end if;
 
