@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import GameHowTo from "@/components/game-how-to";
 
 type Mode = "guess" | "know" | "truth";
-type Phase = "setup" | "target" | "guess" | "reveal";
+type Phase = "setup" | "target" | "handoff" | "guess" | "reveal";
 type Question = { q: string; options?: string[] };
 
 const QUESTIONS: Question[] = [
@@ -88,7 +88,8 @@ export default function KnowMePage() {
     if (!answer.trim()) { setNotice(mode === "truth" ? "請先寫下一句陳述。" : mode === "guess" ? "請先選擇一個答案。" : "請先輸入你的答案。"); return; }
     if (mode === "truth" && truth === null) { setNotice("請選擇這句陳述是真的還是假的。"); return; }
     setNotice("");
-    setPhase("guess");
+    setGuessIndex(0);
+    setPhase("handoff");
   }
   function chooseGuess(value: string) {
     setGuesses(old => { const next = old.slice(); next[guessIndex] = value; return next; });
@@ -101,7 +102,7 @@ export default function KnowMePage() {
     setGuesses(next);
     setNotice("");
     if (guessIndex + 1 >= guessers.length) setPhase("reveal");
-    else setGuessIndex(guessIndex + 1);
+    else { setGuessIndex(guessIndex + 1); setPhase("handoff"); }
   }
   function reset() { setPhase("setup"); setAnswer(""); setGuesses([]); setGuessIndex(0); setNotice(""); }
 
@@ -144,6 +145,14 @@ export default function KnowMePage() {
         {mode === "truth" && <div className="know-truth-select"><button className={truth === "true" ? "selected" : ""} onClick={() => setTruth("true")}>這是真的</button><button className={truth === "false" ? "selected" : ""} onClick={() => setTruth("false")}>這是假的</button></div>}
         <button className="game-primary" onClick={beginGuesses}>完成回答，交給下一位 <span>↗</span></button>
         {notice && <p className="broken-warning">{notice}</p>}
+      </section>}
+
+      {phase === "handoff" && currentGuesser && <section className="broken-panel">
+        <div className="step-label">PASS THE PHONE · 安全交棒</div>
+        <h2>請把手機交給 {currentGuesser.name}</h2>
+        <p className="know-help">上一位玩家請先放下手機，不要查看答案或猜測內容。下一位玩家拿到手機後，再按下方按鈕開始。</p>
+        <div className="know-question"><small>準備好了嗎？</small><strong>{currentGuesser.name}，輪到你了。</strong></div>
+        <button className="game-primary" onClick={() => { setNotice(""); setPhase("guess"); }}>我是 {currentGuesser.name}，開始猜測 <span>↗</span></button>
       </section>}
 
       {phase === "guess" && currentGuesser && <section className="broken-panel">
