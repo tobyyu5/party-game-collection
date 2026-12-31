@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type PartyPlayer = { id: string; name: string; is_host: boolean; is_connected: boolean; joined_at: string };
@@ -183,11 +183,11 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     setNotice("已離開房間。");
   }, [storageKey]);
 
-  const value = useMemo<RoomContextValue>(() => ({
+  const value: RoomContextValue = {
     gameSlug, name, setName, joinCode, setJoinCode, snapshot, playerId, busy, notice, setNotice,
     isHost, createRoom: () => enter("create"), joinRoom: () => enter("join"),
     refresh: () => refresh(), saveSession, initializePrivateStates, leaveRoom
-  }), [gameSlug, name, joinCode, snapshot, playerId, busy, notice, isHost, saveSession, initializePrivateStates, leaveRoom, refresh]);
+  };
 
   return <RoomContext.Provider value={value}>
     <section className="game-panel" style={{ marginBottom: 20 }}>
