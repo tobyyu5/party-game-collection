@@ -55,6 +55,7 @@ export default function ReactionTestGame() {
   const [syncPlayers, setSyncPlayers] = useState<SyncPlayer[]>([]);
   const [syncSignal, setSyncSignal] = useState<Signal | null>(null);
   const [syncSignalDuration, setSyncSignalDuration] = useState(1200);
+  const [syncCompletedQuestion, setSyncCompletedQuestion] = useState(1);
   const [syncResponse, setSyncResponse] = useState<string | null>(null);
   const [syncResponses, setSyncResponses] = useState<Record<string, { name: string; correct: boolean; ms: number }>>({});
   const [syncConnected, setSyncConnected] = useState(false);
@@ -96,6 +97,19 @@ export default function ReactionTestGame() {
       oscillator.start(); oscillator.stop(ctx.currentTime + duration);
     } catch { /* Audio is an enhancement; gameplay remains usable without it. */ }
   }, [soundOn]);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("reaction-test-session");
+    if (!saved) return;
+    try {
+      const session = JSON.parse(saved) as { roomCode?: string; playerId?: string; isHost?: boolean };
+      if (!session.roomCode || !session.playerId) return;
+      setSyncRoomCode(session.roomCode); setSyncPlayerId(session.playerId);
+      setSyncIsHost(Boolean(session.isHost)); setStage("syncLobby");
+    } catch {
+      window.localStorage.removeItem("reaction-test-session");
+    }
+  }, []);
 
   const createSyncRoom = async () => {
     const client = getSupabaseBrowserClient();
@@ -170,7 +184,14 @@ export default function ReactionTestGame() {
       const { data, error } = await client.rpc("reaction_test_get_state", {
         p_room_code: syncRoomCode, p_player_id: syncPlayerId,
       });
-      if (error || !active) return;
+      if (error || !active) {
+        if (error) {
+          setSyncError("無法恢復房間連線，請重新加入。");
+          window.localStorage.removeItem("reaction-test-session");
+          setStage("syncSetup");
+        }
+        return;
+      }
       const state = data as { players?: SyncPlayer[]; status?: string };
       setSyncPlayers(state.players ?? []);
       if (state.status === "finished") setStage("syncFinal");
@@ -190,8 +211,9 @@ export default function ReactionTestGame() {
         void refresh();
       })
       .on("broadcast", { event: "question_finished" }, ({ payload }) => {
-        const event = payload as { is_final: boolean; next_mode_index: number; next_question_index: number; players: SyncPlayer[] };
+        const event = payload as { is_final: boolean; completed_question_index: number; next_mode_index: number; next_question_index: number; players: SyncPlayer[] };
         setSyncPlayers(event.players ?? []);
+        setSyncCompletedQuestion(event.completed_question_index + 1);
         if (event.is_final) setStage("syncFinal");
         else {
           const changedMode = event.next_mode_index !== modeIndex;
@@ -257,8 +279,9 @@ export default function ReactionTestGame() {
           p_next_mode_index: nextMode, p_next_question_index: nextQuestion, p_is_final: final,
         });
         if (finishError) { setSyncError(finishError.message); return; }
-        const result = data as { players?: SyncPlayer[] };
+        const result = data as { players?: SyncPlayer[]; completed_question_index?: number };
         setSyncPlayers(result.players ?? []);
+        setSyncCompletedQuestion((result.completed_question_index ?? questionIndex) + 1);
         setStage(final ? "syncFinal" : (nextMode !== modeIndex ? "syncRules" : "syncReview"));
       }
     }, syncSignalDuration);
@@ -385,7 +408,9 @@ export default function ReactionTestGame() {
           <p>請所有玩家確認自己的暱稱出現在名單中。最多 20 人參賽。</p>
           <div className="sync-player-list">{syncPlayers.map((p, i) => <div className="sync-player" key={p.id}><span>{String(i + 1).padStart(2, "0")}　{p.name}</span>{p.is_host && <b>HOST</b>}</div>)}</div>
           <div className="mode-banner mint"><small>MODE 01</small><h2>眼明手快</h2><p>紅色拍手、藍色舉手、綠色蹲下、黃色摸頭；灰色保持不動。</p></div>
-          {syncIsHost ? <button className="game-primary" disabled={syncPlayers.length < 2 || !syncConnected} onClick={() => setStage("syncRules")}>玩家到齊，開始遊戲 <span>↗</span></button> : <div className="sync-waiting">等待房主開始遊戲…</div>}
+          <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
+          {syncIsHost ? <button className="game-primary" disabled={syncPlayers.length < 2 || !syncConnected} onClick={startSyncCountdown}>玩家到齊，開始遊戲 <span>↗</span></button> : <div className="sync-waiting">等待房主開始遊戲…</div>}
+          <button className="text-back" onClick={() => { window.localStorage.removeItem("reaction-test-session"); setSyncRoomCode(""); setSyncPlayerId(""); setStage("syncSetup"); }}>離開房間</button>
           {syncError && <p className="sync-error">{syncError}</p>}
         </div>}
 
@@ -426,7 +451,7 @@ export default function ReactionTestGame() {
 
         {stage === "syncReview" && <div className="game-panel">
           <div className="step-label">MODE {mode.number} — LIVE SCORE</div>
-          <h2>第 {questionNumber} 題完成</h2>
+          <h2>第 {syncCompletedQuestion} 題完成</h2>
           <p>{syncIsHost ? "本題已結算，確認玩家失誤後可開始下一題。" : "本題已結束，等待房主開始下一題。"}</p>
           <div className="leaderboard">{[...syncPlayers].sort((a, b) => a.total_errors - b.total_errors).map((p, i) => <div className="leader-row" key={p.id}><span className="leader-rank">{String(i + 1).padStart(2, "0")}</span><b>{p.name}</b><strong>{p.total_errors}<small> 次失誤</small></strong></div>)}</div>
           {syncIsHost ? <button className="game-primary" onClick={startSyncCountdown}>開始下一題 <span>↗</span></button> : <div className="sync-waiting">等待房主繼續…</div>}
