@@ -26,3 +26,6 @@ Notable project changes are recorded here.
 - Added a phone-sync UI with room codes, player lobby, Realtime signal delivery, response buttons, per-mode results and final ranking.
 - Added branch-specific Vercel preview environment variables and a GitHub Actions lint/typecheck/build workflow.
 - Full browser/cross-device acceptance testing and production deployment remain pending.
+- Added database row locks to serialize room joins, player responses, missed-response finalization, and question progression.
+- Added a host-validated mode transition so refreshed phones can recover at mode-result and rules intermissions.
+- Fixed the repository's ESLint flat-config compatibility and retained a CI workflow for lint, type-check and production build.
