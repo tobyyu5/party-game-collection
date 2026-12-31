@@ -79,11 +79,31 @@ begin
 
   perform public.reaction_test_finish_question(v_code, v_player, 0, 1, false);
 
+  begin
+    perform public.reaction_test_submit_response(v_code, v_player, '拍手');
+    raise exception 'TEST FAILED: response accepted between questions';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> '目前沒有可回應的有效訊號。' then
+      raise exception 'TEST FAILED: unexpected inactive-signal response error: %', v_message;
+    end if;
+  end;
+
   -- Question 2: a no-action signal must not count a missing response as an error,
   -- while an actual action by another player must add exactly one error.
   select total_errors into v_errors_before from public.reaction_test_players where id = v_player2;
   perform public.reaction_test_start_signal(v_code, v_player, 0, 1, 0,
     '{"label":"灰色","color":"#8b8d93","expected_action":"保持不動"}'::jsonb, 400);
+  begin
+    perform public.reaction_test_submit_response(v_code, v_player, null);
+    raise exception 'TEST FAILED: null action was accepted';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> '反應動作無效。' then
+      raise exception 'TEST FAILED: unexpected null-action error: %', v_message;
+    end if;
+  end;
+
   v_result := public.reaction_test_submit_response(v_code, v_player2, '拍手');
   if v_result->>'is_correct' <> 'false' then
     raise exception 'TEST FAILED: action on a no-action signal was not marked incorrect';
@@ -114,6 +134,15 @@ begin
   for v_mode in 0..2 loop
     if v_mode > 0 then
       perform public.reaction_test_prepare_mode(v_code, v_player, v_mode);
+      begin
+        perform public.reaction_test_submit_response(v_code, v_player2, '拍手');
+        raise exception 'TEST FAILED: response accepted during mode rules';
+      exception when others then
+        get stacked diagnostics v_message = message_text;
+        if v_message <> '目前沒有可回應的有效訊號。' then
+          raise exception 'TEST FAILED: unexpected rules-phase response error: %', v_message;
+        end if;
+      end;
     end if;
 
     for v_question in 0..9 loop
