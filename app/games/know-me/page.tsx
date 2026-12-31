@@ -134,8 +134,9 @@ function KnowMeContent() {
     const nextQuestion = questionPool[Math.floor(Math.random() * questionPool.length)];
     const nextHistory = { ...lastQuestionByMode, [mode]: nextQuestion.q };
     try {
-      await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player => [player.id, {}])));
-      await room.saveSession({ phase: "target", roundNumber: 1, state: { mode, target: nextTarget, lastTarget: nextTarget, lastQuestionByMode: nextHistory, question: nextQuestion, guessIndex: 0, scores } });
+      const privateStates = Object.fromEntries(room.snapshot.players.map(player => [player.id, {}]));
+      await room.initializePrivateStates(privateStates);
+      await room.saveSession({ phase: "target", roundNumber: 1, state: { mode, target: nextTarget, lastTarget: nextTarget, lastQuestionByMode: nextHistory, question: nextQuestion, guessIndex: 0, scores }, privateState: {} });
       setTarget(nextTarget); setLastTarget(nextTarget); setQuestion(nextQuestion); setLastQuestionByMode(nextHistory);
       setAnswer(""); setTruth(null); setGuesses([]); setGuessIndex(0); setNotice(""); setPhase("target");
     } catch (error) { setNotice(error instanceof Error ? error.message : "無法開始多人遊戲。"); }
@@ -165,7 +166,7 @@ function KnowMeContent() {
     if (!room.isHost || !room.snapshot) return;
     try {
       await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player => [player.id, {}])));
-      await room.saveSession({ phase: "setup", state: {} });
+      await room.saveSession({ phase: "setup", state: {}, privateState: {} });
       setPhase("setup"); setAnswer(""); setTruth(null); setGuesses([]); setGuessIndex(0); setScores({}); setLastTarget(null); setLastQuestionByMode({ guess: "", know: "", truth: "" }); setNotice("");
     } catch (error) { setNotice(error instanceof Error ? error.message : "重設失敗。"); }
   }
