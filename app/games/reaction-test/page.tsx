@@ -12,7 +12,6 @@ const MODES: { id: ModeId; number: string; title: string; subtitle: string; tone
   { id: "chaos", number: "03", title: "極限混亂", subtitle: "顏色 × 圖案，雙重判斷", tone: "violet", description: "同時判斷顏色與圖案，只有組合完全符合才做動作。", rules: ["紅色＋圓形＝拍手", "紅色＋三角形＝舉手", "藍色＋圓形＝蹲下", "藍色＋三角形＝摸頭", "灰色＋任意圖案＝保持不動"] },
 ];
 
-const ACTIONS = ["拍手", "舉手", "蹲下", "摸頭"];
 const COLORS = [
   { name: "紅色", value: "#e64b4b" }, { name: "藍色", value: "#3979dc" },
   { name: "綠色", value: "#299b69" }, { name: "黃色", value: "#e8b52f" },
