@@ -26,7 +26,7 @@ h1 em{font-style:normal;color:var(--orange)}
 .art-spark{font-size:32px}.art-card small{font-size:9px;letter-spacing:.18em;font-weight:800}
 .floating{position:absolute;font-size:36px;color:var(--orange)}.floating-one{top:28px;right:14%}.floating-two{bottom:30px;left:10%;font-size:45px;color:#6a8eaa}.floating-three{top:45%;left:5%;color:#7a9b78}
 .games-section{padding:30px 0 80px;border-top:1px solid var(--line)}
-.section-heading{display:flex;align-items:end;justify-content:space-between;margin-bottom:28px}
+.section-heading{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:28px}
 .section-heading h2{font-size:38px;letter-spacing:-.06em;margin:8px 0 0;font-weight:900}.section-heading h2 span{color:var(--orange)}
 .section-aside{font-size:12px;color:var(--muted)}
 .game-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
