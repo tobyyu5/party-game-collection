@@ -72,7 +72,7 @@ function BrokenTelephoneContent() {
     const privateStates = Object.fromEntries(players.map((player, index) => [player.id, index === 0 ? { prompt: selected.prompt } : {}]));
     try {
       await room.initializePrivateStates(privateStates);
-      await room.saveSession({ phase: "source", roundNumber: 1, state: { mode, difficulty, phase: "source", turn: 0, isFinalTurn: false, lastStep: null } });
+      await room.saveSession({ phase: "source", roundNumber: 1, state: { mode, difficulty, phase: "source", turn: 0, isFinalTurn: false, lastStep: null }, privateState: privateStates[room.playerId] as Record<string, unknown> });
       setPrompt(selected.prompt); setSteps([]); setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("source");
     } catch (error) { setNotice(error instanceof Error ? error.message : "無法開始多人遊戲。"); }
   }
