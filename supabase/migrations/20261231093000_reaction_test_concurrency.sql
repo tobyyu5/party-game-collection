@@ -42,7 +42,7 @@ begin
   );
   return pg_catalog.jsonb_build_object('missed_count', v_missed);
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.reaction_test_finish_question(p_room_code text, p_player_id uuid, p_next_mode_index integer, p_next_question_index integer, p_is_final boolean)
  RETURNS jsonb
@@ -94,7 +94,7 @@ begin
     'completed_question_index', v_completed_question, 'players', v_players
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.reaction_test_join_room(p_room_code text, p_display_name text)
  RETURNS jsonb
@@ -131,7 +131,7 @@ begin
 exception when unique_violation then
   raise exception '這個房間已有人使用相同名稱。';
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.reaction_test_start_signal(p_room_code text, p_player_id uuid, p_mode_index integer, p_question_index integer, p_signal_index integer, p_signal jsonb, p_duration_ms integer)
  RETURNS jsonb
@@ -174,7 +174,7 @@ begin
   );
   return pg_catalog.jsonb_build_object('signal_started_at', v_started, 'signal', v_public_signal);
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.reaction_test_submit_response(p_room_code text, p_player_id uuid, p_action text)
  RETURNS jsonb
@@ -222,7 +222,7 @@ exception when unique_violation then
   raise exception '這個訊號已經記錄過你的反應。';
 end;
 $function$
-
+;
 revoke all on function public.reaction_test_join_room(text, text) from public, authenticated;
 revoke all on function public.reaction_test_start_signal(text, uuid, integer, integer, integer, jsonb, integer) from public, authenticated;
 revoke all on function public.reaction_test_submit_response(text, uuid, text) from public, authenticated;
