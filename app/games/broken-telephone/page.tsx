@@ -148,7 +148,7 @@ function BrokenTelephoneContent() {
           <div className="step-label">02 — 選擇題目難度</div>
           <div className="broken-difficulty"><button className={difficulty === "easy" ? "selected" : ""} onClick={() => setDifficulty("easy")}><strong>簡單</strong><span>生活中看得到的物品或事物</span><small>100 題</small></button><button className={difficulty === "hell" ? "selected" : ""} onClick={() => setDifficulty("hell")}><strong>地獄</strong><span>一個主詞＋一個動作，加上情境修飾</span><small>100 題</small></button></div>
         </section>
-        <p className="broken-player-hint">建議 4–8 人參與。不用輸入玩家名單或設定人數。第一位玩家只看原始題目，之後每一棒只能看上一棒的內容；最後一位負責文字描述。圖文交替模式需讓最後一棒接在畫圖之後。</p>
+        <p className="broken-player-hint">建議 4–8 人參與。每位玩家使用自己的裝置加入房間；第一位玩家只看原始題目，之後每一棒只能看上一棒的內容，最後一位負責文字描述。圖文交替模式需使用奇數人數。</p>
         <button className="game-primary broken-start" disabled={!room.isHost} onClick={() => void startGame()}>抽出題目，開始傳遞 <span>↗</span></button>
         {notice && <p className="broken-notice">{notice}</p>}
       </>}
@@ -158,15 +158,15 @@ function BrokenTelephoneContent() {
       {phase === "source" && isMyTurn && <section className="broken-panel broken-handoff">
         <div className="step-label">ORIGINAL PROMPT · 僅限第一位玩家</div>
         <h2>請記住這個題目</h2>
-        <p>只有第一位玩家可以看原始題目。看完後請交出手機，後面的人只能看到上一棒留下的內容。</p>
+        <p>只有第一位玩家可以看原始題目。看完後按下交棒按鈕；下一位玩家會在自己的裝置看到上一棒留下的內容。</p>
         <div className="broken-source"><small>本局原始題目</small><strong>{prompt}</strong></div>
         <button className="game-primary" onClick={() => { setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn: 0, isFinalTurn: false, lastStep: null } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>看完了，交給下一位 <span>↗</span></button>
       </section>}
 
       {phase === "handoff" && isMyTurn && <section className="broken-panel broken-handoff">
-        <div className="step-label">PASS THE PHONE · 第 {turn + 1} 棒</div>
-        <h2>請交給下一位玩家</h2>
-        <p>確認只有這位玩家正在看螢幕，再開始這一棒。</p>
+        <div className="step-label">NEXT PLAYER · 第 {turn + 1} 棒</div>
+        <h2>等待下一位玩家</h2>
+        <p>只有目前輪到的玩家可以操作；其他玩家會看到等待畫面。</p>
         <div className="broken-privacy">下一位玩家請勿偷看前面的紀錄。</div>
         {turn > 0 && (mode !== "alternate" || turn % 2 === 0) && <button className="game-secondary" onClick={() => { setIsFinalTurn(true); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn, isFinalTurn: true, lastStep: previous } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>由我負責最後一棒（文字描述）</button>}
         {mode === "alternate" && turn % 2 === 1 && <p className="broken-warning">這一棒請依照上一位的畫作，在現場口頭描述給下一位聽；下一位只能根據聽到的內容畫圖。</p>}
