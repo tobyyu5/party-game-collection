@@ -4,7 +4,7 @@ const games = [
   { number: "03", slug: "fate-wheel", title: "命運轉盤", description: "轉動轉盤，決定下一個派對事件。", status: "規劃中", tone: "lavender" },
   { number: "04", slug: "broken-telephone", title: "崩壞傳聲筒", description: "訊息在傳遞過程中會變成什麼模樣？", status: "規劃中", tone: "peach" },
   { number: "05", slug: "know-me", title: "你真的認識我嗎？", description: "用問題與答案測試彼此的熟悉程度。", status: "規劃中", tone: "blue" },
-  { number: "06", slug: "reaction-test", title: "反應力大考驗", description: "考驗反應速度與臨場專注力。", status: "規劃中", tone: "lavender" },
+  { number: "06", slug: "reaction-test", title: "反應力大考驗", description: "三種模式、三十道挑戰，測試你的反應極限。", status: "現場模式原型", tone: "lavender" },
   { number: "07", slug: "whodunit", title: "誰是兇手？", description: "透過線索找出事件背後的真相。", status: "規劃中", tone: "peach" },
   { number: "08", slug: "ranking-chaos", title: "排名大亂鬥", description: "把選項排出名次，看看大家想法有多不同。", status: "規劃中", tone: "blue" },
   { number: "09", slug: "music-quiz", title: "音樂搶答王", description: "從音樂線索中搶先猜出正確答案。", status: "規劃中", tone: "lavender" },
