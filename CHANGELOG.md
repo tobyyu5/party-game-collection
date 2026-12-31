@@ -7,6 +7,7 @@ Notable project changes are recorded here.
 - Replaced the Game 08 placeholder with a playable same-device pass-and-play flow.
 - Added three selectable ranking modes, five question categories, fixed-option and player-ranking prompts, four system-selected ranking formats, round scoring, a final leaderboard, and browser save/resume.
 - Documented the initial Game 08 rules, implementation scope, and remaining acceptance checks.
+- Verified the Game 08 branch with a successful GitHub Actions production build and ESLint run; no Vercel Production deployment was performed.
 - No Vercel deployment was performed.
 
 ## 2026-12-30
