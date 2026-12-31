@@ -83,7 +83,6 @@ export default function ReactionTestGame() {
 
   useEffect(() => {
     if (stage !== "countdown") return;
-    setCountdown(3);
     const timer = window.setInterval(() => setCountdown(v => {
       if (v <= 1) { window.clearInterval(timer); setStage("playing"); return 0; }
       tone(420 + (4 - v) * 100, 0.1, "triangle");
@@ -121,18 +120,16 @@ export default function ReactionTestGame() {
 
   useEffect(() => {
     if (stage !== "playing") return;
-    const next = buildSignal(mode.id);
-    setSignal(next);
     tone(560, 0.1, "square");
     const interval = questionIndex < 7 ? Math.max(650, LIMITS[questionIndex]) : questionIndex === 7 ? 850 + Math.random() * 500 : questionIndex === 8 ? 650 + Math.random() * 500 : 450 + Math.random() * 350;
     const timer = window.setTimeout(() => {
-      if (signalIndex + 1 < signalCount) setSignalIndex(v => v + 1);
+      if (signalIndex + 1 < signalCount) { setSignal(buildSignal(mode.id)); setSignalIndex(v => v + 1); }
       else setStage("review");
     }, interval);
     return () => window.clearTimeout(timer);
   }, [stage, signalIndex, signalCount, mode.id, questionIndex, tone]);
 
-  const startQuestion = () => { setSignalIndex(0); setSignal(null); setCountdown(3); tone(220, 0.08); setStage("countdown"); };
+  const startQuestion = () => { setSignalIndex(0); setSignal(buildSignal(mode.id)); setCountdown(3); tone(220, 0.08); setStage("countdown"); };
   const addPlayer = () => {
     const name = newName.trim();
     if (!name || players.some(p => p.toLowerCase() === name.toLowerCase())) return;
