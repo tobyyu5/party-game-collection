@@ -73,7 +73,7 @@
 - [x] Branch-specific Vercel preview environment variables configured.
 - [x] Automated GitHub Actions lint/typecheck/build workflow added.
 - [ ] Complete cross-device browser acceptance testing (see [Preview Acceptance Checklist](./GAME_06_PREVIEW_ACCEPTANCE.md)).
-- [x] CI run #43 passed lint, TypeScript, and production build on the earlier implementation commit. A later run was cancelled during production build after lint and TypeScript passed; CI status for the current branch head has not been confirmed. Verify a complete latest-head run before release. Supabase advisor warnings are documented and assessed (public anon RPC execution is intentional for guest play and each RPC validates room/player credentials).
+- [x] CI run #98 passed ESLint, TypeScript, and production build on commit `90ed47d6133e28e967b5ac6622dd9cfd6f9dd8d5`. Re-run CI after subsequent code changes. Supabase advisor warnings are documented and assessed (public anon RPC execution is intentional for guest play; all Game 06 RPCs validate room/player credentials, and null host tokens are explicitly rejected).
 - [ ] Production deployment and public URL verification (intentionally not started).
 
 ## Deployment status
