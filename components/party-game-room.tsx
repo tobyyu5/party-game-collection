@@ -27,9 +27,9 @@ type RoomContextValue = {
   isHost: boolean;
   createRoom: () => Promise<void>;
   joinRoom: () => Promise<void>;
-  refresh: () => Promise<void>;
-  saveSession: (input: SaveInput) => Promise<void>;
-  initializePrivateStates: (states: Record<string, Record<string, unknown>>) => Promise<void>;
+  refresh: () => Promise<PartyGameSnapshot | null>;
+  saveSession: (input: SaveInput) => Promise<PartyGameSnapshot>;
+  initializePrivateStates: (states: Record<string, Record<string, unknown>>) => Promise<PartyGameSnapshot | null>;
   leaveRoom: () => void;
 };
 
@@ -51,10 +51,10 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   const storageKey = "party-game-room:" + gameSlug;
   const isHost = Boolean(snapshot?.players.find(player => player.id === playerId)?.is_host);
 
-  const refresh = useCallback(async (code?: string, id?: string) => {
+  const refresh = useCallback(async (code?: string, id?: string): Promise<PartyGameSnapshot | null> => {
     const activeCode = code ?? snapshot?.room.code;
     const activeId = id ?? playerId;
-    if (!activeCode || !activeId) return;
+    if (!activeCode || !activeId) return null;
     const client = getSupabaseBrowserClient();
     if (!client) throw new Error("多人連線設定尚未完成。");
     const { data, error } = await client.rpc("get_party_game_session", {
@@ -62,6 +62,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     });
     if (error) throw error;
     setSnapshot(data as PartyGameSnapshot);
+    return data as PartyGameSnapshot;
   }, [gameSlug, playerId, snapshot?.room.code]);
 
   useEffect(() => {
@@ -139,7 +140,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     }
   }
 
-  const saveSession = useCallback(async (input: SaveInput) => {
+  const saveSession = useCallback(async (input: SaveInput): Promise<PartyGameSnapshot> => {
     if (!snapshot || !playerId) throw new Error("請先加入房間。");
     const client = getSupabaseBrowserClient();
     if (!client) throw new Error("多人連線設定尚未完成。");
@@ -157,10 +158,12 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       await refresh().catch(() => undefined);
       throw error;
     }
-    await refresh();
+    const next = await refresh();
+    if (!next) throw new Error("無法讀取最新房間狀態。");
+    return next;
   }, [gameSlug, playerId, refresh, snapshot]);
 
-  const initializePrivateStates = useCallback(async (states: Record<string, Record<string, unknown>>) => {
+  const initializePrivateStates = useCallback(async (states: Record<string, Record<string, unknown>>): Promise<PartyGameSnapshot | null> => {
     if (!snapshot || !playerId || !isHost) throw new Error("只有房主可以初始化玩家私密資料。");
     const client = getSupabaseBrowserClient();
     if (!client) throw new Error("多人連線設定尚未完成。");
@@ -169,7 +172,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       p_player_id: playerId, p_private_states: states
     });
     if (error) throw error;
-    await refresh();
+    return await refresh();
   }, [gameSlug, isHost, playerId, refresh, snapshot]);
 
   const leaveRoom = useCallback(() => {
