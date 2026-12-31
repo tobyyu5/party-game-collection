@@ -1,41 +1,58 @@
 # Game 04 — 崩壞傳聲筒
 
-## Purpose
-訊息在傳遞過程中會變成什麼模樣？
+## Confirmed gameplay
 
-## Confirmed information
-- This game is part of the agreed initial collection of ten party games.
-- A dedicated route and specification record have been created.
-- The exact rules and interaction details have not yet been confirmed.
+The game has three modes and one shared prompt pool. All modes begin with a text prompt and finish with a written description. No generated images are used.
 
-## Rules and flow
-**Status: To be defined with the user.**
+1. **畫畫接力**
+   - Flow: 文字描述 → 畫圖 → 畫圖 → …… → 文字描述
+   - The first player rephrases the original prompt in text.
+   - Every middle player draws only from the immediately preceding contribution.
+   - The final player writes a description based only on the previous drawing.
 
-Do not infer or finalize player counts, turn order, scoring, win conditions, elimination, timers, or other mechanics without user confirmation.
+2. **圖文交替**
+   - Flow: 文字描述 → 畫圖 → 文字描述 → 畫圖 → …… → 文字描述
+   - Text and drawing alternate, with a written description as the final step.
+   - This mode currently requires an odd number of players so the final step is text.
 
-## Experience and screens
-To be designed after the rules are confirmed:
-- Entry / room setup
-- Lobby / player list (if multiplayer is required)
-- Main gameplay
-- Round or game results
-- Replay / return to game collection
+3. **動作接力**
+   - Flow: 文字描述 → 比手畫腳 → 比手畫腳 → …… → 文字描述
+   - The first player rephrases the original prompt in text.
+   - The middle players perform and reinterpret the previous player's gestures without speaking.
+   - The final player writes a description based on the final performance.
 
-## Technical requirements to assess
-- Whether the game requires realtime multiplayer.
-- Whether game state must persist between refreshes or reconnects.
-- Whether a host or moderator role is needed.
-- Whether the game needs a timer, randomization, media, or external permissions.
-- Server-side validation and abuse prevention where relevant.
+## Shared prompt pool
 
-## Current implementation status
-- [x] Dedicated route scaffold created.
-- [x] Specification document created.
-- [ ] Rules confirmed.
-- [ ] Detailed interaction flow approved.
-- [ ] Gameplay implementation.
-- [ ] Multiplayer / persistence implementation (if required).
-- [ ] Cross-device and acceptance testing.
+- 100 **簡單** prompts: familiar real-world objects and things, chosen to be recognizable without being overly trivial.
+- 100 **地獄** prompts: one subject + one action, with a few descriptive or situational modifiers. Avoid stacking multiple actions or story beats.
+- Both difficulty levels are shared by all three modes.
+- A prompt is randomly selected from the chosen difficulty at the start of each round.
 
-## Open decisions
-All gameplay decisions remain open until discussed and confirmed with the user.
+## Current implementation
+
+- Local pass-and-play flow on one device, with a handoff screen between players.
+- 3–12 player name setup.
+- Mode and difficulty selection.
+- Drawing canvas for drawing steps.
+- Text input for description steps.
+- Charades handoff steps for in-person gesture play.
+- Final reveal timeline showing the original prompt and all recorded text/drawing steps.
+- The charades performances are physical and are not recorded as media; the app records the turn marker only.
+
+## Design boundaries / not yet implemented
+
+- This version is local pass-and-play; online rooms and cross-device synchronization are not included.
+- No timer, scoring, winner, or automatic round count has been added.
+- The app does not capture video or audio for charades.
+- For **圖文交替**, the player count must be odd (3, 5, 7, 9, or 11) to keep the final step as text.
+
+## Acceptance checks
+
+- [x] Exactly 100 easy prompts and 100 hell prompts are included.
+- [x] All three modes share the same prompt pool.
+- [x] Each mode starts with text and ends with text.
+- [x] The drawing mode can submit a drawing and pass it to the next player.
+- [x] The final reveal shows the chain in order.
+- [ ] Run production build and fix any type or lint errors.
+- [ ] Test a complete round on mobile.
+- [ ] Test each mode with multiple player counts.
