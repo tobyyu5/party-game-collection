@@ -21,6 +21,7 @@ A social ranking party game in which players arrange options or people, compare 
 - In Subjective and Competitive Ranking, each player's ranking is stored privately.
 - The server refuses to reveal a round until every player has submitted.
 - Private submissions are returned to all players only in the result phase; scores and the leaderboard are shared.
+- Competitive-mode answer keys stay in the host private state and are not included in public session data until the result phase.
 
 ## Modes and scoring
 
