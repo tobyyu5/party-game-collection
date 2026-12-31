@@ -6,12 +6,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BROKEN_TELEPHONE_PROMPTS, type BrokenTelephoneDifficulty } from "@/lib/broken-telephone-prompts";
 
 type Mode = "draw-chain" | "alternate" | "charades";
-type StepKind = "text" | "draw" | "act";
+type StepKind = "text" | "draw" | "speak" | "act";
 type Step = { player: number; kind: StepKind; value: string; label: string };
 
 const MODES: { id: Mode; number: string; title: string; subtitle: string; flow: string }[] = [
   { id: "draw-chain", number: "01", title: "畫畫接力", subtitle: "文字先出發，接著讓畫面一路走樣。", flow: "文字描述 → 畫圖 → 畫圖 → …… → 文字描述" },
-  { id: "alternate", number: "02", title: "圖文交替", subtitle: "文字與畫面輪流接棒，猜測越傳越歪。", flow: "文字描述 → 畫圖 → 文字描述 → 畫圖 → …… → 文字描述" },
+  { id: "alternate", number: "02", title: "圖文交替", subtitle: "文字與畫面輪流接棒，猜測越傳越歪。", flow: "畫圖 → 現場口頭描述 → 畫圖 → 現場口頭描述 → …… → 最後文字描述" },
   { id: "charades", number: "03", title: "動作接力", subtitle: "不能說話，只能靠動作把意思傳下去。", flow: "文字描述 → 比手畫腳 → 比手畫腳 → …… → 文字描述" },
 ];
 
@@ -28,7 +28,7 @@ export default function BrokenTelephonePage() {
   const [notice, setNotice] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
-  const currentKind = isFinalTurn ? "text" : (mode === "draw-chain" ? "draw" : mode === "alternate" ? (turn % 2 === 0 ? "draw" : "text") : "act");
+  const currentKind: StepKind = isFinalTurn ? "text" : (mode === "draw-chain" ? "draw" : mode === "alternate" ? (turn % 2 === 0 ? "draw" : "speak") : "act");
   const previous = steps[steps.length - 1];
   const filteredPrompts = useMemo(() => BROKEN_TELEPHONE_PROMPTS.filter(item => item.difficulty === difficulty), [difficulty]);
 
@@ -56,8 +56,8 @@ export default function BrokenTelephonePage() {
 
   function saveStep(value: string) {
     const trimmed = value.trim();
-    if (currentKind !== "act" && !trimmed) { setNotice("先完成這一棒，再交給下一位。"); return; }
-    const next: Step = { player: turn, kind: currentKind, value: currentKind === "act" ? "（現場比手畫腳，沒有文字紀錄）" : trimmed, label: currentKind === "text" ? "文字描述" : currentKind === "draw" ? "畫圖" : "比手畫腳" };
+    if (currentKind !== "act" && currentKind !== "speak" && !trimmed) { setNotice("先完成這一棒，再交給下一位。"); return; }
+    const next: Step = { player: turn, kind: currentKind, value: currentKind === "act" ? "（現場比手畫腳，沒有文字紀錄）" : currentKind === "speak" ? "（現場口頭描述，沒有文字紀錄）" : trimmed, label: currentKind === "text" ? "文字描述" : currentKind === "draw" ? "畫圖" : currentKind === "speak" ? "口頭描述" : "比手畫腳" };
     const updated = [...steps, next];
     setSteps(updated);
     setDraft("");
@@ -101,7 +101,7 @@ export default function BrokenTelephonePage() {
       <p className="game-eyebrow">PASS IT ON. WATCH IT CHANGE.</p>
       <h1>崩壞傳聲筒</h1>
       <p className="game-intro">只有第一位看得到題目，接下來靠畫圖與表演一路傳遞，最後會變成什麼模樣？</p>
-      <GameHowTo description="第一位玩家獨自查看原始題目，之後每位玩家只能根據上一棒留下的內容繼續傳遞，不能回頭查看原題或更早的紀錄。最後一位以文字寫下理解，才公開原題與完整傳遞過程。" items={[{label:"👥 遊玩人數",value:"建議 4–8 人"},{label:"✏️ 畫畫接力",value:"原始文字 → 連續畫圖 → 最後文字描述"},{label:"🔁 圖文交替",value:"文字與畫圖輪流接棒，最後一棒為文字；需安排奇數人"},{label:"🎭 動作接力",value:"原始文字 → 連續比手畫腳 → 最後文字描述"}]} note="每棒只看上一棒內容；第一位看完原題後就不再顯示，直到最後揭曉。" />
+      <GameHowTo description="第一位玩家獨自查看原始題目，之後每位玩家只能根據上一棒留下的內容繼續傳遞，不能回頭查看原題或更早的紀錄。最後一位以文字寫下理解，才公開原題與完整傳遞過程。" items={[{label:"👥 遊玩人數",value:"建議 4–8 人"},{label:"✏️ 畫畫接力",value:"原始文字 → 連續畫圖 → 最後文字描述"},{label:"🔁 圖文交替",value:"畫圖與現場口頭描述輪流接棒，最後一棒由玩家手動指定為文字描述"},{label:"🎭 動作接力",value:"原始文字 → 連續比手畫腳 → 最後文字描述"}]} note="每棒只看上一棒內容；第一位看完原題後就不再顯示，直到最後揭曉。" />
 
 
       {phase === "setup" && <>
@@ -134,16 +134,17 @@ export default function BrokenTelephonePage() {
         <p>確認只有這位玩家正在看螢幕，再開始這一棒。</p>
         <div className="broken-privacy">下一位玩家請勿偷看前面的紀錄。</div>
         {turn > 0 && (mode !== "alternate" || turn % 2 === 0) && <button className="game-secondary" onClick={() => { setIsFinalTurn(true); setDraft(""); setNotice(""); setPhase("turn"); }}>由我負責最後一棒（文字描述）</button>}
-        {mode === "alternate" && turn % 2 === 1 && <p className="broken-warning">圖文交替需奇數人，這一棒請先畫圖，下一位才能接最後的文字描述。</p>}
+        {mode === "alternate" && turn % 2 === 1 && <p className="broken-warning">這一棒請依照上一位的畫作，在現場口頭描述給下一位聽；下一位只能根據聽到的內容畫圖。</p>}
         <button className="game-primary" onClick={() => { setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); }}>開始這一棒 <span>↗</span></button>
       </section>}
 
       {phase === "turn" && <section className="broken-panel">
         <div className="step-label">第 {turn + 1} 棒</div>
-        <h2>{currentKind === "text" ? "看完上一棒，寫下你的理解。" : currentKind === "draw" ? "請根據眼前內容畫下來。" : "請用動作把內容演出來。"}</h2>
-        <p className="broken-turn-hint">{currentKind === "text" ? "不要直接照抄題目，也不要向其他玩家求證。" : currentKind === "draw" ? "不能寫字或數字，只能用圖畫表達。" : "不能說話、不能比字，只能用肢體動作傳達。"}</p>
-        {previous && previous.kind !== "act" ? <div className="broken-previous"><small>上一棒留下的內容 · {previous.label}</small>{previous.kind === "draw" ? <img src={previous.value} alt="上一位玩家的畫作" /> : <strong>{previous.value}</strong>}</div> : <div className="broken-previous"><small>上一棒的表演</small><strong>請觀察上一位玩家的動作，不要詢問題目或看更早的紀錄。</strong></div>}
+        <h2>{currentKind === "text" ? "看完上一棒，寫下你的理解。" : currentKind === "draw" ? "請根據眼前內容畫下來。" : currentKind === "speak" ? "看著上一棒的畫作，口頭描述給下一位。" : "請用動作把內容演出來。"}</h2>
+        <p className="broken-turn-hint">{currentKind === "text" ? "不要直接照抄題目，也不要向其他玩家求證。" : currentKind === "draw" ? "只能根據上一位口頭描述的內容作畫，不能查看更早的紀錄。" : currentKind === "speak" ? "請把上一棒的畫作口頭描述給下一位；不可寫字、不可讓下一位直接看畫作。" : "不能說話、不能比字，只能用肢體動作傳達。"}</p>
+        {previous && previous.kind !== "act" && previous.kind !== "speak" ? <div className="broken-previous"><small>上一棒留下的內容 · {previous.label}</small>{previous.kind === "draw" ? <img src={previous.value} alt="上一位玩家的畫作" /> : <strong>{previous.value}</strong>}</div> : <div className="broken-previous"><small>上一棒的表演</small><strong>請觀察上一位玩家的動作，不要詢問題目或看更早的紀錄。</strong></div>}
         {currentKind === "text" && <><textarea className="broken-textarea" value={draft} onChange={event => setDraft(event.target.value)} placeholder="寫下你理解到的內容……" rows={4} /><button className="game-primary" onClick={() => saveStep(draft)}>交出文字描述 <span>↗</span></button></>}
+        {currentKind === "speak" && <><div className="broken-act-card"><span>ORAL DESCRIPTION</span><strong>請把畫作內容口頭描述給下一位玩家。</strong><small>描述完成後交棒；下一位只能聽你的描述，不能看這張畫。</small></div><button className="game-primary" onClick={() => saveStep("（現場口頭描述，沒有文字紀錄）")}>描述完成，交給下一位 <span>↗</span></button></>}
         {currentKind === "draw" && <><div className="broken-canvas-wrap"><canvas ref={canvasRef} width={900} height={560} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} /></div><div className="broken-draw-tools"><button onClick={() => setBrush("#25241f")} className={brush === "#25241f" ? "active" : ""}>黑筆</button><button onClick={() => setBrush("#d66b4f")} className={brush === "#d66b4f" ? "active" : ""}>紅筆</button><button onClick={() => setBrush("#66806a")} className={brush === "#66806a" ? "active" : ""}>綠筆</button><button onClick={clearDrawing}>清除畫布</button></div><button className="game-primary" onClick={finishDrawing}>完成畫作，交給下一位 <span>↗</span></button></>}
         {currentKind === "act" && <><div className="broken-act-card"><span>NO TALKING</span><strong>看著上一位玩家的動作，<br/>用自己的方式再演一次。</strong><small>表演完成後，按下按鈕交棒。不要說出你猜到的內容。</small></div><button className="game-primary" onClick={() => saveStep("")}>表演完成，交給下一位 <span>↗</span></button></>}
         {notice && <p className="broken-notice">{notice}</p>}
