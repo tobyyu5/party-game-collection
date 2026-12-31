@@ -47,7 +47,6 @@ function buildSignal(mode: ModeId): Signal {
 
 export default function ReactionTestGame() {
   const [stage, setStage] = useState<Stage>("welcome");
-  const [playMode, setPlayMode] = useState<"host" | "sync">("host");
   const [syncName, setSyncName] = useState("");
   const [syncRoomInput, setSyncRoomInput] = useState("");
   const [syncRoomCode, setSyncRoomCode] = useState("");
@@ -97,18 +96,6 @@ export default function ReactionTestGame() {
       oscillator.start(); oscillator.stop(ctx.currentTime + duration);
     } catch { /* Audio is an enhancement; gameplay remains usable without it. */ }
   }, [soundOn]);
-
-  const refreshSyncState = useCallback(async () => {
-    const client = getSupabaseBrowserClient();
-    if (!client || !syncRoomCode || !syncPlayerId) return;
-    const { data, error } = await client.rpc("reaction_test_get_state", {
-      p_room_code: syncRoomCode, p_player_id: syncPlayerId,
-    });
-    if (error) { setSyncError(error.message); return; }
-    const state = data as { players?: SyncPlayer[]; status?: string };
-    setSyncPlayers(state.players ?? []);
-    if (state.status === "finished") setStage("syncFinal");
-  }, [syncRoomCode, syncPlayerId]);
 
   const createSyncRoom = async () => {
     const client = getSupabaseBrowserClient();
@@ -173,16 +160,6 @@ export default function ReactionTestGame() {
     setCountdown(3); setSyncError(""); setStage("syncCountdown");
   };
 
-  const continueSyncGame = () => {
-    if (questionIndex < 9) {
-      setQuestionIndex(v => v + 1); setStage("syncCountdown"); setCountdown(3);
-    } else if (modeIndex < 2) {
-      setModeIndex(v => v + 1); setQuestionIndex(0); setStage("syncRules");
-    } else {
-      setStage("syncFinal");
-    }
-  };
-
   useEffect(() => {
     const client = getSupabaseBrowserClient();
     if (!client || !syncRoomCode || !syncPlayerId) return;
@@ -202,6 +179,7 @@ export default function ReactionTestGame() {
       .on("broadcast", { event: "lobby_update" }, () => { void refresh(); })
       .on("broadcast", { event: "signal" }, ({ payload }) => {
         const event = payload as { mode_index: number; question_index: number; signal_index: number; signal: { label: string; color: string; shape?: string }; duration_ms: number };
+        tone(560, 0.1, "square");
         setModeIndex(event.mode_index); setQuestionIndex(event.question_index); setSignalIndex(event.signal_index);
         setSyncSignal({ ...event.signal, action: "" }); setSyncSignalDuration(event.duration_ms);
         setSyncResponse(null); setSyncResponses({}); setSyncError(""); setStage("syncPlaying");
@@ -231,7 +209,7 @@ export default function ReactionTestGame() {
       if (syncChannelRef.current === channel) syncChannelRef.current = null;
       void client.removeChannel(channel);
     };
-  }, [syncRoomCode, syncPlayerId, modeIndex]);
+  }, [syncRoomCode, syncPlayerId, modeIndex, tone]);
 
   useEffect(() => {
     if (stage !== "syncCountdown" || !syncIsHost) return;
@@ -298,7 +276,7 @@ export default function ReactionTestGame() {
   }, [stage, tone]);
 
   useEffect(() => {
-    if (!soundOn || !["countdown", "playing", "review"].includes(stage)) return;
+    if (!soundOn || !["countdown", "playing", "review", "syncCountdown", "syncPlaying", "syncReview"].includes(stage)) return;
     const ctx = audioRef.current;
     if (!ctx) return;
     if (ctx.state === "suspended") void ctx.resume();
@@ -377,8 +355,8 @@ export default function ReactionTestGame() {
           <p>每個模式 10 道題目，從單次訊號一路挑戰到連續反應。全程累積失誤，不淘汰任何人。</p>
           <div className="mode-preview">{MODES.map(m => <div className={`mode-tile ${m.tone}`} key={m.id}><small>{m.number} / MODE</small><strong>{m.title}</strong><span>{m.subtitle}</span></div>)}</div>
           <div className="play-mode-choice">
-            <button className="game-primary" onClick={() => { setPlayMode("host"); setStage("setup"); }}>現場觀察制 <span>主持人記錄失誤 ↗</span></button>
-            <button className="game-secondary sync-choice" onClick={() => { setPlayMode("sync"); setStage("syncSetup"); }}>手機同步制 <span>每人用手機加入房間 ↗</span></button>
+            <button className="game-primary" onClick={() => { setStage("setup"); }}>現場觀察制 <span>主持人記錄失誤 ↗</span></button>
+            <button className="game-secondary sync-choice" onClick={() => { setStage("syncSetup"); }}>手機同步制 <span>每人用手機加入房間 ↗</span></button>
           </div>
           <p className="reaction-footnote">現場觀察制由主持人登記失誤；手機同步制由各玩家手機接收訊號並自動計分。</p>
         </div>}
