@@ -93,8 +93,9 @@ function RankingChaosContent(){
     const base={...g,names:joined,scores:joined.map(()=>0),rounds:[],index:0,actor:0,stage:"rank"} as Save;
     const next=buildRound(base,0);
     try{
-      await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{}}])));
-      await room.saveSession({phase:next.stage,state:publicState(next)});
+      const privateStates=Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{}}]));
+      await room.initializePrivateStates(privateStates);
+      await room.saveSession({phase:next.stage,state:publicState(next),privateState:{answers:{}}});
       setG(next);setNotice("");
     }catch(error){setNotice(error instanceof Error?error.message:"無法開始多人遊戲。");}
   }
@@ -150,7 +151,7 @@ function RankingChaosContent(){
   }
   async function reset(){
     if(!room.isHost||!room.snapshot)return;
-    try{await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{}}])));await room.saveSession({phase:"setup",state:{}});setG(blank());setDraft([]);setNotice("");}
+    try{await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{}}])));await room.saveSession({phase:"setup",state:{},privateState:{answers:{}}});setG(blank());setDraft([]);setNotice("");}
     catch(error){setNotice(error instanceof Error?error.message:"重設失敗。");}
   }
   function toggleMode(m:Mode){update("modes",g.modes.includes(m)?g.modes.filter(x=>x!==m):[...g.modes,m]);}
