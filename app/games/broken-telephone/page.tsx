@@ -20,13 +20,13 @@ function BrokenTelephoneContent() {
   const room = usePartyGameRoom();
   const appliedRevision = useRef(-1);
   const players = room.snapshot?.players ?? [];
-  const isMyTurn = Boolean(room.snapshot && players[turn]?.id === room.playerId);
   const [mode, setMode] = useState<Mode>("draw-chain");
   const [difficulty, setDifficulty] = useState<BrokenTelephoneDifficulty>("easy");
   const [isFinalTurn, setIsFinalTurn] = useState(false);
   const [phase, setPhase] = useState<"setup" | "source" | "handoff" | "turn" | "reveal">("setup");
   const [steps, setSteps] = useState<Step[]>([]);
   const [turn, setTurn] = useState(0);
+  const isMyTurn = Boolean(room.snapshot && players[turn]?.id === room.playerId);
   const [prompt, setPrompt] = useState("");
   const [draft, setDraft] = useState("");
   const [brush, setBrush] = useState("#25241f");
