@@ -28,6 +28,7 @@ This checklist is for the first Vercel Preview build. It is intentionally not ma
 - [ ] Confirm the server rejects an early signal-finalization request before the signal deadline.
 - [ ] Confirm the server rejects starting the next signal or finishing the question until the current signal has been finalized.
 - [ ] Confirm duplicate signal-finalization requests are rejected and do not change scores.
+- [ ] Confirm the server rejects skipped signal indices, skipped questions, and out-of-order mode transitions.
 - [ ] Confirm duplicate submissions are rejected and do not add a second score.
 - [ ] Confirm each signal in a continuous question is independently scored.
 - [ ] Confirm mode transitions show the correct rules screen to every player.
