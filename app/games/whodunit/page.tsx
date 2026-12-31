@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 type Role = "killer" | "detective" | "witness" | "suspect";
 type Stage = "setup" | "reveal" | "briefing" | "clues" | "witness" | "question" | "discussion" | "vote" | "runoff" | "result";
