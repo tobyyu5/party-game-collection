@@ -1,23 +1,82 @@
-import GameHowTo from "@/components/game-how-to";
-export default function GamePage() {
-  return (
-    <main className="page-shell">
-      <nav className="topbar">
-        <a className="brand" href="/" aria-label="一起玩首頁"><span className="brand-mark">玩</span><span>一起玩</span></a>
-        <span className="topbar-note">GAME 08 / 10</span>
-      </nav>
-      <section className="hero" style={{ minHeight: "56vh" }}>
-        <div className="hero-copy">
-          <p className="eyebrow">GAME 08 · IN THE COLLECTION</p>
-          <h1>排名大亂鬥</h1>
-          <p className="hero-description">把選項排出名次，看看大家想法有多不同。</p>
-          <GameHowTo description="玩家需要對同一組選項進行排序，再比較彼此的排名差異；題目類型與計分方式尚待確認。" items={[{label:"🎯 遊戲目標",value:"排出個人心中的名次"},{label:"🧩 核心玩法",value:"比較不同玩家的排序結果"},{label:"📌 目前狀態",value:"玩法規格確認中，尚未開放遊玩"}]} />
-
-          <p className="hero-description">這款遊戲已建立專屬入口與規格紀錄，詳細玩法及操作流程尚待確認，暫未開放遊玩。</p>
-          <a className="primary-link" href="/">返回遊戲選單 <span aria-hidden="true">↗</span></a>
-        </div>
-      </section>
-      <footer className="footer"><span>MAKE A MOMENT. MAKE A MEMORY.</span><span>一起玩 © 2026</span></footer>
-    </main>
-  );
+"use client";
+import { useEffect, useMemo, useState } from "react";
+type Mode="subjective"|"guess"|"competitive"; type Category="friends"|"relationships"|"absurd"|"values"|"knowledge"; type Format="full"|"top3"|"bottom3"|"ends";
+type Q={id:string;category:Category;prompt:string;options:string[];answer?:string[];players?:boolean};
+type R={q:Q;mode:Mode;format:Format;target:number;truth:string[];sub:Record<number,string[]>;guesses:Record<number,string[]>};
+type Save={names:string[];modes:Mode[];cats:Category[];total:number;stage:string;index:number;rounds:R[];actor:number;scores:number[]};
+const modes:Record<Mode,{title:string;en:string;detail:string}>={subjective:{title:"主觀排名",en:"YOUR TAKE",detail:"每個人排出自己的順位，最後看看全場平均答案。"},guess:{title:"猜心排名",en:"READ YOUR FRIEND",detail:"指定一位玩家，其他人猜他心中的排序。"},competitive:{title:"競爭排名",en:"RANKING BATTLE",detail:"挑戰知識標準答案，或與全場共識比準度。"}};
+const cats:{id:Category;title:string;en:string}[]=[{id:"friends",title:"朋友日常",en:"FRIENDS & DAILY LIFE"},{id:"relationships",title:"感情人際",en:"LOVE & RELATIONSHIPS"},{id:"absurd",title:"荒謬搞笑",en:"ABSURD & FUN"},{id:"values",title:"價值觀選擇",en:"VALUES & CHOICES"},{id:"knowledge",title:"知識與常識",en:"KNOWLEDGE"}];
+const bank:Q[]=[
+{id:"f1",category:"friends",prompt:"如果要一起完成一趟 30 天的環島旅行，以下哪種能力最重要？",options:["規劃路線與行程","隨機應變","管理預算","炒熱氣氛","照顧團隊"]},
+{id:"f2",category:"friends",prompt:"朋友聚會中，最能讓氣氛變好的事情是？",options:["有人主動開話題","有人分享好笑故事","大家一起玩遊戲","突然出現驚喜","有人準備美食"]},
+{id:"f3",category:"friends",prompt:"最值得培養的生活習慣是？",options:["規律運動","閱讀學習","記帳理財","早睡早起","定期旅行"]},
+{id:"f4",category:"friends",prompt:"誰最可能在朋友群組裡扮演靈魂人物？",options:[],players:true},
+{id:"f5",category:"friends",prompt:"如果這群人一起開店，誰最適合當老闆？",options:[],players:true},
+{id:"r1",category:"relationships",prompt:"一段長久關係中，最重要的因素是？",options:["信任與坦誠","價值觀相近","願意溝通","生活節奏合拍","持續保有吸引力"]},
+{id:"r2",category:"relationships",prompt:"最容易讓人對另一個人產生好感的特質是？",options:["幽默感","溫柔體貼","自信與主見","認真負責","自然不做作"]},
+{id:"r3",category:"relationships",prompt:"約會時最加分的安排是？",options:["精心規劃的行程","意外的小驚喜","一起嘗試新事物","舒服自在地聊天","一起享用美食"]},
+{id:"r4",category:"relationships",prompt:"誰最可能先陷入熱戀？",options:[],players:true},
+{id:"r5",category:"relationships",prompt:"如果要選一位戀愛軍師，誰最值得信任？",options:[],players:true},
+{id:"a1",category:"absurd",prompt:"如果外星人突然來訪，最該先讓他們體驗什麼？",options:["台灣夜市","便利商店","KTV","火鍋吃到飽","朋友間的垃圾話"]},
+{id:"a2",category:"absurd",prompt:"世界末日只剩一種娛樂可以保留，你選？",options:["電影與影集","音樂與演唱會","遊戲與運動","旅行與探險","美食與烹飪"]},
+{id:"a3",category:"absurd",prompt:"哪種超能力最容易被拿來做無聊的小事？",options:["瞬間移動","隱形","讀心術","時間暫停","複製自己"]},
+{id:"a4",category:"absurd",prompt:"誰最可能在荒島上先建立自己的王國？",options:[],players:true},
+{id:"a5",category:"absurd",prompt:"誰最可能把一件小事演成史詩級災難？",options:[],players:true},
+{id:"v1",category:"values",prompt:"如果人生只能優先保留三件事，哪個最值得？",options:["健康","自由","愛與陪伴","成就與工作","財務安全"]},
+{id:"v2",category:"values",prompt:"突然得到一筆意外之財，最值得優先做什麼？",options:["還清債務","投資與儲蓄","幫助家人朋友","完成夢想旅行","學習新技能"]},
+{id:"v3",category:"values",prompt:"選擇工作時，最應該優先考量的是？",options:["薪資待遇","成長空間","工作自由度","團隊與主管","工作意義"]},
+{id:"v4",category:"values",prompt:"誰最可能為了理想放棄穩定生活？",options:[],players:true},
+{id:"v5",category:"values",prompt:"誰最可能在重大選擇時堅持自己的原則？",options:[],players:true},
+{id:"k1",category:"knowledge",prompt:"以地球與天體的平均距離由近到遠排序：以下哪個天體最近？",options:["月球","金星","火星","太陽","木星"],answer:["月球","太陽","金星","火星","木星"]},
+{id:"k2",category:"knowledge",prompt:"以世界人口由多到少排序：以下國家哪個人口最多？",options:["印度","中國","美國","印尼","巴基斯坦"],answer:["印度","中國","美國","印尼","巴基斯坦"]},
+{id:"k3",category:"knowledge",prompt:"以地理高度由高到低排序：以下山峰哪座最高？",options:["聖母峰","K2","干城章嘉峰","洛子峰","馬卡魯峰"],answer:["聖母峰","K2","干城章嘉峰","洛子峰","馬卡魯峰"]},
+{id:"k4",category:"knowledge",prompt:"以發明年代由早到晚排序：以下哪項最早出現？",options:["造紙術","印刷術","指南針","火藥","蒸汽機"],answer:["造紙術","印刷術","火藥","指南針","蒸汽機"]},
+{id:"k5",category:"knowledge",prompt:"誰最可能知道最多冷知識？",options:[],players:true}
+];
+const formats:Record<Format,{title:string;hint:string}>={full:{title:"完整排名",hint:"從第 1 名排到最後一名。"},top3:{title:"前三名",hint:"完整排序，計分只看前三名。"},bottom3:{title:"倒數三名",hint:"完整排序，計分只看最後三名。"},ends:{title:"首尾之爭",hint:"完整排序，計分只看第一名與最後一名。"}};
+const shuffle=<T,>(a:T[])=>{const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]];}return x;};
+const blank=():Save=>({names:["","","",""],modes:["subjective","guess","competitive"],cats:cats.map(c=>c.id),total:5,stage:"setup",index:0,rounds:[],actor:0,scores:[]});
+function consensus(r:R,n:number){const list=r.q.players?Object.values(r.sub).flat().filter((x,i,a)=>a.indexOf(x)===i):r.q.options;return [...list].map(item=>({item,score:Object.values(r.sub).reduce((s,v)=>s+(v.indexOf(item)<0?n:v.indexOf(item)),0)/Math.max(1,Object.keys(r.sub).length)})).sort((a,b)=>a.score-b.score).map(x=>x.item);}
+function points(rank:string[],answer:string[],f:Format){const target=f==="top3"?answer.slice(0,3):f==="bottom3"?answer.slice(-3):f==="ends"?[answer[0],answer[answer.length-1]]:answer;return target.reduce((s,x)=>{const d=Math.abs(rank.indexOf(x)-answer.indexOf(x));return s+(d===0?3:d===1?1:0);},0);}
+export default function RankingChaosGame(){
+ const [g,setG]=useState<Save>(blank),[draft,setDraft]=useState<string[]>([]),[notice,setNotice]=useState(""),[resume,setResume]=useState(false);
+ useEffect(()=>{try{const raw=localStorage.getItem("pgc-ranking-chaos-v1");if(raw){const x=JSON.parse(raw) as Save;if(x&&Array.isArray(x.names)&&Array.isArray(x.rounds)){setG(x);setResume(x.stage!=="setup");const savedDraft=localStorage.getItem("pgc-ranking-chaos-draft-v1");if(savedDraft){const parsed=JSON.parse(savedDraft);if(Array.isArray(parsed))setDraft(parsed);}}}}catch{localStorage.removeItem("pgc-ranking-chaos-v1");localStorage.removeItem("pgc-ranking-chaos-draft-v1");}},[]);
+ useEffect(()=>{if(g.stage!=="setup"||g.rounds.length)localStorage.setItem("pgc-ranking-chaos-v1",JSON.stringify(g));},[g]);
+ useEffect(()=>{localStorage.setItem("pgc-ranking-chaos-draft-v1",JSON.stringify(draft));},[draft]);
+ const players=useMemo(()=>g.names.map((name,id)=>({id,name:name.trim()})).filter(p=>p.name),[g.names]),r=g.rounds[g.index],actor=players[g.actor],target=r?players[r.target]:undefined;
+ const items=r?(r.q.players?players.filter(p=>p.id!==r.target).map(p=>p.name):r.q.options):[],list=draft.length?draft:items;
+ const scores=players.map(p=>({...p,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);
+ function update<K extends keyof Save>(k:K,v:Save[K]){setG(old=>({...old,[k]:v}));}
+ function newRound(base:Save,index:number){const m=base.modes[Math.floor(Math.random()*base.modes.length)],pool=shuffle(bank.filter(q=>base.cats.includes(q.category)&&(m!=="competitive"||!q.players))),q=pool[0]||bank[0],targetId=m==="guess"?Math.floor(Math.random()*base.names.filter(Boolean).length):-1,f=shuffle(["full","top3","bottom3","ends"] as Format[])[0],round:R={q,mode:m,format:f,target:targetId,truth:[],sub:{},guesses:{}};setG({...base,rounds:[...base.rounds.slice(0,index),round],index,actor:m==="guess"?targetId:0,stage:m==="guess"?"handoff":"rank"});setDraft(q.players?base.names.map((x,i)=>({x,i})).filter(x=>x.x.trim()&&x.i!==targetId).map(x=>x.x.trim()):[...q.options]);}
+ function start(){if(players.length<3||players.length>12||new Set(players.map(p=>p.name.toLowerCase())).size!==players.length){setNotice("請輸入 3～12 位不重複的玩家名稱。");return;}if(!g.modes.length||!g.cats.length){setNotice("至少選擇一種玩法及一個題庫主題。");return;}const base={...g,names:players.map(p=>p.name),scores:players.map(()=>0),rounds:[],index:0,actor:0,stage:"rank"} as Save;setResume(false);setNotice("");newRound(base,0);}
+ function move(i:number,d:number){const j=i+d;if(j<0||j>=list.length)return;const x=[...list];[x[i],x[j]]=[x[j],x[i]];setDraft(x);}
+ function finish(base:Save){const x=base.rounds[base.index],scores=[...base.scores],answer=x.mode==="guess"?x.truth:x.mode==="competitive"&&x.q.answer?x.q.answer:consensus(x,players.length);if(x.mode==="guess")players.forEach(p=>{if(p.id!==x.target)scores[p.id]+=points(x.guesses[p.id]||[],answer,x.format);});else players.forEach(p=>scores[p.id]+=points(x.sub[p.id]||[],answer,x.format));setG({...base,scores,stage:"result"});setDraft([]);}
+ function submit(){if(!r||!actor)return;const rounds=[...g.rounds],x={...r};if(r.mode==="guess"&&g.stage==="rank"){x.truth=[...list];rounds[g.index]=x;setG({...g,rounds,stage:"guess",actor:players.find(p=>p.id!==r.target)?.id??0});setDraft([...items]);return;}if(r.mode==="guess"){x.guesses={...x.guesses,[g.actor]:[...list]};rounds[g.index]=x;const next=players.find(p=>p.id!==r.target&&x.guesses[p.id]===undefined);if(next){setG({...g,rounds,actor:next.id});setDraft([...items]);}else finish({...g,rounds});return;}x.sub={...x.sub,[g.actor]:[...list]};rounds[g.index]=x;const next=players.find(p=>x.sub[p.id]===undefined);if(next){setG({...g,rounds,actor:next.id});setDraft([...items]);}else finish({...g,rounds});}
+ function next(){if(g.index+1>=g.total){update("stage","finish");return;}newRound(g,g.index+1);}
+ function reset(){localStorage.removeItem("pgc-ranking-chaos-v1");localStorage.removeItem("pgc-ranking-chaos-draft-v1");setG(blank());setDraft([]);setNotice("");setResume(false);}
+ function toggleMode(m:Mode){update("modes",g.modes.includes(m)?g.modes.filter(x=>x!==m):[...g.modes,m]);}
+ function toggleCat(c:Category){update("cats",g.cats.includes(c)?g.cats.filter(x=>x!==c):[...g.cats,c]);}
+ const result=r?(r.mode==="guess"?r.truth:r.mode==="competitive"&&r.q.answer?r.q.answer:consensus(r,players.length)):[];
+ return <main className="game-page ranking-page"><header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 08 / RANKING CHAOS</span></header><section className="game-wrap ranking-wrap">
+ <p className="game-eyebrow">RANK YOUR WORLD</p><h1>排名大亂鬥</h1><p className="game-intro">排出你的名次，猜透朋友的想法，讓每個排名都成為話題。</p>
+ <section className="how-to-panel ranking-guide"><h2>三種玩法，想玩哪種都可以</h2><div className="ranking-guide-grid">{(Object.keys(modes) as Mode[]).map(m=><div key={m}><strong>{modes[m].title}</strong><span>{modes[m].detail}</span></div>)}</div><p className="ranking-note">固定選項與玩家排名都會出現在題庫中；每題的排名形式由系統決定。</p></section>
+ {resume&&<section className="ranking-resume"><strong>偵測到尚未完成的遊戲</strong><p>要繼續上次的排名大亂鬥，還是重新開始？</p><div><button onClick={()=>setResume(false)}>繼續遊戲</button><button onClick={reset}>重新開始</button></div></section>}
+ {g.stage==="setup"&&!resume&&<section className="game-panel ranking-panel"><div className="step-label">01 — SET UP YOUR BATTLE</div><h2>今晚有哪些玩家？</h2><p>輸入 3～12 位玩家，所有人共用一支手機輪流完成排名。</p>
+ <div className="ranking-names">{g.names.map((n,i)=><label key={i}><span>PLAYER {String(i+1).padStart(2,"0")}</span><input value={n} maxLength={20} placeholder={i<3?"輸入玩家名稱":"選填"} onChange={e=>update("names",g.names.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div>
+ <div className="ranking-actions"><button disabled={g.names.length>=12} onClick={()=>update("names",[...g.names,""])}>＋ 新增玩家</button><button disabled={g.names.length<=3} onClick={()=>update("names",g.names.slice(0,-1))}>－ 移除最後一位</button><span>{players.length} 位玩家</span></div>
+ <h3>選擇玩法</h3><p className="ranking-hint">可同時勾選多種玩法；混合模式會在每回合隨機抽選。</p><div className="ranking-mode-grid">{(Object.keys(modes) as Mode[]).map(m=><button key={m} className={g.modes.includes(m)?"selected":""} onClick={()=>toggleMode(m)}><small>{modes[m].en}</small><strong>{modes[m].title}</strong><span>{modes[m].detail}</span></button>)}</div>
+ <h3>選擇題庫主題</h3><div className="ranking-category-grid">{cats.map(c=><button key={c.id} className={g.cats.includes(c.id)?"selected":""} onClick={()=>toggleCat(c.id)}><small>{c.en}</small><strong>{c.title}</strong></button>)}</div>
+ <label className="ranking-round-label">遊戲回合數<select value={g.total} onChange={e=>update("total",Number(e.target.value))}><option value={3}>3 回合</option><option value={5}>5 回合</option><option value={8}>8 回合</option><option value={10}>10 回合</option></select></label><button className="game-primary" onClick={start}>開始排名大亂鬥 <span>↗</span></button>{notice&&<p className="ranking-notice">{notice}</p>}</section>}
+ {r&&(g.stage==="handoff"||g.stage==="rank"||g.stage==="guess")&&<section className="game-panel ranking-panel"><div className="step-label">ROUND {String(g.index+1).padStart(2,"0")} / {g.total} · {modes[r.mode].en}</div>
+ {g.stage==="handoff"&&<div className="ranking-handoff"><small>PASS THE PHONE</small><h2>請交給指定玩家</h2><strong>{target?.name}</strong><p>只有這位玩家可以先看到自己的任務，其他人請暫時不要看螢幕。</p><button className="game-primary" onClick={()=>update("stage","rank")}>我是 {target?.name}，開始排名 <span>↗</span></button></div>}
+ {g.stage==="rank"&&<><div className="ranking-turn"><small>{r.mode==="guess"?"TARGET PLAYER":"YOUR TURN"}</small><strong>{actor?.name}</strong><span>{r.mode==="guess"?"請依照自己真正的喜好排序，其他人稍後要猜你的答案。":"請獨立完成排名，完成後交給下一位玩家。"}</span></div><h2 className="ranking-question">{r.q.prompt}</h2><p className="ranking-format">{formats[r.format].title} · {formats[r.format].hint}</p><div className="ranking-sort-list">{list.map((item,i)=><article key={item}><span className="ranking-position">第 {i+1} 名</span><strong>{item}</strong><div><button disabled={i===0} onClick={()=>move(i,-1)}>↑</button><button disabled={i===list.length-1} onClick={()=>move(i,1)}>↓</button></div></article>)}</div><button className="game-primary" onClick={submit}>{r.mode==="guess"?"確認我的真實排名":"確認排名，交給下一位"} <span>↗</span></button></>}
+ {g.stage==="guess"&&<><div className="ranking-turn"><small>GUESS THE RANKING</small><strong>{actor?.name}</strong><span>猜猜 {target?.name} 心中的順序。每個位置都可能得分。</span></div><h2 className="ranking-question">{r.q.prompt}</h2><p className="ranking-format">{formats[r.format].title} · {formats[r.format].hint}</p><div className="ranking-sort-list">{list.map((item,i)=><article key={item}><span className="ranking-position">第 {i+1} 名</span><strong>{item}</strong><div><button disabled={i===0} onClick={()=>move(i,-1)}>↑</button><button disabled={i===list.length-1} onClick={()=>move(i,1)}>↓</button></div></article>)}</div><button className="game-primary" onClick={submit}>送出我的猜測 <span>↗</span></button></>}
+ </section>}
+ {r&&g.stage==="result"&&<section className="game-panel ranking-panel"><div className="step-label">ROUND {String(g.index+1).padStart(2,"0")} · RESULTS</div><h2>排名揭曉！</h2><p className="ranking-question">{r.q.prompt}</p><div className="ranking-result-list">{result.map((item,i)=><article key={item}><span>#{i+1}</span><strong>{item}</strong></article>)}</div>
+ {r.mode==="guess"&&<div className="ranking-answer-box"><strong>{target?.name} 的真實排名</strong><p>其他玩家的猜測已揭曉，分數依照位置接近程度計算。</p>{players.filter(p=>p.id!==r.target).map(p=><div key={p.id}><span>{p.name}</span><b>+{points(r.guesses[p.id]||[],r.truth,r.format)} 分</b></div>)}</div>}
+ {r.mode==="competitive"&&<p className="ranking-note">{r.q.answer?"本題採用知識標準答案計分。":"本題依照全場平均排名計算共識分數。"}</p>}
+ <div className="ranking-scoreboard"><h3>目前積分</h3>{scores.map((p,i)=><article key={p.id}><span>#{i+1}</span><strong>{p.name}</strong><b>{p.score} 分</b></article>)}</div><button className="game-primary" onClick={next}>{g.index+1>=g.total?"查看最終排行榜":"下一回合"} <span>↗</span></button></section>}
+ {g.stage==="finish"&&<section className="game-panel ranking-panel"><div className="step-label">FINAL RESULTS</div><h2>本場排名大亂鬥冠軍</h2><div className="ranking-champion"><small>CHAMPION</small><strong>{scores[0]?.name}</strong><span>{scores[0]?.score||0} POINTS</span></div><div className="ranking-scoreboard">{scores.map((p,i)=><article key={p.id}><span>#{i+1}</span><strong>{p.name}</strong><b>{p.score} 分</b></article>)}</div><button className="game-primary" onClick={reset}>再玩一場 <span>↗</span></button><a className="ranking-back" href="/">返回遊戲選單 ↗</a></section>}
+ <p className="ranking-footer">RANK YOUR WORLD · READ YOUR FRIENDS · MAKE IT A BATTLE</p>
+ </section></main>;
 }
