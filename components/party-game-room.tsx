@@ -41,7 +41,7 @@ export function usePartyGameRoom() {
   return value;
 }
 
-export function PartyGameRoomProvider({ gameSlug, children }: { gameSlug: string; children: ReactNode }) {
+export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: { gameSlug: string; maxPlayers?: number; children: ReactNode }) {
   const [name, setName] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [snapshot, setSnapshot] = useState<PartyGameSnapshot | null>(null);
@@ -124,7 +124,7 @@ export function PartyGameRoomProvider({ gameSlug, children }: { gameSlug: string
       if (!client) throw new Error("多人連線設定尚未完成。");
       const { data, error } = await client.rpc(kind === "create" ? "create_party_room" : "join_party_room",
         kind === "create"
-          ? { p_game_slug: gameSlug, p_display_name: name.trim(), p_max_players: 40 }
+          ? { p_game_slug: gameSlug, p_display_name: name.trim(), p_max_players: maxPlayers }
           : { p_room_code: joinCode.trim().toUpperCase(), p_display_name: name.trim() });
       if (error) throw error;
       const result = data as { room_code: string; player_id: string };
