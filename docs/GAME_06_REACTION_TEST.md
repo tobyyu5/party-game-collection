@@ -57,6 +57,7 @@
 - Broadcast topics are public and named `reaction:<room-code>`; anyone who knows the room code can subscribe. Do not share room codes publicly. This is suitable for casual party play, not sensitive data or high-stakes competition.
 - The client stores the current room/player token in localStorage to restore the session after a refresh, including an active signal, an already-submitted response, a question review, or a mode-result intermission.
 - The mode transition to the next rules screen is also a host-validated RPC; players do not rely on an unverified client broadcast to change modes.
+- Signal finalization is guarded by the database deadline; early calls and rules-phase placeholders are rejected. A rolled-back SQL regression test confirmed early finalization is rejected.
 - Reaction time includes network transit to the database; it is an automatic comparative measure, not a laboratory-grade reflex measurement.
 
 ## Current implementation
@@ -67,10 +68,11 @@
 - [x] Mode-specific synthesized background audio and mute control.
 - [x] Supabase multiplayer schema and RPC migrations applied, including concurrency locking and host-validated mode transitions.
 - [x] Room creation/join, lobby, Realtime signal delivery, response recording, missed-response scoring, response recovery, per-mode results and final ranking UI implemented.
+- [x] Server-side deadline guard for signal finalization applied and committed.
 - [x] Branch-specific Vercel preview environment variables configured.
 - [x] Automated GitHub Actions lint/typecheck/build workflow added.
 - [ ] Complete cross-device browser acceptance testing (see [Preview Acceptance Checklist](./GAME_06_PREVIEW_ACCEPTANCE.md)).
-- [x] Prior CI run #43 passed lint, TypeScript, and production build on the implementation commit. A follow-up CI run was queued after the final database-index/documentation commits; verify the latest branch head before release. Supabase advisor warnings are documented and assessed (public anon RPC execution is intentional for guest play and each RPC validates room/player credentials).
+- [x] CI run #43 passed lint, TypeScript, and production build on the implementation commit. Latest branch-head CI run #48 is pending; verify it before release. Supabase advisor warnings are documented and assessed (public anon RPC execution is intentional for guest play and each RPC validates room/player credentials).
 - [ ] Production deployment and public URL verification (intentionally not started).
 
 ## Deployment status
