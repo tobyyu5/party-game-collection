@@ -25,6 +25,37 @@ begin
   v_joined := public.reaction_test_join_room(v_code, 'Responder');
   v_player2 := (v_joined->>'player_id')::uuid;
 
+  -- Null player tokens must never pass host authorization.
+  begin
+    perform public.reaction_test_start_signal(v_code, null, 0, 0, 0,
+      '{"label":"紅色","color":"#e64b4b","expected_action":"拍手"}'::jsonb, 400);
+    raise exception 'TEST FAILED: null host token started a signal';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> '只有房主可以發送訊號。' then raise exception 'Unexpected null-token start error: %', v_message; end if;
+  end;
+  begin
+    perform public.reaction_test_finalize_signal(v_code, null);
+    raise exception 'TEST FAILED: null host token finalized a signal';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> '只有房主可以結束訊號。' then raise exception 'Unexpected null-token finalize error: %', v_message; end if;
+  end;
+  begin
+    perform public.reaction_test_finish_question(v_code, null, 0, 1, false);
+    raise exception 'TEST FAILED: null host token finished a question';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> '只有房主可以結束題目。' then raise exception 'Unexpected null-token finish error: %', v_message; end if;
+  end;
+  begin
+    perform public.reaction_test_prepare_mode(v_code, null, 1);
+    raise exception 'TEST FAILED: null host token prepared a mode';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> '只有房主可以準備下一模式。' then raise exception 'Unexpected null-token mode error: %', v_message; end if;
+  end;
+
   -- Question 1: an early finalization and starting another signal must fail.
   perform public.reaction_test_start_signal(v_code, v_player, 0, 0, 0,
     '{"label":"紅色","color":"#e64b4b","expected_action":"拍手"}'::jsonb, 400);
