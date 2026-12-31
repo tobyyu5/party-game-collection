@@ -115,6 +115,9 @@ export default function ReactionTestGame() {
     } catch { /* Audio is an enhancement; gameplay remains usable without it. */ }
   }, [soundOn]);
 
+  const toneRef = useRef(tone);
+  useEffect(() => { toneRef.current = tone; }, [tone]);
+
   useEffect(() => {
     const saved = window.localStorage.getItem("reaction-test-session");
     if (!saved) return;
@@ -248,7 +251,7 @@ export default function ReactionTestGame() {
       .on("broadcast", { event: "lobby_update" }, () => { void refresh(); })
       .on("broadcast", { event: "signal" }, ({ payload }) => {
         const event = payload as { mode_index: number; question_index: number; signal_index: number; signal: { label: string; color: string; shape?: string }; duration_ms: number };
-        tone(560, 0.1, "square");
+        toneRef.current(560, 0.1, "square");
         setModeIndex(event.mode_index); setQuestionIndex(event.question_index); setSignalIndex(event.signal_index);
         setSyncSignal({ ...event.signal, action: "" }); setSyncSignalDuration(event.duration_ms);
         setSyncResponse(null); setSyncResponses({}); setSyncError(""); setStage("syncPlaying");
@@ -288,7 +291,7 @@ export default function ReactionTestGame() {
       if (syncChannelRef.current === channel) syncChannelRef.current = null;
       void client.removeChannel(channel);
     };
-  }, [syncRoomCode, syncPlayerId, modeIndex, tone, stage]);
+  }, [syncRoomCode, syncPlayerId, modeIndex, stage]);
 
   useEffect(() => {
     if (stage !== "syncCountdown" || !syncIsHost) return;
