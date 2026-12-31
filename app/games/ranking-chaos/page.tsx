@@ -48,7 +48,7 @@ function RankingChaosContent(){
   const items=r?(r.q.players?players.filter(p=>p.id!==r.target).map(p=>p.name):r.q.options):[],list=draft.length?draft:items;
   const scores=players.map(p=>({...p,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);
   const isMyTurn=Boolean(room.snapshot?.players[g.actor]?.id===room.playerId);
-  function publicState(value:Save){return {...value,rounds:value.rounds.map(round=>{const {answer:_answer,...publicQuestion}=round.q;return {...round,q:publicQuestion,truth:[],sub:{},guesses:{}};})};}
+  function publicState(value:Save){return {...value,rounds:value.rounds.map(round=>{const publicQuestion={...round.q};delete publicQuestion.answer;return {...round,q:publicQuestion,truth:[],sub:{},guesses:{}};})};}
   function hydrateRound(round:R,index:number,privateMap:Record<string,Record<string,unknown>>):R{
     const roomPlayers=room.snapshot?.players??[];
     const answers=roomPlayers.map(player=>(privateMap[player.id]?.answers as Record<string,Record<string,unknown>>|undefined)?.[String(index)]??{});
