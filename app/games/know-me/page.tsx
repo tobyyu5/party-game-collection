@@ -158,7 +158,18 @@ function KnowMeContent() {
     const nextIndex = guessIndex + 1;
     const nextPhase = nextIndex >= guessers.length ? "reveal" : "handoff";
     try {
-      await room.saveSession({ phase: nextPhase, state: { mode, target, lastTarget, lastQuestionByMode, question, guessIndex: nextIndex, scores }, privateState: { ...room.snapshot?.private_state, guess: value.trim() } });
+      const snap = await room.saveSession({ phase: nextPhase, state: { mode, target, lastTarget, lastQuestionByMode, question, guessIndex: nextIndex, scores }, privateState: { ...room.snapshot?.private_state, guess: value.trim() } });
+      if (nextPhase === "reveal" && mode !== "know") {
+        const targetPrivate = snap.private_states?.[snap.players[target]?.id ?? ""] ?? {};
+        const correctAnswer = mode === "truth" ? targetPrivate.truth : targetPrivate.answer;
+        const updatedScores = { ...scores };
+        guessers.forEach((player, index) => {
+          const guess = snap.private_states?.[snap.players[player.index]?.id ?? ""]?.guess;
+          const correct = mode === "truth" ? guess === correctAnswer : guess === correctAnswer;
+          updatedScores[player.index] = (updatedScores[player.index] ?? 0) + (correct ? 1 : 0);
+        });
+        setScores(updatedScores);
+      }
       setNotice(""); setGuessIndex(nextIndex); setPhase(nextPhase as Phase);
     } catch (error) { setNotice(error instanceof Error ? error.message : "猜測同步失敗。"); }
   }
