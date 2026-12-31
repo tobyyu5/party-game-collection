@@ -58,7 +58,7 @@ function buildSignal(mode: ModeId, questionIndex = 0): Signal {
     }
   }
   const item = combos[Math.floor(Math.random() * combos.length)];
-  return { label: item.c, color: ({ 紅色: "#e64b4b", 藍色: "#3979dc", 灰色: "#8b8d93" } as Record<string, string>)[item.c], shape: item.s, action: item.action, noAction: item.action === "保持不動" };
+  return { label: item.c, color: ({ 紅色: "#e64b4b", 藍色: "#3979dc", 綠色: "#299b69", 黃色: "#e8b52f", 灰色: "#8b8d93" } as Record<string, string>)[item.c], shape: item.s, action: item.action, noAction: item.action === "保持不動" };
 }
 
 export default function ReactionTestGame() {
@@ -375,7 +375,7 @@ export default function ReactionTestGame() {
     return () => window.clearTimeout(timer);
   }, [stage, signalIndex, signalCount, mode.id, questionIndex, tone]);
 
-  const startQuestion = () => { setSignalIndex(0); setSignal(buildSignal(mode.id)); setCountdown(3); tone(220, 0.08); setStage("countdown"); };
+  const startQuestion = () => { setSignalIndex(0); setSignal(buildSignal(mode.id, questionIndex)); setCountdown(3); tone(220, 0.08); setStage("countdown"); };
   const addPlayer = () => {
     const name = newName.trim();
     if (!name || players.some(p => p.toLowerCase() === name.toLowerCase())) return;
