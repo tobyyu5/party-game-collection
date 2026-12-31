@@ -178,3 +178,8 @@ return <main className="game-page ranking-page"><header className="game-nav"><a 
  <p className="ranking-footer">RANK YOUR WORLD · READ YOUR FRIENDS · MAKE IT A BATTLE</p>
  </section></main>;
 }
+
+
+export default function RankingChaosGame(){
+  return <PartyGameRoomProvider gameSlug="ranking-chaos" maxPlayers={12}><RankingChaosContent /></PartyGameRoomProvider>;
+}
