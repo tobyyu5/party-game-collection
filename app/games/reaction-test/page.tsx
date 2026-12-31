@@ -77,6 +77,8 @@ export default function ReactionTestGame() {
   const [syncConnected, setSyncConnected] = useState(false);
   const [syncError, setSyncError] = useState("");
   const syncChannelRef = useRef<RealtimeChannel | null>(null);
+  const syncRefreshInFlightRef = useRef(false);
+  const lastSyncRefreshRef = useRef(0);
   const [modeIndex, setModeIndex] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [signalIndex, setSignalIndex] = useState(0);
@@ -90,9 +92,7 @@ export default function ReactionTestGame() {
   const audioRef = useRef<AudioContext | null>(null);
   const mode = MODES[modeIndex];
   const stageRef = useRef(stage);
-  const modeIndexRef = useRef(modeIndex);
   useEffect(() => { stageRef.current = stage; }, [stage]);
-  useEffect(() => { modeIndexRef.current = modeIndex; }, [modeIndex]);
   const questionNumber = questionIndex + 1;
   const signalCount = SIGNAL_COUNTS[questionIndex];
   const isChain = questionIndex >= 5;
@@ -214,77 +214,62 @@ export default function ReactionTestGame() {
     let active = true;
     const channel = client.channel("reaction:" + syncRoomCode);
     const refresh = async () => {
-      if (!active) return;
-      const { data, error } = await client.rpc("reaction_test_get_state", {
-        p_room_code: syncRoomCode, p_player_id: syncPlayerId,
-      });
-      if (error || !active) {
-        if (error) {
-          setSyncError("無法恢復房間連線，請重新加入。");
-          window.localStorage.removeItem("reaction-test-session");
-          setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false);
-          setStage("syncSetup");
+      if (!active || syncRefreshInFlightRef.current || Date.now() - lastSyncRefreshRef.current < 250) return;
+      syncRefreshInFlightRef.current = true;
+      lastSyncRefreshRef.current = Date.now();
+      try {
+        const { data, error } = await client.rpc("reaction_test_get_state", {
+          p_room_code: syncRoomCode, p_player_id: syncPlayerId,
+        });
+        if (error || !active) {
+          if (error) {
+            setSyncError("無法恢復房間連線，請重新加入。");
+            window.localStorage.removeItem("reaction-test-session");
+            setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false);
+            setStage("syncSetup");
+          }
+          return;
         }
-        return;
-      }
-      const state = data as {
-        players?: SyncPlayer[]; status?: string; mode_index?: number; question_index?: number;
-        signal_index?: number; signal?: { label?: string; color: string; shape?: string; phase?: string };
-        my_response?: { is_correct: boolean; reaction_ms: number } | null;
-        signal_deadline_at?: string | null;
-      };
-      setSyncPlayers(state.players ?? []);
-      if (state.status === "finished") setStage("syncFinal");
-      else if (state.status === "playing" && (stageRef.current === "syncLobby" || stageRef.current === "syncSetup")) {
-        if (state.signal?.phase === "rules") {
-          setModeIndex(state.mode_index ?? 0); setQuestionIndex(0); setStage("syncRules");
-        } else if (state.signal?.label) {
-          const remaining = state.signal_deadline_at ? Math.max(0, new Date(state.signal_deadline_at).getTime() - Date.now()) : 0;
-          setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
-          setSignalIndex(state.signal_index ?? 0); setSyncSignal({ ...state.signal, action: "" });
-          setSyncSignalDuration(remaining);
-          setSyncResponse(state.my_response ? (state.my_response.is_correct ? "正確！" : "失誤！") + state.my_response.reaction_ms + " ms" : null);
-          setStage("syncPlaying");
-        } else if ((state.mode_index ?? 0) > 0 && (state.question_index ?? 0) === 0) {
-          setModeIndex((state.mode_index ?? 1) - 1); setSyncNextModeIndex(state.mode_index ?? 1);
-          setSyncCompletedQuestion(10); setStage("syncModeResult");
-        } else if ((state.question_index ?? 0) > 0) {
-          setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
-          setSyncCompletedQuestion(state.question_index ?? 1); setStage("syncReview");
+        const state = data as {
+          players?: SyncPlayer[]; status?: string; mode_index?: number; question_index?: number;
+          signal_index?: number; signal?: { label?: string; color?: string; shape?: string; phase?: string };
+          my_response?: { is_correct: boolean; reaction_ms: number } | null;
+          signal_deadline_at?: string | null;
+        };
+        setSyncPlayers(state.players ?? []);
+        const currentStage = stageRef.current;
+        if (state.status === "finished") setStage("syncFinal");
+        else if (state.status === "playing") {
+          if (state.signal?.phase === "rules" && currentStage !== "syncCountdown") {
+            setModeIndex(state.mode_index ?? 0); setQuestionIndex(0); setStage("syncRules");
+          } else if (state.signal?.label) {
+            const remaining = state.signal_deadline_at ? Math.max(0, new Date(state.signal_deadline_at).getTime() - Date.now()) : 0;
+            setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
+            setSignalIndex(state.signal_index ?? 0);
+            setSyncSignal({ label: state.signal.label, color: state.signal.color ?? "#f5f1e9", shape: state.signal.shape, action: "" });
+            setSyncSignalDuration(remaining);
+            setSyncResponse(state.my_response ? (state.my_response.is_correct ? "正確！" : "失誤！") + state.my_response.reaction_ms + " ms" : null);
+            setStage("syncPlaying");
+          } else if (currentStage !== "syncCountdown") {
+            if ((state.mode_index ?? 0) > 0 && (state.question_index ?? 0) === 0) {
+              setModeIndex((state.mode_index ?? 1) - 1); setSyncNextModeIndex(state.mode_index ?? 1);
+              setSyncCompletedQuestion(10); setStage("syncModeResult");
+            } else if ((state.question_index ?? 0) > 0) {
+              setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
+              setSyncCompletedQuestion(state.question_index ?? 1); setStage("syncReview");
+            }
+          }
         }
+      } finally {
+        syncRefreshInFlightRef.current = false;
       }
     };
     channel
       .on("broadcast", { event: "lobby_update" }, () => { void refresh(); })
-      .on("broadcast", { event: "signal" }, ({ payload }) => {
-        const event = payload as { mode_index: number; question_index: number; signal_index: number; signal: { label: string; color: string; shape?: string }; duration_ms: number };
-        toneRef.current(560, 0.1, "square");
-        setModeIndex(event.mode_index); setQuestionIndex(event.question_index); setSignalIndex(event.signal_index);
-        setSyncSignal({ ...event.signal, action: "" }); setSyncSignalDuration(event.duration_ms);
-        setSyncResponse(null); setSyncError(""); setStage("syncPlaying");
-      })
-
-      .on("broadcast", { event: "question_finished" }, ({ payload }) => {
-        const event = payload as { is_final: boolean; completed_question_index: number; next_mode_index: number; next_question_index: number; players: SyncPlayer[] };
-        setSyncPlayers(event.players ?? []);
-        setSyncCompletedQuestion(event.completed_question_index + 1);
-        if (event.is_final) setStage("syncFinal");
-        else {
-          const changedMode = event.next_mode_index !== modeIndexRef.current;
-          if (changedMode) {
-            setSyncNextModeIndex(event.next_mode_index);
-            setStage("syncModeResult");
-          } else {
-            setQuestionIndex(event.next_question_index);
-            setStage("syncReview");
-          }
-        }
-      })
-      .on("broadcast", { event: "mode_rules" }, ({ payload }) => {
-        const event = payload as { mode_index: number };
-        setModeIndex(event.mode_index); setQuestionIndex(0); setStage("syncRules");
-      })
-      .on("broadcast", { event: "room_finished" }, () => setStage("syncFinal"))
+      .on("broadcast", { event: "signal" }, () => { toneRef.current(560, 0.1, "square"); void refresh(); })
+      .on("broadcast", { event: "question_finished" }, () => { void refresh(); })
+      .on("broadcast", { event: "mode_rules" }, () => { void refresh(); })
+      .on("broadcast", { event: "room_finished" }, () => { void refresh(); })
       .subscribe(status => setSyncConnected(status === "SUBSCRIBED"));
     syncChannelRef.current = channel;
     void refresh();
