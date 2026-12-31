@@ -67,3 +67,67 @@ h1 em{font-style:normal;color:var(--orange)}
 .vote-confirm,.winner-note{padding:13px;background:#f1d6c9;border-radius:5px;font-size:12px;line-height:1.6;margin-top:15px}.result-list{display:grid;gap:18px;margin:26px 0}.result-row>div:first-child{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px}.result-row span{color:#77746d;font-size:11px}.result-track{height:8px;background:#eee9e1;border-radius:9px;overflow:hidden}.result-track i{display:block;height:100%;background:#f06a45;border-radius:9px}
 .game-notice{font-size:11px;color:#77746d;line-height:1.6;border-top:1px solid #eee9e1;margin-top:24px;padding-top:14px}.rules-note{text-align:center;color:#77746d;font-size:11px;line-height:1.8;margin-top:18px}
 @media(max-width:520px){.game-page{padding:0 17px 40px}.game-wrap{margin:38px auto}.game-nav{height:60px}.game-wrap h1{font-size:43px}.room-code strong{font-size:42px}}
+
+
+/* Game 06 — Reaction Test */
+.reaction-wrap{max-width:680px}
+.reaction-page{background:#f5f2ec}
+.reaction-kicker{font-size:9px;letter-spacing:.17em;font-weight:900;color:#f06a45;margin-bottom:14px}
+.mode-preview{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:25px 0 8px}
+.mode-tile{padding:15px 12px;border-radius:7px;display:flex;flex-direction:column;gap:7px;min-height:118px}
+.mode-tile small,.mode-banner small{font-size:9px;letter-spacing:.12em;font-weight:900;opacity:.7}
+.mode-tile strong{font-size:15px}.mode-tile span{font-size:10px;opacity:.7}
+.mint{background:#d9e9df;color:#244d3a}.amber{background:#f3e4c5;color:#674a17}.violet{background:#e5dff0;color:#493b6d}
+.reaction-footnote{font-size:10px!important;color:#888!important;line-height:1.7!important;margin:16px 0 0!important}
+.setup-player-list{display:grid;gap:7px;margin:18px 0}
+.setup-player{display:flex;justify-content:space-between;align-items:center;padding:10px 13px;border:1px solid #e7e1d7;border-radius:5px;background:#fff}
+.setup-player span{display:flex;align-items:center;gap:13px;font-size:13px;font-weight:700}
+.setup-player b{font-size:9px;color:#f06a45;letter-spacing:.1em}
+.setup-player button{border:0;background:transparent;color:#999;font-size:20px;cursor:pointer}
+.mode-banner{border-radius:8px;padding:20px;margin:4px 0 22px}
+.mode-banner h2{margin:7px 0!important}.mode-banner p{font-size:12px;line-height:1.7;margin:0!important;color:inherit!important;opacity:.8}
+.rule-list{display:grid;gap:0;margin:0 0 22px}
+.rule-list>div{display:flex;align-items:center;gap:14px;padding:12px 3px;border-bottom:1px solid #eee9e1;font-size:13px}
+.rule-list>div span{font-size:10px;font-weight:900;color:#f06a45;letter-spacing:.1em}
+.reaction-meta{display:flex;flex-wrap:wrap;gap:9px;margin:20px 0 3px}
+.reaction-meta span{background:#f2eee7;padding:9px 11px;border-radius:4px;font-size:10px;color:#777}
+.reaction-meta b{color:#262521;margin-left:5px}
+.challenge-heading{display:flex;justify-content:space-between;align-items:center;margin:22px 0 18px}
+.challenge-heading span{font-size:28px;font-weight:900;letter-spacing:-.05em}
+.challenge-heading b{font-size:10px;color:#f06a45;background:#fff0e9;padding:8px 11px;border-radius:30px}
+.countdown-preview{display:flex;align-items:center;justify-content:center;gap:17px;padding:25px;background:#f1ede5;border-radius:8px;margin:22px 0}
+.countdown-preview span:first-child{font-size:10px;color:#888;margin-right:10px}
+.countdown-preview strong{font-size:38px;color:#f06a45}.countdown-preview span:not(:first-child){font-size:18px;font-weight:800;color:#aaa}
+.signal-panel{background:#20201e;color:#fff;min-height:440px;display:flex;flex-direction:column}
+.signal-topline{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.1em;color:#b7b3ab}
+.signal-topline b{color:#f3b15e}
+.signal-stage{min-height:285px;display:grid;place-items:center;flex:1}
+.signal-card{width:min(100%,310px);aspect-ratio:1.35;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 15px 45px #0003;gap:8px;animation:signal-pop .16s ease-out}
+.signal-card strong{font-size:clamp(38px,8vw,62px);font-weight:900;letter-spacing:-.06em}
+.signal-card small{font-size:14px;font-weight:800;color:#fff}
+.signal-card.command-signal{border:2px solid #e2d9ca}
+.signal-card.command-signal strong{font-size:clamp(30px,7vw,48px)}
+.signal-shape{font-size:44px;color:#fff;line-height:1}
+.signal-progress{height:5px;background:#484640;border-radius:9px;overflow:hidden}
+.signal-progress i{display:block;height:100%;background:#f3b15e;transition:width .2s}
+.signal-hint{text-align:center;color:#b7b3ab;font-size:11px!important;margin:15px 0!important}
+.sound-toggle{align-self:center;border:1px solid #514e47;background:transparent;color:#eee;border-radius:30px;padding:8px 13px;font:inherit;font-size:10px;cursor:pointer;margin-top:8px}
+@keyframes signal-pop{from{transform:scale(.94);opacity:.6}to{transform:scale(1);opacity:1}}
+.error-list{display:grid;gap:8px;margin:22px 0}
+.error-row{display:flex;justify-content:space-between;align-items:center;padding:12px 13px;border:1px solid #e8e2d8;border-radius:6px;background:#fff}
+.error-row>div:first-child{display:flex;flex-direction:column;gap:4px}
+.error-row b{font-size:13px}.error-row span{font-size:10px;color:#999}
+.error-counter{display:flex;align-items:center;gap:12px}
+.error-counter button{width:31px;height:31px;border:1px solid #ded8ce;border-radius:50%;background:#f6f2ec;font-size:18px;cursor:pointer}
+.error-counter strong{min-width:15px;text-align:center;font-size:17px}
+.leaderboard{display:grid;gap:8px;margin:24px 0}
+.leader-row{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:12px;padding:14px;background:#f3efe8;border-radius:6px}
+.leader-rank{font-size:11px;font-weight:900;color:#f06a45;letter-spacing:.08em}
+.leader-row>b{font-size:13px}.leader-row>strong{font-size:18px}
+.leader-row small{font-size:9px;font-weight:500;color:#888}
+.champion-mark{text-align:center;font-size:48px;color:#d49a39;margin:18px 0 0}
+.final-panel{text-align:center}.final-panel .leaderboard{text-align:left}
+.final-leaderboard .champion{background:#f4e5c5;border:1px solid #e5cf9d}
+.reaction-footer{max-width:900px;margin:65px auto 0;padding:20px 0;border-top:1px solid #dedad1;display:flex;justify-content:space-between;color:#89857d;font-size:9px;font-weight:800;letter-spacing:.12em}
+.reaction-footer a{letter-spacing:0}
+@media(max-width:520px){.mode-preview{grid-template-columns:1fr}.mode-tile{min-height:88px}.signal-panel{min-height:390px}.signal-stage{min-height:240px}.reaction-footer{margin-top:40px;gap:10px;flex-direction:column}}
