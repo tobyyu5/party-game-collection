@@ -25,6 +25,7 @@ This checklist is for the first Vercel Preview build. It is intentionally not ma
 - [ ] Confirm a correct response scores zero errors and an incorrect response scores one error.
 - [ ] Confirm a no-action signal scores zero errors when the player does nothing, and one error if the player taps an action.
 - [ ] Confirm a missed required response is scored once at signal finalization.
+- [ ] Confirm the server rejects an early signal-finalization request before the signal deadline.
 - [ ] Confirm duplicate submissions are rejected and do not add a second score.
 - [ ] Confirm each signal in a continuous question is independently scored.
 - [ ] Confirm mode transitions show the correct rules screen to every player.
