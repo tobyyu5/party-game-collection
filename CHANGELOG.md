@@ -29,3 +29,6 @@ Notable project changes are recorded here.
 - Added database row locks to serialize room joins, player responses, missed-response finalization, and question progression.
 - Added a host-validated mode transition so refreshed phones can recover at mode-result and rules intermissions.
 - Fixed the repository's ESLint flat-config compatibility and retained a CI workflow for lint, type-check and production build.
+- Added explicit deny RLS policies to the three Game 06 tables and removed an unused room-finish RPC.
+- Added response-state recovery so a player refreshing mid-signal does not accidentally submit twice.
+- Added correct/incorrect audio feedback for phone-sync responses.
