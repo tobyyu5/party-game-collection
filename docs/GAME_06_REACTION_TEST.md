@@ -39,7 +39,7 @@
 - Tempo should build as the challenge number increases within each mode.
 - Short signal, countdown, and feedback sounds should not obscure subsequent signals.
 - Sound can be muted without changing scoring.
-- The current first implementation uses short synthesized browser tones for countdown/signal cues. Full background music tracks and production audio assets remain a follow-up.
+- The current first implementation uses synthesized browser audio: short countdown/signal cues plus a mode-specific musical motif whose tempo increases as challenge numbers advance. It is generated in-browser rather than using mastered audio tracks; production music assets and final mixing remain a follow-up.
 
 ## Play modes
 1. Host-observation mode: available as the first playable implementation. Players act together in person; host records errors.
