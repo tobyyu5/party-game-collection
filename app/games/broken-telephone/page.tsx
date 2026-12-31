@@ -49,7 +49,7 @@ function BrokenTelephoneContent() {
     setTurn(typeof state.turn === "number" ? state.turn : 0);
     setIsFinalTurn(Boolean(state.isFinalTurn));
     setPrompt(typeof snapshot.private_state.prompt === "string" ? snapshot.private_state.prompt : (typeof state.prompt === "string" ? state.prompt : ""));
-    const privateSteps = state.phase === "reveal" ? Object.values(snapshot.private_states ?? {}).map(item => item.step).filter(Boolean) as Step[] : [];
+    const privateSteps = state.phase === "reveal" ? snapshot.players.map(player => snapshot.private_states?.[player.id]?.step).filter(Boolean) as Step[] : [];
     setSteps(privateSteps.length ? privateSteps : (state.lastStep ? [state.lastStep as Step] : []));
   }, [room.snapshot?.session.revision]);
 
@@ -199,5 +199,5 @@ function BrokenTelephoneContent() {
 }
 
 export default function BrokenTelephonePage() {
-  return <PartyGameRoomProvider gameSlug="broken-telephone"><BrokenTelephoneContent /></PartyGameRoomProvider>;
+  return <PartyGameRoomProvider gameSlug="broken-telephone" maxPlayers={8}><BrokenTelephoneContent /></PartyGameRoomProvider>;
 }
