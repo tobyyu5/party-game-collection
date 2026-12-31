@@ -55,7 +55,7 @@
 - The database stores the expected action; the broadcast payload omits it. The server validates responses and calculates reaction time from the server-side signal timestamp to server receipt.
 - Room tables have RLS enabled, explicit deny policies for anon/authenticated, and no direct anon/authenticated table grants. Public RPC functions validate the 8-character room code and random player UUID token. The room code and player token should be treated as private join credentials.
 - Broadcast topics are public and named `reaction:<room-code>`; anyone who knows the room code can subscribe. Do not share room codes publicly. This is suitable for casual party play, not sensitive data or high-stakes competition.
-- The client stores the current room/player token in localStorage to restore the session after a refresh, including an active signal, an already-submitted response, a question review, or a mode-result intermission.
+- The client stores the current room/player token in localStorage to restore the session after a refresh, including an active signal, an already-submitted response, a question review, or a mode-result intermission. Transient RPC/network failures no longer erase these credentials; the client retains the session and retries authoritative state refresh.
 - The mode transition to the next rules screen is also a host-validated RPC; players do not rely on an unverified client broadcast to change modes.
 - Signal finalization is guarded by the database deadline; early calls and rules-phase placeholders are rejected. Rolled-back SQL regression tests confirmed early rejection, missed-response scoring after the deadline, and zero missed-response penalties for no-action signals.
 - Reaction time includes network transit to the database; it is an automatic comparative measure, not a laboratory-grade reflex measurement.
@@ -69,10 +69,11 @@
 - [x] Supabase multiplayer schema and RPC migrations applied, including concurrency locking and host-validated mode transitions.
 - [x] Room creation/join, lobby, Realtime signal delivery, response recording, missed-response scoring, response recovery, per-mode results and final ranking UI implemented.
 - [x] Server-side deadline guard for signal finalization applied and committed.
+- [x] Transient disconnect recovery preserves the room/player session credentials and retries state refresh.
 - [x] Branch-specific Vercel preview environment variables configured.
 - [x] Automated GitHub Actions lint/typecheck/build workflow added.
 - [ ] Complete cross-device browser acceptance testing (see [Preview Acceptance Checklist](./GAME_06_PREVIEW_ACCEPTANCE.md)).
-- [x] CI run #43 passed lint, TypeScript, and production build on the implementation commit. Latest branch-head CI run #48 is pending; verify it before release. Supabase advisor warnings are documented and assessed (public anon RPC execution is intentional for guest play and each RPC validates room/player credentials).
+- [x] CI run #43 passed lint, TypeScript, and production build on the earlier implementation commit. A later run was cancelled during production build after lint and TypeScript passed; CI status for the current branch head has not been confirmed. Verify a complete latest-head run before release. Supabase advisor warnings are documented and assessed (public anon RPC execution is intentional for guest play and each RPC validates room/player credentials).
 - [ ] Production deployment and public URL verification (intentionally not started).
 
 ## Deployment status
