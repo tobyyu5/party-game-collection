@@ -1,6 +1,7 @@
 "use client";
 
 import GameHowTo from "@/components/game-how-to";
+import { PartyGameRoomProvider, usePartyGameRoom } from "@/components/party-game-room";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BROKEN_TELEPHONE_PROMPTS, type BrokenTelephoneDifficulty } from "@/lib/broken-telephone-prompts";
@@ -15,7 +16,11 @@ const MODES: { id: Mode; number: string; title: string; subtitle: string; flow: 
   { id: "charades", number: "03", title: "動作接力", subtitle: "不能說話，只能靠動作把意思傳下去。", flow: "文字描述 → 比手畫腳 → 比手畫腳 → …… → 文字描述" },
 ];
 
-export default function BrokenTelephonePage() {
+function BrokenTelephoneContent() {
+  const room = usePartyGameRoom();
+  const appliedRevision = useRef(-1);
+  const players = room.snapshot?.players ?? [];
+  const isMyTurn = Boolean(room.snapshot && players[turn]?.id === room.playerId);
   const [mode, setMode] = useState<Mode>("draw-chain");
   const [difficulty, setDifficulty] = useState<BrokenTelephoneDifficulty>("easy");
   const [isFinalTurn, setIsFinalTurn] = useState(false);
@@ -33,6 +38,22 @@ export default function BrokenTelephonePage() {
   const filteredPrompts = useMemo(() => BROKEN_TELEPHONE_PROMPTS.filter(item => item.difficulty === difficulty), [difficulty]);
 
   useEffect(() => {
+    const snapshot = room.snapshot;
+    if (!snapshot || snapshot.session.revision === appliedRevision.current) return;
+    appliedRevision.current = snapshot.session.revision;
+    const state = snapshot.session.state as Record<string, unknown>;
+    if (typeof state.mode !== "string") return;
+    setMode(state.mode as Mode);
+    setDifficulty((state.difficulty === "hell" ? "hell" : "easy") as BrokenTelephoneDifficulty);
+    setPhase((typeof state.phase === "string" ? state.phase : "setup") as "setup" | "source" | "handoff" | "turn" | "reveal");
+    setTurn(typeof state.turn === "number" ? state.turn : 0);
+    setIsFinalTurn(Boolean(state.isFinalTurn));
+    setPrompt(typeof snapshot.private_state.prompt === "string" ? snapshot.private_state.prompt : (typeof state.prompt === "string" ? state.prompt : ""));
+    const privateSteps = state.phase === "reveal" ? Object.values(snapshot.private_states ?? {}).map(item => item.step).filter(Boolean) as Step[] : [];
+    setSteps(privateSteps.length ? privateSteps : (state.lastStep ? [state.lastStep as Step] : []));
+  }, [room.snapshot?.session.revision]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || phase !== "turn" || currentKind !== "draw") return;
     const ctx = canvas.getContext("2d");
@@ -42,16 +63,18 @@ export default function BrokenTelephonePage() {
     ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = 5;
   }, [phase, turn, currentKind]);
 
-  function startGame() {
+  async function startGame() {
+    if (!room.isHost) return;
+    if (players.length < 4 || players.length > 8) { setNotice("崩壞傳聲筒需要 4～8 位玩家。"); return; }
+    if (mode === "alternate" && players.length % 2 === 0) { setNotice("圖文交替模式需要奇數位玩家。"); return; }
     const pool = filteredPrompts;
     const selected = pool[Math.floor(Math.random() * pool.length)];
-    setPrompt(selected.prompt);
-    setSteps([]);
-    setTurn(0);
-    setIsFinalTurn(false);
-    setDraft("");
-    setNotice("");
-    setPhase("source");
+    const privateStates = Object.fromEntries(players.map((player, index) => [player.id, index === 0 ? { prompt: selected.prompt } : {}]));
+    try {
+      await room.initializePrivateStates(privateStates);
+      await room.saveSession({ phase: "source", roundNumber: 1, state: { mode, difficulty, phase: "source", turn: 0, isFinalTurn: false, lastStep: null } });
+      setPrompt(selected.prompt); setSteps([]); setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("source");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "無法開始多人遊戲。"); }
   }
 
   function saveStep(value: string) {
@@ -59,11 +82,17 @@ export default function BrokenTelephonePage() {
     if (currentKind !== "act" && currentKind !== "speak" && !trimmed) { setNotice("先完成這一棒，再交給下一位。"); return; }
     const next: Step = { player: turn, kind: currentKind, value: currentKind === "act" ? "（現場比手畫腳，沒有文字紀錄）" : currentKind === "speak" ? "（現場口頭描述，沒有文字紀錄）" : trimmed, label: currentKind === "text" ? "文字描述" : currentKind === "draw" ? "畫圖" : currentKind === "speak" ? "口頭描述" : "比手畫腳" };
     const updated = [...steps, next];
-    setSteps(updated);
-    setDraft("");
-    setNotice("");
-    if (isFinalTurn) setPhase("reveal");
-    else { setTurn(turn + 1); setIsFinalTurn(false); setPhase("handoff"); }
+    const nextTurn = isFinalTurn ? turn : turn + 1;
+    const nextPhase = isFinalTurn ? "reveal" : "handoff";
+    void room.saveSession({
+      phase: nextPhase,
+      state: { mode, difficulty, phase: nextPhase, turn: nextTurn, isFinalTurn: false, lastStep: next, ...(isFinalTurn ? { prompt } : {}) },
+      privateState: { ...room.snapshot?.private_state, ...(prompt ? { prompt } : {}), step: next }
+    }).then(() => {
+      setSteps(updated); setDraft(""); setNotice("");
+      if (isFinalTurn) setPhase("reveal");
+      else { setTurn(nextTurn); setIsFinalTurn(false); setPhase("handoff"); }
+    }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗，請再試一次。"));
   }
 
   function pointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -93,7 +122,11 @@ export default function BrokenTelephonePage() {
     if (!canvas || !ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "#fffdf8"; ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  function reset() { setPhase("setup"); setSteps([]); setPrompt(""); setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice(""); }
+  function reset() {
+    if (!room.isHost) { setNotice("請由房主重新開始遊戲。"); return; }
+    void room.saveSession({ phase: "setup", state: {} }).catch(error => setNotice(error instanceof Error ? error.message : "重設失敗。"));
+    setPhase("setup"); setSteps([]); setPrompt(""); setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice("");
+  }
 
   return <main className="game-page broken-page">
     <header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 04 / BROKEN TELEPHONE</span></header>
@@ -104,7 +137,7 @@ export default function BrokenTelephonePage() {
       <GameHowTo description="第一位玩家獨自查看原始題目，之後每位玩家只能根據上一棒留下的內容繼續傳遞，不能回頭查看原題或更早的紀錄。最後一位以文字寫下理解，才公開原題與完整傳遞過程。" items={[{label:"👥 遊玩人數",value:"建議 4–8 人"},{label:"✏️ 畫畫接力",value:"原始文字 → 連續畫圖 → 最後文字描述"},{label:"🔁 圖文交替",value:"畫圖與現場口頭描述輪流接棒，最後一棒由玩家手動指定為文字描述"},{label:"🎭 動作接力",value:"原始文字 → 連續比手畫腳 → 最後文字描述"}]} note="每棒只看上一棒內容；第一位看完原題後就不再顯示，直到最後揭曉。" />
 
 
-      {phase === "setup" && <>
+      {phase === "setup" && room.isHost && <>
         <section className="broken-panel">
           <div className="step-label">01 — 選擇傳遞方式</div>
           <div className="broken-mode-grid">{MODES.map(item => <button key={item.id} className={mode === item.id ? "broken-mode selected" : "broken-mode"} onClick={() => setMode(item.id)}>
@@ -116,29 +149,31 @@ export default function BrokenTelephonePage() {
           <div className="broken-difficulty"><button className={difficulty === "easy" ? "selected" : ""} onClick={() => setDifficulty("easy")}><strong>簡單</strong><span>生活中看得到的物品或事物</span><small>100 題</small></button><button className={difficulty === "hell" ? "selected" : ""} onClick={() => setDifficulty("hell")}><strong>地獄</strong><span>一個主詞＋一個動作，加上情境修飾</span><small>100 題</small></button></div>
         </section>
         <p className="broken-player-hint">建議 4–8 人參與。不用輸入玩家名單或設定人數。第一位玩家只看原始題目，之後每一棒只能看上一棒的內容；最後一位負責文字描述。圖文交替模式需讓最後一棒接在畫圖之後。</p>
-        <button className="game-primary broken-start" onClick={startGame}>抽出題目，開始傳遞 <span>↗</span></button>
+        <button className="game-primary broken-start" disabled={!room.isHost} onClick={() => void startGame()}>抽出題目，開始傳遞 <span>↗</span></button>
         {notice && <p className="broken-notice">{notice}</p>}
       </>}
 
-      {phase === "source" && <section className="broken-panel broken-handoff">
+      {phase !== "setup" && phase !== "reveal" && !isMyTurn && <section className="broken-panel"><h2>等待輪到你</h2><p>目前由 {players[turn]?.name ?? "下一位玩家"} 操作。你會在自己的回合看到需要的內容。</p></section>}
+      {phase === "setup" && !room.isHost && <section className="broken-panel"><h2>等待房主開始</h2><p>房主正在設定傳遞方式與題目難度。</p></section>}
+      {phase === "source" && isMyTurn && <section className="broken-panel broken-handoff">
         <div className="step-label">ORIGINAL PROMPT · 僅限第一位玩家</div>
         <h2>請記住這個題目</h2>
         <p>只有第一位玩家可以看原始題目。看完後請交出手機，後面的人只能看到上一棒留下的內容。</p>
         <div className="broken-source"><small>本局原始題目</small><strong>{prompt}</strong></div>
-        <button className="game-primary" onClick={() => { setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); }}>看完了，交給下一位 <span>↗</span></button>
+        <button className="game-primary" onClick={() => { setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn: 0, isFinalTurn: false, lastStep: null } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>看完了，交給下一位 <span>↗</span></button>
       </section>}
 
-      {phase === "handoff" && <section className="broken-panel broken-handoff">
+      {phase === "handoff" && isMyTurn && <section className="broken-panel broken-handoff">
         <div className="step-label">PASS THE PHONE · 第 {turn + 1} 棒</div>
         <h2>請交給下一位玩家</h2>
         <p>確認只有這位玩家正在看螢幕，再開始這一棒。</p>
         <div className="broken-privacy">下一位玩家請勿偷看前面的紀錄。</div>
-        {turn > 0 && (mode !== "alternate" || turn % 2 === 0) && <button className="game-secondary" onClick={() => { setIsFinalTurn(true); setDraft(""); setNotice(""); setPhase("turn"); }}>由我負責最後一棒（文字描述）</button>}
+        {turn > 0 && (mode !== "alternate" || turn % 2 === 0) && <button className="game-secondary" onClick={() => { setIsFinalTurn(true); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn, isFinalTurn: true, lastStep: previous } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>由我負責最後一棒（文字描述）</button>}
         {mode === "alternate" && turn % 2 === 1 && <p className="broken-warning">這一棒請依照上一位的畫作，在現場口頭描述給下一位聽；下一位只能根據聽到的內容畫圖。</p>}
-        <button className="game-primary" onClick={() => { setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); }}>開始這一棒 <span>↗</span></button>
+        <button className="game-primary" onClick={() => { setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn, isFinalTurn: false, lastStep: previous } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>開始這一棒 <span>↗</span></button>
       </section>}
 
-      {phase === "turn" && <section className="broken-panel">
+      {phase === "turn" && isMyTurn && <section className="broken-panel">
         <div className="step-label">第 {turn + 1} 棒</div>
         <h2>{currentKind === "text" ? "看完上一棒，寫下你的理解。" : currentKind === "draw" ? "請根據眼前內容畫下來。" : currentKind === "speak" ? "看著上一棒的畫作，口頭描述給下一位。" : "請用動作把內容演出來。"}</h2>
         <p className="broken-turn-hint">{currentKind === "text" ? "不要直接照抄題目，也不要向其他玩家求證。" : currentKind === "draw" ? "只能根據上一位口頭描述的內容作畫，不能查看更早的紀錄。" : currentKind === "speak" ? "請把上一棒的畫作口頭描述給下一位；不可寫字、不可讓下一位直接看畫作。" : "不能說話、不能比字，只能用肢體動作傳達。"}</p>
@@ -161,4 +196,8 @@ export default function BrokenTelephonePage() {
     </section>
     <footer className="footer"><span>MAKE A MOMENT. MAKE A MEMORY.</span><span>PARTY GAME CLUB · GAME 04</span></footer>
   </main>;
+}
+
+export default function BrokenTelephonePage() {
+  return <PartyGameRoomProvider gameSlug="broken-telephone"><BrokenTelephoneContent /></PartyGameRoomProvider>;
 }
