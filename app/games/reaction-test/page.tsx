@@ -246,7 +246,7 @@ export default function ReactionTestGame() {
             const remaining = state.signal_deadline_at ? Math.max(0, new Date(state.signal_deadline_at).getTime() - Date.now()) : 0;
             setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
             setSignalIndex(state.signal_index ?? 0);
-            setSyncSignal({ label: state.signal.label, color: state.signal.color ?? "#f5f1e9", shape: state.signal.shape, action: "" });
+            setSyncSignal({ label: state.signal.label ?? "", color: state.signal.color ?? "#f5f1e9", shape: state.signal.shape, action: "" });
             setSyncSignalDuration(remaining);
             setSyncResponse(state.my_response ? (state.my_response.is_correct ? "正確！" : "失誤！") + state.my_response.reaction_ms + " ms" : null);
             setStage("syncPlaying");
