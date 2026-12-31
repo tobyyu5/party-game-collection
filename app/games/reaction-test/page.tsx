@@ -94,6 +94,33 @@ export default function ReactionTestGame() {
   }, [stage, tone]);
 
   useEffect(() => {
+    if (!soundOn || !["ready", "playing", "review"].includes(stage)) return;
+    const ctx = audioRef.current;
+    if (!ctx) return;
+    if (ctx.state === "suspended") void ctx.resume();
+    const roots = [220, 196, 164.81];
+    const scales = [[0, 4, 7, 4, 2, 4, 7, 4], [0, 3, 7, 10, 7, 3, 5, 7], [0, 3, 5, 7, 10, 7, 5, 3]];
+    const bpm = [88, 108, 126][modeIndex] + questionIndex * 3;
+    const beatMs = 60000 / bpm;
+    let beat = 0;
+    const timer = window.setInterval(() => {
+      if (!audioRef.current || audioRef.current.state !== "running") return;
+      const root = roots[modeIndex];
+      const semitone = scales[modeIndex][beat % scales[modeIndex].length];
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = modeIndex === 2 ? "sawtooth" : "triangle";
+      oscillator.frequency.value = root * Math.pow(2, semitone / 12);
+      gain.gain.setValueAtTime(modeIndex === 2 ? 0.009 : 0.012, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + beatMs / 1000 * 0.72);
+      oscillator.connect(gain); gain.connect(ctx.destination);
+      oscillator.start(); oscillator.stop(ctx.currentTime + beatMs / 1000 * 0.75);
+      beat += 1;
+    }, beatMs);
+    return () => window.clearInterval(timer);
+  }, [soundOn, stage, modeIndex, questionIndex]);
+
+  useEffect(() => {
     if (stage !== "playing") return;
     const next = buildSignal(mode.id);
     setSignal(next);
@@ -187,7 +214,7 @@ export default function ReactionTestGame() {
           </div>
           <div className="signal-progress"><i style={{ width: `${((signalIndex + 1) / signalCount) * 100}%` }}/></div>
           <p className="signal-hint">{mode.id === "color" ? "依顏色做出對應動作" : mode.id === "command" ? "只看文字指令，不要被其他線索干擾" : "同時判斷顏色與圖案"}</p>
-          <button className="sound-toggle" onClick={() => setSoundOn(v => !v)}>{soundOn ? "♫ 音效開啟" : "♪ 音效關閉"}</button>
+          <button className="sound-toggle" onClick={() => setSoundOn(v => !v)}>{soundOn ? "♫ 音效與背景音樂開啟" : "♪ 音效與背景音樂關閉"}</button>
         </div>}
 
         {stage === "review" && <div className="game-panel">
