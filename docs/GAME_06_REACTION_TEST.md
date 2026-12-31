@@ -57,7 +57,7 @@
 - Broadcast topics are public and named `reaction:<room-code>`; anyone who knows the room code can subscribe. Do not share room codes publicly. This is suitable for casual party play, not sensitive data or high-stakes competition.
 - The client stores the current room/player token in localStorage to restore the session after a refresh, including an active signal, an already-submitted response, a question review, or a mode-result intermission. Transient RPC/network failures no longer erase these credentials; the client retains the session and retries authoritative state refresh.
 - The mode transition to the next rules screen is also a host-validated RPC; players do not rely on an unverified client broadcast to change modes.
-- Signal finalization is guarded by the database deadline and a server-side finalized timestamp. The database rejects early or duplicate finalization, starting the next signal before the previous one is finalized, and ending a question before its last signal is finalized. Rolled-back SQL regression tests confirmed these rejection paths, missed-response scoring after the deadline, and zero missed-response penalties for no-action signals.
+- Signal finalization is guarded by the database deadline and a server-side finalized timestamp. The database rejects early or duplicate finalization, starting the next signal before the previous one is finalized, skipping signal indices, ending a question before its final required signal, skipping questions/modes, and ending the game before mode 03 question 10. Rolled-back SQL regression tests exercised the full 30-question / 75-signal progression through all three modes, plus the rejection paths, missed-response scoring, and no-action scoring.
 - Reaction time includes network transit to the database; it is an automatic comparative measure, not a laboratory-grade reflex measurement.
 
 ## Current implementation
@@ -68,7 +68,7 @@
 - [x] Mode-specific synthesized background audio and mute control.
 - [x] Supabase multiplayer schema and RPC migrations applied, including concurrency locking and host-validated mode transitions.
 - [x] Room creation/join, lobby, Realtime signal delivery, response recording, missed-response scoring, response recovery, per-mode results and final ranking UI implemented.
-- [x] Server-side deadline guard and mandatory finalization sequencing applied and committed.
+- [x] Server-side deadline guard, mandatory finalization sequencing, and exact 30-question / 75-signal progression enforced by database RPCs.
 - [x] Transient disconnect recovery preserves the room/player session credentials and retries state refresh.
 - [x] Branch-specific Vercel preview environment variables configured.
 - [x] Automated GitHub Actions lint/typecheck/build workflow added.
