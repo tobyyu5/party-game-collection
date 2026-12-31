@@ -281,7 +281,7 @@ export default function ReactionTestGame() {
         if (finishError) { setSyncError(finishError.message); return; }
         const result = data as { players?: SyncPlayer[] };
         setSyncPlayers(result.players ?? []);
-        setStage(final ? "syncFinal" : "syncReview");
+        setStage(final ? "syncFinal" : (nextMode !== modeIndex ? "syncRules" : "syncReview"));
       }
     }, syncSignalDuration);
     return () => window.clearTimeout(timer);
@@ -376,8 +376,89 @@ export default function ReactionTestGame() {
           <h2>準備好測試你的反應了嗎？</h2>
           <p>每個模式 10 道題目，從單次訊號一路挑戰到連續反應。全程累積失誤，不淘汰任何人。</p>
           <div className="mode-preview">{MODES.map(m => <div className={`mode-tile ${m.tone}`} key={m.id}><small>{m.number} / MODE</small><strong>{m.title}</strong><span>{m.subtitle}</span></div>)}</div>
-          <button className="game-primary" onClick={() => setStage("setup")}>開始設定 <span>↗</span></button>
-          <p className="reaction-footnote">目前開放主持人現場觀察玩法。跨裝置同步需要連線服務設定，完成後再開放手機加入。</p>
+          <div className="play-mode-choice">
+            <button className="game-primary" onClick={() => { setPlayMode("host"); setStage("setup"); }}>現場觀察制 <span>主持人記錄失誤 ↗</span></button>
+            <button className="game-secondary sync-choice" onClick={() => { setPlayMode("sync"); setStage("syncSetup"); }}>手機同步制 <span>每人用手機加入房間 ↗</span></button>
+          </div>
+          <p className="reaction-footnote">現場觀察制由主持人登記失誤；手機同步制由各玩家手機接收訊號並自動計分。</p>
+        </div>}
+
+        {stage === "syncSetup" && <div className="game-panel">
+          <div className="step-label">PHONE SYNC — ROOM SETUP</div>
+          <h2>建立或加入房間</h2>
+          <p>每位玩家使用自己的手機。房主建立房間後，其他玩家輸入房間代碼加入。</p>
+          <label htmlFor="sync-name">你的玩家暱稱</label>
+          <input id="sync-name" value={syncName} onChange={e => setSyncName(e.target.value)} maxLength={20} placeholder="輸入暱稱" />
+          <div className="sync-room-actions">
+            <button className="game-primary" disabled={!syncName.trim()} onClick={() => void createSyncRoom()}>建立新房間 <span>↗</span></button>
+            <div className="or-line"><span>或</span></div>
+            <label htmlFor="sync-room">輸入房間代碼</label>
+            <input id="sync-room" value={syncRoomInput} onChange={e => setSyncRoomInput(e.target.value.toUpperCase().slice(0, 8))} maxLength={8} placeholder="8 位房間代碼" />
+            <button className="game-secondary" disabled={!syncName.trim() || syncRoomInput.trim().length !== 8} onClick={() => void joinSyncRoom()}>加入房間</button>
+          </div>
+          {syncError && <p className="sync-error">{syncError}</p>}
+          <button className="text-back" onClick={() => setStage("welcome")}>← 返回選擇玩法</button>
+        </div>}
+
+        {stage === "syncLobby" && <div className="game-panel">
+          <div className="step-label">PHONE SYNC — LOBBY</div>
+          <div className="sync-room-code"><small>ROOM CODE</small><strong>{syncRoomCode}</strong><span>{syncConnected ? "連線已建立" : "正在連線…"}</span></div>
+          <h2>{syncIsHost ? "等待玩家加入" : "已成功加入房間"}</h2>
+          <p>請所有玩家確認自己的暱稱出現在名單中。最多 20 人參賽。</p>
+          <div className="sync-player-list">{syncPlayers.map((p, i) => <div className="sync-player" key={p.id}><span>{String(i + 1).padStart(2, "0")}　{p.name}</span>{p.is_host && <b>HOST</b>}</div>)}</div>
+          <div className="mode-banner mint"><small>MODE 01</small><h2>眼明手快</h2><p>紅色拍手、藍色舉手、綠色蹲下、黃色摸頭；灰色保持不動。</p></div>
+          {syncIsHost ? <button className="game-primary" disabled={syncPlayers.length < 2 || !syncConnected} onClick={() => setStage("syncRules")}>玩家到齊，開始遊戲 <span>↗</span></button> : <div className="sync-waiting">等待房主開始遊戲…</div>}
+          {syncError && <p className="sync-error">{syncError}</p>}
+        </div>}
+
+        {stage === "syncRules" && <div className="game-panel">
+          <div className="step-label">PHONE SYNC — MODE {mode.number}</div>
+          <div className={"mode-banner " + mode.tone}><small>{mode.subtitle}</small><h2>{mode.title}</h2><p>{mode.description}</p></div>
+          <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
+          <div className="reaction-meta"><span>參賽人數 <b>{syncPlayers.length} 人</b></span><span>題數 <b>10 題</b></span><span>方式 <b>手機同步</b></span></div>
+          {syncIsHost ? <button className="game-primary" onClick={startSyncCountdown}>開始模式挑戰 <span>↗</span></button> : <div className="sync-waiting">請閱讀規則，等待房主開始…</div>}
+          {syncError && <p className="sync-error">{syncError}</p>}
+        </div>}
+
+        {stage === "syncCountdown" && <div className="game-panel sync-countdown-panel">
+          <div className="step-label">MODE {mode.number} · CHALLENGE {String(questionNumber).padStart(2, "0")} / 10</div>
+          <h2>集中精神！</h2>
+          <div className="countdown-preview"><span>準備倒數</span><strong>{countdown}</strong></div>
+          <p>房主正在準備同步訊號，所有手機將同時收到挑戰。</p>
+        </div>}
+
+        {stage === "syncPlaying" && <div className="game-panel sync-playing-panel">
+          <div className="signal-topline"><span>MODE {mode.number} · Q{String(questionNumber).padStart(2, "0")}</span><b>{signalIndex + 1} / {SIGNAL_COUNTS[questionIndex]}</b></div>
+          <div className="sync-signal-stage">
+            {syncSignal && <div className={"signal-card " + (mode.id === "command" ? "command-signal" : "")} style={{ background: syncSignal.color }}>
+              {mode.id === "chaos" && <span className="signal-shape">{syncSignal.shape === "圓形" ? "●" : "▲"}</span>}
+              <strong style={{ color: mode.id === "command" ? "#20201e" : "#fff" }}>{syncSignal.label}</strong>
+              {mode.id === "chaos" && <small>{syncSignal.shape}</small>}
+            </div>}
+          </div>
+          <p className="signal-hint">{mode.id === "color" ? "依顏色做出對應動作" : mode.id === "command" ? "只看文字指令，不要被其他線索干擾" : "同時判斷顏色與圖案"}</p>
+          <div className="sync-action-grid">
+            {["拍手", "舉手", "蹲下", "摸頭"].map(action => <button key={action} disabled={!!syncResponse} onClick={() => void submitSyncResponse(action)}>{action}</button>)}
+          </div>
+          {syncResponse && <div className={"sync-response " + (syncResponse.startsWith("正確") ? "correct" : "incorrect")}>{syncResponse}</div>}
+          {syncIsHost && <div className="sync-host-feed"><b>即時回應　{Object.keys(syncResponses).length} / {syncPlayers.length}</b>{Object.values(syncResponses).map((r, i) => <span key={i}>{r.name}：{r.correct ? "正確" : "失誤"}（{r.ms} ms）</span>)}</div>}
+          <div className="sync-live-status">{syncConnected ? "● 同步連線中" : "○ 重新連線中"} · 訊號結束後自動進入下一步</div>
+          {syncError && <p className="sync-error">{syncError}</p>}
+        </div>}
+
+        {stage === "syncReview" && <div className="game-panel">
+          <div className="step-label">MODE {mode.number} — LIVE SCORE</div>
+          <h2>第 {questionNumber} 題完成</h2>
+          <p>{syncIsHost ? "本題已結算，確認玩家失誤後可開始下一題。" : "本題已結束，等待房主開始下一題。"}</p>
+          <div className="leaderboard">{[...syncPlayers].sort((a, b) => a.total_errors - b.total_errors).map((p, i) => <div className="leader-row" key={p.id}><span className="leader-rank">{String(i + 1).padStart(2, "0")}</span><b>{p.name}</b><strong>{p.total_errors}<small> 次失誤</small></strong></div>)}</div>
+          {syncIsHost ? <button className="game-primary" onClick={startSyncCountdown}>開始下一題 <span>↗</span></button> : <div className="sync-waiting">等待房主繼續…</div>}
+        </div>}
+
+        {stage === "syncFinal" && <div className="game-panel final-panel">
+          <div className="step-label">PHONE SYNC — FINAL RESULTS</div><div className="champion-mark">♛</div><h2>反應力之王</h2>
+          <p>三種模式、三十道挑戰，失誤最少者獲勝。</p>
+          <div className="leaderboard final-leaderboard">{[...syncPlayers].sort((a, b) => a.total_errors - b.total_errors).map((p, i) => <div className={"leader-row " + (i === 0 ? "champion" : "")} key={p.id}><span className="leader-rank">{String(i + 1).padStart(2, "0")}</span><b>{p.name}{i === 0 ? " 👑" : ""}</b><strong>{p.total_errors}<small> 次失誤</small></strong></div>)}</div>
+          <button className="game-primary" onClick={() => { window.localStorage.removeItem("reaction-test-session"); resetGame(); setSyncRoomCode(""); setSyncPlayerId(""); setSyncPlayers([]); setSyncIsHost(false); }}>返回遊戲首頁 <span>↗</span></button>
         </div>}
 
         {stage === "setup" && <div className="game-panel">
