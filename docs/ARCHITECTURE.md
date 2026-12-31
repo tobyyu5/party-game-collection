@@ -16,7 +16,7 @@ Mobile / Desktop Browser
         |
  Shared platform UI + individual game modules
         |
- Supabase (database, auth/identity as needed, realtime)
+ Supabase (database, RPCs, realtime broadcast)
 ```
 
 ## Design requirements
@@ -30,10 +30,21 @@ Mobile / Desktop Browser
 - Document database schema changes and provide migration files.
 - Keep deployment configuration reproducible and source-controlled.
 
+## Current Supabase setup
+
+- A shared Supabase project is provisioned for the party-game collection.
+- Public browser configuration uses `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Never expose a secret/service-role key in browser code.
+- Shared room infrastructure exists for other multiplayer games. Game 06 uses isolated `reaction_test_*` tables and RPCs to avoid changing their data model.
+- Game 06 stores room, player and response events in dedicated tables. RLS is enabled and direct client table access is revoked; clients use validated RPCs.
+- Realtime Broadcast sends room-scoped events on `reaction:<room-code>` topics. Room codes and player UUIDs are bearer credentials; keep them private.
+- The Game 06 migration files are in `supabase/migrations/`.
+
 ## Portability
 
-The GitHub repository should contain application source, configuration templates, database migrations, and operational documentation. Avoid committing credentials. Document how to export and restore data before relying on a production database.
+The GitHub repository contains application source, configuration templates, database migrations, and operational documentation. Credentials are not committed. Export and restore procedures should be documented before relying on the shared database for important records.
 
-## Not yet established
+## Verification and deployment
 
-The exact authentication model, schema, realtime channel design, and deployment environment variables remain to be decided during implementation. Do not represent them as configured.
+- Game 06 changes are being developed on `game-06/reaction-test-complete`.
+- GitHub Actions runs lint, TypeScript checking, and a Next.js production build.
+- Production deployment is a separate final step and must not be claimed until explicitly performed and verified.
