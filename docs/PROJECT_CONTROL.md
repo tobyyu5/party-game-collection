@@ -44,7 +44,7 @@ For games that use player voting, the agreed default is:
 4. [x] Integrate the recovered Time Bomb Party legacy app as Game 11.
 5. [x] Create individual specification records for all ten original games.
 6. [ ] Confirm rules and detailed interaction flows game by game.
-7. [x] Provision the shared Supabase backend and connect public browser configuration.\n8. [x] Add Game 06 isolated multiplayer schema, RPCs and Realtime broadcast flow.\n9. [ ] Complete cross-device QA and resolve CI findings.
+7. [x] Provision the shared Supabase backend and connect public browser configuration.\n8. [x] Add Game 06 isolated multiplayer schema, RPCs and Realtime broadcast flow, including server-validated mode transitions and concurrency locks.\n9. [ ] Complete cross-device QA and resolve CI findings.
 10. [ ] Merge the verified Game 06 branch and deploy through Vercel; verify the public URL.
 
 ## Guardrails
