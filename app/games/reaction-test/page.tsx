@@ -205,6 +205,7 @@ export default function ReactionTestGame() {
         if (error) {
           setSyncError("無法恢復房間連線，請重新加入。");
           window.localStorage.removeItem("reaction-test-session");
+          setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false);
           setStage("syncSetup");
         }
         return;
@@ -448,7 +449,7 @@ export default function ReactionTestGame() {
           <div className="mode-banner mint"><small>MODE 01</small><h2>眼明手快</h2><p>紅色拍手、藍色舉手、綠色蹲下、黃色摸頭；灰色保持不動。</p></div>
           <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
           {syncIsHost ? <button className="game-primary" disabled={syncPlayers.length < 2 || !syncConnected} onClick={startSyncCountdown}>玩家到齊，開始遊戲 <span>↗</span></button> : <div className="sync-waiting">等待房主開始遊戲…</div>}
-          <button className="text-back" onClick={() => { window.localStorage.removeItem("reaction-test-session"); setSyncRoomCode(""); setSyncPlayerId(""); setStage("syncSetup"); }}>離開房間</button>
+          <button className="text-back" onClick={() => { window.localStorage.removeItem("reaction-test-session"); setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false); setStage("syncSetup"); }}>離開房間</button>
           {syncError && <p className="sync-error">{syncError}</p>}
         </div>}
 
