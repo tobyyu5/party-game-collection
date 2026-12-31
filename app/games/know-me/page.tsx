@@ -117,6 +117,13 @@ export default function KnowMePage() {
   function updatePlayer(index: number, value: string) {
     setPlayers(old => old.map((name, i) => i === index ? value : name));
   }
+  function removePlayer() {
+    if (players.length <= 3) return;
+    const removedIndex = players.length - 1;
+    setPlayers(old => old.slice(0, -1));
+    setScores(old => { const next = { ...old }; delete next[removedIndex]; return next; });
+    setNotice("");
+  }
   function start() {
     const clean = players.map((name, i) => name.trim() || `玩家 ${i + 1}`);
     const normalized = clean.map(name => name.toLocaleLowerCase());
@@ -172,7 +179,7 @@ export default function KnowMePage() {
     }
     else { setGuessIndex(guessIndex + 1); setPhase("handoff"); }
   }
-  function reset() { setPhase("setup"); setAnswer(""); setTruth(null); setGuesses([]); setGuessIndex(0); setScores({}); setNotice(""); }
+  function reset() { setPhase("setup"); setAnswer(""); setTruth(null); setGuesses([]); setGuessIndex(0); setScores({}); setLastTarget(null); setLastQuestionByMode({ guess: "", know: "", truth: "" }); setNotice(""); }
 
   return <main className="game-page know-me-page">
     <header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 05 / KNOW ME</span></header>
@@ -199,7 +206,7 @@ export default function KnowMePage() {
           <div className="step-label">02 — 玩家名單</div>
           <p className="know-help">至少 3 人，最多 8 人；每回合會隨機指定一位主角。</p>
           <div className="know-player-list">{players.map((name, i) => <label key={i}><span>PLAYER {String(i + 1).padStart(2, "0")}</span><input value={name} onChange={e => updatePlayer(i, e.target.value)} maxLength={12} /></label>)}</div>
-          <div className="know-player-actions"><button disabled={players.length <= 3} onClick={() => { setPlayers(p => p.slice(0, -1)); setNotice(""); }}>－ 移除玩家</button><button disabled={players.length >= 8} onClick={() => { setPlayers(p => [...p, `玩家 ${p.length + 1}`]); setNotice(""); }}>＋ 新增玩家</button></div>
+          <div className="know-player-actions"><button disabled={players.length <= 3} onClick={removePlayer}>－ 移除玩家</button><button disabled={players.length >= 8} onClick={() => { setPlayers(p => [...p, `玩家 ${p.length + 1}`]); setNotice(""); }}>＋ 新增玩家</button></div>
         </section>
         <button className="game-primary" onClick={start}>開始遊戲 <span>↗</span></button>
       </>}
