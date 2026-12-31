@@ -12,7 +12,7 @@ type Signal = { label: string; color: string; shape?: string; action: string; no
 const MODES: { id: ModeId; number: string; title: string; subtitle: string; tone: string; description: string; rules: string[] }[] = [
   { id: "color", number: "01", title: "眼明手快", subtitle: "看顏色，做動作", tone: "mint", description: "看到顏色就立刻做出對應動作，灰色是陷阱，必須保持不動。", rules: ["紅色＝拍手", "藍色＝舉手", "綠色＝蹲下", "黃色＝摸頭", "灰色＝保持不動"] },
   { id: "command", number: "02", title: "指令陷阱", subtitle: "看懂文字，不要被騙", tone: "amber", description: "以文字指令為準。遇到「不要」指令時，改做指定動作以外的下一個動作；「不要動」則完全不動。", rules: ["拍手／舉手／蹲下／摸頭＝照文字做", "不要拍手＝舉手", "不要舉手＝蹲下", "不要蹲下＝摸頭", "不要摸頭＝拍手", "不要動＝保持不動"] },
-  { id: "chaos", number: "03", title: "極限混亂", subtitle: "顏色 × 圖案，雙重判斷", tone: "violet", description: "同時判斷顏色與圖案，只有組合完全符合才做動作。", rules: ["紅色＋圓形＝拍手", "紅色＋三角形＝舉手", "藍色＋圓形＝蹲下", "藍色＋三角形＝摸頭", "灰色＋任意圖案＝保持不動"] },
+  { id: "chaos", number: "03", title: "極限混亂", subtitle: "顏色 × 圖案，雙重判斷", tone: "violet", description: "同時判斷顏色與圖案，只有組合完全符合才做動作。", rules: ["紅色＋圓形＝拍手", "紅色＋三角形＝舉手", "藍色＋圓形＝蹲下", "藍色＋三角形＝摸頭", "灰色＋任意圖案＝保持不動", "未列出的顏色／圖案組合＝保持不動；後段會出現正方形與星形"] },
 ];
 
 const COLORS = [
@@ -23,24 +23,40 @@ const COLORS = [
 const LIMITS = [2000, 2000, 1500, 1500, 1200, 1500, 1200, 1000, 800, 600];
 const SIGNAL_COUNTS = [1, 1, 1, 1, 1, 2, 3, 4, 5, 6];
 
-function buildSignal(mode: ModeId): Signal {
+function buildSignal(mode: ModeId, questionIndex = 0): Signal {
   if (mode === "color") {
     const c = COLORS[Math.floor(Math.random() * COLORS.length)];
     return { label: c.name, color: c.value, action: ({ 紅色: "拍手", 藍色: "舉手", 綠色: "蹲下", 黃色: "摸頭", 灰色: "保持不動" } as Record<string, string>)[c.name], noAction: c.name === "灰色" };
   }
   if (mode === "command") {
-    const options: Array<{ label: string; action: string; noAction?: boolean }> = [
-      { label: "拍手", action: "拍手" }, { label: "舉手", action: "舉手" }, { label: "蹲下", action: "蹲下" }, { label: "摸頭", action: "摸頭" },
-      { label: "不要拍手", action: "舉手" }, { label: "不要舉手", action: "蹲下" }, { label: "不要蹲下", action: "摸頭" }, { label: "不要摸頭", action: "拍手" }, { label: "不要動", action: "保持不動", noAction: true },
+    const basic = [
+      { label: "拍手", action: "拍手" }, { label: "舉手", action: "舉手" },
+      { label: "蹲下", action: "蹲下" }, { label: "摸頭", action: "摸頭" },
+      { label: "不要動", action: "保持不動", noAction: true },
     ];
+    const negations = [
+      { label: "不要拍手", action: "舉手" }, { label: "不要舉手", action: "蹲下" },
+      { label: "不要蹲下", action: "摸頭" }, { label: "不要摸頭", action: "拍手" },
+    ];
+    const options = questionIndex < 2 ? basic : questionIndex < 5 ? [...basic, ...negations.slice(0, 2)] : [...basic, ...negations];
     const item = options[Math.floor(Math.random() * options.length)];
-    return { label: item.label, color: "#f5f1e9", action: item.action, noAction: item.noAction };
+    const background = COLORS[Math.floor(Math.random() * COLORS.length)].value;
+    return { label: item.label, color: background, action: item.action, noAction: item.noAction };
   }
   const combos = [
     { c: "紅色", s: "圓形", action: "拍手" }, { c: "紅色", s: "三角形", action: "舉手" },
     { c: "藍色", s: "圓形", action: "蹲下" }, { c: "藍色", s: "三角形", action: "摸頭" },
     { c: "灰色", s: "圓形", action: "保持不動" }, { c: "灰色", s: "三角形", action: "保持不動" },
   ];
+  if (questionIndex >= 2) combos.push(
+    { c: "綠色", s: "圓形", action: "保持不動" }, { c: "綠色", s: "三角形", action: "保持不動" },
+    { c: "黃色", s: "圓形", action: "保持不動" }, { c: "黃色", s: "三角形", action: "保持不動" },
+  );
+  if (questionIndex >= 5) {
+    for (const color of ["紅色", "藍色", "綠色", "黃色", "灰色"]) {
+      combos.push({ c: color, s: "正方形", action: "保持不動" }, { c: color, s: "星形", action: "保持不動" });
+    }
+  }
   const item = combos[Math.floor(Math.random() * combos.length)];
   return { label: item.c, color: ({ 紅色: "#e64b4b", 藍色: "#3979dc", 灰色: "#8b8d93" } as Record<string, string>)[item.c], shape: item.s, action: item.action, noAction: item.action === "保持不動" };
 }
@@ -144,7 +160,7 @@ export default function ReactionTestGame() {
   const startSyncSignal = useCallback(async (targetMode: number, targetQuestion: number, targetSignal: number) => {
     const client = getSupabaseBrowserClient();
     if (!client || !syncRoomCode || !syncPlayerId) return;
-    const next = buildSignal(MODES[targetMode].id);
+    const next = buildSignal(MODES[targetMode].id, targetQuestion);
     const base = LIMITS[targetQuestion];
     const duration = targetQuestion < 7 ? Math.max(900, base) : targetQuestion === 7 ? 1100 + Math.random() * 350 : targetQuestion === 8 ? 900 + Math.random() * 350 : 700 + Math.random() * 300;
     const payload = { label: next.label, color: next.color, shape: next.shape, expected_action: next.action };
@@ -278,7 +294,7 @@ export default function ReactionTestGame() {
       if (error) { setSyncError(error.message); return; }
       if (signalIndex + 1 < SIGNAL_COUNTS[questionIndex]) {
         const nextIndex = signalIndex + 1;
-        const next = buildSignal(MODES[modeIndex].id);
+        const next = buildSignal(MODES[modeIndex].id, questionIndex);
         const base = LIMITS[questionIndex];
         const duration = questionIndex < 7 ? Math.max(900, base) : questionIndex === 7 ? 1100 + Math.random() * 350 : questionIndex === 8 ? 900 + Math.random() * 350 : 700 + Math.random() * 300;
         const { error: nextError } = await client.rpc("reaction_test_start_signal", {
@@ -338,7 +354,7 @@ export default function ReactionTestGame() {
       const gain = ctx.createGain();
       oscillator.type = modeIndex === 2 ? "sawtooth" : "triangle";
       oscillator.frequency.value = root * Math.pow(2, semitone / 12);
-      gain.gain.setValueAtTime(modeIndex === 2 ? 0.009 : 0.012, ctx.currentTime);
+      gain.gain.setValueAtTime(stage === "review" || stage === "syncReview" ? 0.0035 : modeIndex === 2 ? 0.009 : 0.012, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + beatMs / 1000 * 0.72);
       oscillator.connect(gain); gain.connect(ctx.destination);
       oscillator.start(); oscillator.stop(ctx.currentTime + beatMs / 1000 * 0.75);
@@ -352,7 +368,7 @@ export default function ReactionTestGame() {
     tone(560, 0.1, "square");
     const interval = questionIndex < 7 ? Math.max(650, LIMITS[questionIndex]) : questionIndex === 7 ? 850 + Math.random() * 500 : questionIndex === 8 ? 650 + Math.random() * 500 : 450 + Math.random() * 350;
     const timer = window.setTimeout(() => {
-      if (signalIndex + 1 < signalCount) { setSignal(buildSignal(mode.id)); setSignalIndex(v => v + 1); }
+      if (signalIndex + 1 < signalCount) { setSignal(buildSignal(mode.id, questionIndex)); setSignalIndex(v => v + 1); }
       else setStage("review");
     }, interval);
     return () => window.clearTimeout(timer);
@@ -456,7 +472,7 @@ export default function ReactionTestGame() {
           <div className="signal-topline"><span>MODE {mode.number} · Q{String(questionNumber).padStart(2, "0")}</span><b>{signalIndex + 1} / {SIGNAL_COUNTS[questionIndex]}</b></div>
           <div className="sync-signal-stage">
             {syncSignal && <div className={"signal-card " + (mode.id === "command" ? "command-signal" : "")} style={{ background: syncSignal.color }}>
-              {mode.id === "chaos" && <span className="signal-shape">{syncSignal.shape === "圓形" ? "●" : "▲"}</span>}
+              {mode.id === "chaos" && <span className="signal-shape">{syncSignal.shape === "圓形" ? "●" : syncSignal.shape === "三角形" ? "▲" : syncSignal.shape === "正方形" ? "■" : "★"}</span>}
               <strong style={{ color: mode.id === "command" ? "#20201e" : "#fff" }}>{syncSignal.label}</strong>
               {mode.id === "chaos" && <small>{syncSignal.shape}</small>}
             </div>}
@@ -528,7 +544,7 @@ export default function ReactionTestGame() {
           <div className="signal-topline"><span>MODE {mode.number} · Q{String(questionNumber).padStart(2, "0")}</span><b>{signalIndex + 1} / {signalCount}</b></div>
           <div className="signal-stage">
             {signal && <div className={`signal-card ${mode.id === "command" ? "command-signal" : ""}`} style={{ background: signal.color }}>
-              {mode.id === "chaos" && <span className="signal-shape">{signal.shape === "圓形" ? "●" : "▲"}</span>}
+              {mode.id === "chaos" && <span className="signal-shape">{signal.shape === "圓形" ? "●" : signal.shape === "三角形" ? "▲" : signal.shape === "正方形" ? "■" : "★"}</span>}
               <strong style={{ color: mode.id === "command" ? "#20201e" : "#fff" }}>{signal.label}</strong>
               {mode.id === "chaos" && <small>{signal.shape}</small>}
             </div>}
