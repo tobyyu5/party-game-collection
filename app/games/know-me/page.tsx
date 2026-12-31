@@ -7,37 +7,6 @@ type Mode = "guess" | "know" | "truth";
 type Phase = "setup" | "target" | "handoff" | "guess" | "reveal" | "leaderboard";
 type Question = { q: string; options?: string[] };
 
-const QUESTIONS: Question[] = [
-  { q: "如果明天突然放假，你最想做什麼？" },
-  { q: "你最不能接受朋友哪一種行為？" },
-  { q: "你最想立刻學會哪一項技能？" },
-  { q: "你最常因為什麼事情拖延？" },
-  { q: "如果能免費去一個地方旅行，你會選哪裡？" },
-  { q: "你最在意別人對你的哪一種印象？" },
-  { q: "你覺得自己最像哪一種動物？" },
-  { q: "你最想刪掉人生中的哪一段黑歷史？" },
-  { q: "你最容易被哪一種小事收買？" },
-  { q: "如果突然中了一百萬，你第一件事會做什麼？" },
-  { q: "你最常使用哪一個表情符號？" },
-  { q: "你最想和在場哪個人交換一天人生？" },
-  { q: "你最害怕哪一種社交場合？" },
-  { q: "你覺得自己最有魅力的地方是什麼？" },
-  { q: "你最常對自己說的一句話是什麼？" },
-  { q: "你最想重來一次的人生選擇是什麼？" },
-  { q: "你最喜歡哪一種約會行程？" },
-  { q: "你最不能沒有的日常小物是什麼？" },
-  { q: "你最容易在哪種情況下失去理智？" },
-  { q: "如果要在荒島生活，你會帶在場誰？" },
-  { q: "你做過最衝動的一件事是什麼？" },
-  { q: "你最希望別人主動理解你哪一點？" },
-  { q: "如果能和一位名人吃飯，你會選誰？" },
-  { q: "你覺得自己最需要改掉的習慣是什麼？" },
-  { q: "哪一件小事最容易讓你心情變好？" },
-  { q: "你最想和朋友一起完成什麼挑戰？" },
-  { q: "如果明天要搬去另一個城市，你會選哪裡？" },
-  { q: "你最常在哪件事情上花太多時間？" },
-];
-
 const CHOICE_QUESTIONS: Question[] = [
   { q: "突然多出一整天假期，你最想？", options: ["在家耍廢一整天", "立刻安排小旅行", "找朋友聚會", "完成拖很久的待辦"] },
   { q: "聚會中你通常是？", options: ["氣氛製造機", "安靜觀察的人", "到處聊天的人", "負責照顧大家的人"] },
@@ -102,7 +71,7 @@ export default function KnowMePage() {
   const [target, setTarget] = useState(0);
   const [lastTarget, setLastTarget] = useState<number | null>(null);
   const [lastQuestionByMode, setLastQuestionByMode] = useState<Record<Mode, string>>({ guess: "", know: "", truth: "" });
-  const [question, setQuestion] = useState<Question>(QUESTIONS[0]);
+  const [question, setQuestion] = useState<Question>(CHOICE_QUESTIONS[0]);
   const [phase, setPhase] = useState<Phase>("setup");
   const [answer, setAnswer] = useState("");
   const [truth, setTruth] = useState<"true" | "false" | null>(null);
