@@ -160,7 +160,6 @@ function WhodunitContent(){
  }
  const current=players[reveal],voter=players[voteIndex],eligibleRunoff=players.filter(p=>!runoffCandidates.includes(p.id)),runoffVoter=eligibleRunoff[runoffIndex];
  const isMyTurn=Boolean(room.snapshot&&((stage==="reveal"&&room.snapshot.players[reveal]?.id===room.playerId)||(stage==="vote"&&room.snapshot.players[voteIndex]?.id===room.playerId)||(stage==="runoff"&&room.snapshot.players[runoffVoter?.id??-1]?.id===room.playerId)||(stage==="question"&&room.snapshot.private_state.role==="detective")));
- const killer=players.find(p=>p.role==="killer"),tieCounts=players.map(p=>votes.filter(v=>v===p.id).length),top=Math.max(0,...tieCounts),tied=players.filter(p=>tieCounts[p.id]===top&&top>0).map(p=>p.id);
  const runoffCounts=players.map(p=>runoffVotes.filter(v=>v===p.id).length),runoffTop=Math.max(0,...runoffCounts),runoffTied=players.filter(p=>runoffCounts[p.id]===runoffTop&&runoffTop>0).map(p=>p.id);
  const accused=runoffCandidates.length?(runoffTied.length===1?runoffTied[0]:-1):(tied.length===1?tied[0]:-1);
  const caught=accused===killer?.id;
