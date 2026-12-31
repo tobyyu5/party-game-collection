@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type ModeId = "color" | "command" | "chaos";
-type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final";
+type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final" | "syncSetup" | "syncLobby" | "syncRules" | "syncCountdown" | "syncPlaying" | "syncReview" | "syncFinal";
+type SyncPlayer = { id: string; name: string; is_host: boolean; total_errors: number };
 type Signal = { label: string; color: string; shape?: string; action: string; noAction?: boolean };
 
 const MODES: { id: ModeId; number: string; title: string; subtitle: string; tone: string; description: string; rules: string[] }[] = [
@@ -44,6 +47,20 @@ function buildSignal(mode: ModeId): Signal {
 
 export default function ReactionTestGame() {
   const [stage, setStage] = useState<Stage>("welcome");
+  const [playMode, setPlayMode] = useState<"host" | "sync">("host");
+  const [syncName, setSyncName] = useState("");
+  const [syncRoomInput, setSyncRoomInput] = useState("");
+  const [syncRoomCode, setSyncRoomCode] = useState("");
+  const [syncPlayerId, setSyncPlayerId] = useState("");
+  const [syncIsHost, setSyncIsHost] = useState(false);
+  const [syncPlayers, setSyncPlayers] = useState<SyncPlayer[]>([]);
+  const [syncSignal, setSyncSignal] = useState<Signal | null>(null);
+  const [syncSignalDuration, setSyncSignalDuration] = useState(1200);
+  const [syncResponse, setSyncResponse] = useState<string | null>(null);
+  const [syncResponses, setSyncResponses] = useState<Record<string, { name: string; correct: boolean; ms: number }>>({});
+  const [syncConnected, setSyncConnected] = useState(false);
+  const [syncError, setSyncError] = useState("");
+  const syncChannelRef = useRef<RealtimeChannel | null>(null);
   const [modeIndex, setModeIndex] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [signalIndex, setSignalIndex] = useState(0);
@@ -80,6 +97,195 @@ export default function ReactionTestGame() {
       oscillator.start(); oscillator.stop(ctx.currentTime + duration);
     } catch { /* Audio is an enhancement; gameplay remains usable without it. */ }
   }, [soundOn]);
+
+  const refreshSyncState = useCallback(async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !syncRoomCode || !syncPlayerId) return;
+    const { data, error } = await client.rpc("reaction_test_get_state", {
+      p_room_code: syncRoomCode, p_player_id: syncPlayerId,
+    });
+    if (error) { setSyncError(error.message); return; }
+    const state = data as { players?: SyncPlayer[]; status?: string };
+    setSyncPlayers(state.players ?? []);
+    if (state.status === "finished") setStage("syncFinal");
+  }, [syncRoomCode, syncPlayerId]);
+
+  const createSyncRoom = async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client) { setSyncError("尚未設定多人連線服務，請確認環境變數。"); return; }
+    setSyncError("");
+    const { data, error } = await client.rpc("reaction_test_create_room", {
+      p_display_name: syncName.trim(), p_max_players: 20,
+    });
+    if (error) { setSyncError(error.message); return; }
+    const room = data as { room_code: string; player_id: string; players?: SyncPlayer[] };
+    setSyncRoomCode(room.room_code); setSyncPlayerId(room.player_id); setSyncIsHost(true);
+    setSyncPlayers(room.players ?? []);
+    window.localStorage.setItem("reaction-test-session", JSON.stringify({ roomCode: room.room_code, playerId: room.player_id, isHost: true }));
+    setStage("syncLobby");
+  };
+
+  const joinSyncRoom = async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client) { setSyncError("尚未設定多人連線服務，請確認環境變數。"); return; }
+    setSyncError("");
+    const { data, error } = await client.rpc("reaction_test_join_room", {
+      p_room_code: syncRoomInput.trim().toUpperCase(), p_display_name: syncName.trim(),
+    });
+    if (error) { setSyncError(error.message); return; }
+    const room = data as { room_code: string; player_id: string };
+    setSyncRoomCode(room.room_code); setSyncPlayerId(room.player_id); setSyncIsHost(false);
+    window.localStorage.setItem("reaction-test-session", JSON.stringify({ roomCode: room.room_code, playerId: room.player_id, isHost: false }));
+    setStage("syncLobby");
+  };
+
+  const startSyncSignal = useCallback(async (targetMode: number, targetQuestion: number, targetSignal: number) => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !syncRoomCode || !syncPlayerId) return;
+    const next = buildSignal(MODES[targetMode].id);
+    const base = LIMITS[targetQuestion];
+    const duration = targetQuestion < 7 ? Math.max(900, base) : targetQuestion === 7 ? 1100 + Math.random() * 350 : targetQuestion === 8 ? 900 + Math.random() * 350 : 700 + Math.random() * 300;
+    const payload = { label: next.label, color: next.color, shape: next.shape, expected_action: next.action };
+    const { error } = await client.rpc("reaction_test_start_signal", {
+      p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_mode_index: targetMode,
+      p_question_index: targetQuestion, p_signal_index: targetSignal,
+      p_signal: payload, p_duration_ms: Math.round(duration),
+    });
+    if (error) { setSyncError(error.message); return; }
+    setModeIndex(targetMode); setQuestionIndex(targetQuestion); setSignalIndex(targetSignal);
+    setSyncSignal(next); setSyncSignalDuration(duration); setSyncResponse(null); setSyncResponses({});
+    setStage("syncPlaying");
+  }, [syncRoomCode, syncPlayerId]);
+
+  const submitSyncResponse = async (action: string) => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !syncRoomCode || !syncPlayerId || syncResponse) return;
+    setSyncResponse("送出中…");
+    const { data, error } = await client.rpc("reaction_test_submit_response", {
+      p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_action: action,
+    });
+    if (error) { setSyncResponse(null); setSyncError(error.message); return; }
+    const result = data as { is_correct: boolean; reaction_ms: number };
+    setSyncResponse((result.is_correct ? "正確！" : "失誤！") + result.reaction_ms + " ms");
+  };
+
+  const startSyncCountdown = () => {
+    setCountdown(3); setSyncError(""); setStage("syncCountdown");
+  };
+
+  const continueSyncGame = () => {
+    if (questionIndex < 9) {
+      setQuestionIndex(v => v + 1); setStage("syncCountdown"); setCountdown(3);
+    } else if (modeIndex < 2) {
+      setModeIndex(v => v + 1); setQuestionIndex(0); setStage("syncRules");
+    } else {
+      setStage("syncFinal");
+    }
+  };
+
+  useEffect(() => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !syncRoomCode || !syncPlayerId) return;
+    let active = true;
+    const channel = client.channel("reaction:" + syncRoomCode);
+    const refresh = async () => {
+      if (!active) return;
+      const { data, error } = await client.rpc("reaction_test_get_state", {
+        p_room_code: syncRoomCode, p_player_id: syncPlayerId,
+      });
+      if (error || !active) return;
+      const state = data as { players?: SyncPlayer[]; status?: string };
+      setSyncPlayers(state.players ?? []);
+      if (state.status === "finished") setStage("syncFinal");
+    };
+    channel
+      .on("broadcast", { event: "lobby_update" }, () => { void refresh(); })
+      .on("broadcast", { event: "signal" }, ({ payload }) => {
+        const event = payload as { mode_index: number; question_index: number; signal_index: number; signal: { label: string; color: string; shape?: string }; duration_ms: number };
+        setModeIndex(event.mode_index); setQuestionIndex(event.question_index); setSignalIndex(event.signal_index);
+        setSyncSignal({ ...event.signal, action: "" }); setSyncSignalDuration(event.duration_ms);
+        setSyncResponse(null); setSyncResponses({}); setSyncError(""); setStage("syncPlaying");
+      })
+      .on("broadcast", { event: "response" }, ({ payload }) => {
+        const event = payload as { player_id: string; player_name: string; is_correct: boolean; reaction_ms: number };
+        setSyncResponses(v => ({ ...v, [event.player_id]: { name: event.player_name, correct: event.is_correct, ms: event.reaction_ms } }));
+        void refresh();
+      })
+      .on("broadcast", { event: "question_finished" }, ({ payload }) => {
+        const event = payload as { is_final: boolean; next_mode_index: number; next_question_index: number; players: SyncPlayer[] };
+        setSyncPlayers(event.players ?? []);
+        if (event.is_final) setStage("syncFinal");
+        else {
+          const changedMode = event.next_mode_index !== modeIndex;
+          setModeIndex(event.next_mode_index); setQuestionIndex(event.next_question_index);
+          setStage(changedMode ? "syncRules" : "syncReview");
+        }
+      })
+      .on("broadcast", { event: "room_finished" }, () => setStage("syncFinal"))
+      .subscribe(status => setSyncConnected(status === "SUBSCRIBED"));
+    syncChannelRef.current = channel;
+    void refresh();
+    const poll = window.setInterval(() => { void refresh(); }, 6000);
+    return () => {
+      active = false; window.clearInterval(poll); setSyncConnected(false);
+      if (syncChannelRef.current === channel) syncChannelRef.current = null;
+      void client.removeChannel(channel);
+    };
+  }, [syncRoomCode, syncPlayerId, modeIndex]);
+
+  useEffect(() => {
+    if (stage !== "syncCountdown" || !syncIsHost) return;
+    const timer = window.setInterval(() => setCountdown(value => {
+      if (value <= 1) {
+        window.clearInterval(timer);
+        void startSyncSignal(modeIndex, questionIndex, 0);
+        return 0;
+      }
+      tone(420 + (4 - value) * 100, 0.1, "triangle");
+      return value - 1;
+    }), 850);
+    return () => window.clearInterval(timer);
+  }, [stage, syncIsHost, modeIndex, questionIndex, startSyncSignal, tone]);
+
+  useEffect(() => {
+    if (stage !== "syncPlaying" || !syncIsHost || !syncSignal) return;
+    const timer = window.setTimeout(async () => {
+      const client = getSupabaseBrowserClient();
+      if (!client || !syncRoomCode || !syncPlayerId) return;
+      const { error } = await client.rpc("reaction_test_finalize_signal", {
+        p_room_code: syncRoomCode, p_player_id: syncPlayerId,
+      });
+      if (error) { setSyncError(error.message); return; }
+      if (signalIndex + 1 < SIGNAL_COUNTS[questionIndex]) {
+        const nextIndex = signalIndex + 1;
+        const next = buildSignal(MODES[modeIndex].id);
+        const base = LIMITS[questionIndex];
+        const duration = questionIndex < 7 ? Math.max(900, base) : questionIndex === 7 ? 1100 + Math.random() * 350 : questionIndex === 8 ? 900 + Math.random() * 350 : 700 + Math.random() * 300;
+        const { error: nextError } = await client.rpc("reaction_test_start_signal", {
+          p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_mode_index: modeIndex,
+          p_question_index: questionIndex, p_signal_index: nextIndex,
+          p_signal: { label: next.label, color: next.color, shape: next.shape, expected_action: next.action },
+          p_duration_ms: Math.round(duration),
+        });
+        if (nextError) { setSyncError(nextError.message); return; }
+        setSignalIndex(nextIndex); setSyncSignal(next); setSyncSignalDuration(duration);
+        setSyncResponse(null); setSyncResponses({});
+      } else {
+        const final = modeIndex === 2 && questionIndex === 9;
+        const nextMode = questionIndex === 9 ? Math.min(2, modeIndex + 1) : modeIndex;
+        const nextQuestion = questionIndex === 9 ? 0 : questionIndex + 1;
+        const { data, error: finishError } = await client.rpc("reaction_test_finish_question", {
+          p_room_code: syncRoomCode, p_player_id: syncPlayerId,
+          p_next_mode_index: nextMode, p_next_question_index: nextQuestion, p_is_final: final,
+        });
+        if (finishError) { setSyncError(finishError.message); return; }
+        const result = data as { players?: SyncPlayer[] };
+        setSyncPlayers(result.players ?? []);
+        setStage(final ? "syncFinal" : "syncReview");
+      }
+    }, syncSignalDuration);
+    return () => window.clearTimeout(timer);
+  }, [stage, syncIsHost, syncSignal, syncSignalDuration, signalIndex, questionIndex, modeIndex, syncRoomCode, syncPlayerId]);
 
   useEffect(() => {
     if (stage !== "countdown") return;
