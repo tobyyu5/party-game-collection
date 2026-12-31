@@ -124,7 +124,7 @@ export default function KnowMePage() {
       {phase === "target" && <section className="broken-panel">
         <div className="step-label">YOUR TURN · 主角回合</div>
         <h2>請交給主角：{players[target]}</h2>
-        <p className="know-help">其他玩家先不要看螢幕。主角請獨自閱讀問題並完成回答。</p>
+        <p className="know-help">{mode === "guess" ? "其他玩家先不要看螢幕。主角從選項中選出最符合自己的答案。" : mode === "know" ? "其他玩家先不要看螢幕。主角自由輸入自己的真實答案。" : "其他玩家先不要看螢幕。主角寫下一句關於自己的陳述，並私下設定真偽。"}</p>
         <div className="know-question"><small>本回合問題</small><strong>{question.q}</strong></div>
         {mode === "truth" && <p className="know-help">請寫下一句關於自己的陳述，可以是真的，也可以是假的；再私下標記真偽。</p>}
         {mode === "guess" ? <div className="know-choice-list">{question.options?.map(option => <button key={option} className={answer === option ? "selected" : ""} onClick={() => setAnswer(option)}>{option}</button>)}</div> : <textarea className="broken-textarea" rows={3} value={answer} onChange={e => setAnswer(e.target.value)} placeholder={mode === "truth" ? "寫下一句關於自己的陳述……" : "寫下你的真實答案……"} />}
@@ -136,7 +136,7 @@ export default function KnowMePage() {
       {phase === "guess" && currentGuesser && <section className="broken-panel">
         <div className="step-label">GUESS {guessIndex + 1} / {guessers.length}</div>
         <h2>輪到 {currentGuesser.name} 猜測</h2>
-        <p className="know-help">請不要偷看主角的答案。完成後交給下一位猜測者。</p>
+        <p className="know-help">{mode === "guess" ? "猜主角會選哪個選項，不要偷看他的選擇。" : mode === "know" ? "根據你對主角的了解，寫下最接近的答案。" : "判斷主角寫下的陳述是真是假。"}</p>
         <div className="know-question"><small>{players[target]} 的問題</small><strong>{question.q}</strong></div>
         {mode === "truth" ? <div className="know-truth-select"><button className={guesses[guessIndex] === "true" ? "selected" : ""} onClick={() => { setGuesses(old => old.map((v, i) => i === guessIndex ? "true" : v).concat(old.length === guessIndex ? ["true"] : [])); }}>我猜是真的</button><button className={guesses[guessIndex] === "false" ? "selected" : ""} onClick={() => { setGuesses(old => old.map((v, i) => i === guessIndex ? "false" : v).concat(old.length === guessIndex ? ["false"] : [])); }}>我猜是假的</button></div> : mode === "guess" ? <div className="know-choice-list">{question.options?.map(option => <button key={option} className={guesses[guessIndex] === option ? "selected" : ""} onClick={() => setGuesses(old => { const next = old.slice(); next[guessIndex] = option; return next; })}>{option}</button>)}</div> : <textarea className="broken-textarea" rows={3} value={guesses[guessIndex] || ""} onChange={e => setGuesses(old => { const next = old.slice(); next[guessIndex] = e.target.value; return next; })} placeholder="寫下你的猜測……" />}
         <button className="game-primary" onClick={() => submitGuess(guesses[guessIndex] || "")}>送出猜測，交給下一位 <span>↗</span></button>
@@ -145,7 +145,7 @@ export default function KnowMePage() {
 
       {phase === "reveal" && <section className="broken-panel">
         <div className="step-label">THE REVEAL · 揭曉答案</div>
-        <h2>誰最了解 {players[target]}？</h2>
+        <h2>{mode === "guess" ? "誰猜中了他的選擇？" : mode === "know" ? "誰最了解他的想法？" : "誰看穿了真心話？"}</h2>
         <div className="know-question"><small>主角的問題</small><strong>{question.q}</strong><p>{answer}</p>{mode === "truth" && <b>{truth === "true" ? "主角說：這是真的" : "主角說：這是假的"}</b>}</div>
         <div className="know-results">{guessers.map((p, i) => <article key={p.index}><strong>{p.name}</strong><p>{mode === "truth" ? (guesses[i] === truth ? "猜對真偽" : "猜錯真偽") : guesses[i]}</p>{(mode === "truth" || mode === "guess") && <small>{mode === "truth" ? (guesses[i] === truth ? "答對" : "答錯") : (guesses[i] === answer ? "猜中！" : "沒猜中")}</small>}</article>)}</div>
         <div className="know-player-actions"><button className="game-secondary" onClick={reset}>回到設定</button><button className="game-primary" onClick={start}>再玩一回合 ↗</button></div>
