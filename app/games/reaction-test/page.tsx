@@ -223,13 +223,14 @@ export default function ReactionTestGame() {
         });
         if (error || !active) {
           if (error) {
-            setSyncError("無法恢復房間連線，請重新加入。");
-            window.localStorage.removeItem("reaction-test-session");
-            setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false);
-            setStage("syncSetup");
+            // A transient network failure must not destroy the player's recovery credentials.
+            // Keep the current screen/session and let the six-second poll retry the authoritative RPC.
+            setSyncConnected(false);
+            setSyncError("連線暫時中斷，正在自動重新連線…");
           }
           return;
         }
+        setSyncError("");
         const state = data as {
           players?: SyncPlayer[]; status?: string; mode_index?: number; question_index?: number;
           signal_index?: number; signal?: { label?: string; color?: string; shape?: string; phase?: string };
