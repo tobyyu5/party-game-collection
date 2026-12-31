@@ -47,7 +47,49 @@ const CHOICE_QUESTIONS: Question[] = [
   { q: "突然中了一百萬，你最可能先？", options: ["存起來", "買想要很久的東西", "安排旅行", "請大家吃飯"] },
 ];
 
-const MODES: { id: Mode; no: string; title: string; sub: string; detail: string }[] = [
+
+const KNOW_QUESTIONS: Question[] = [
+  { q: "最近有什麼事情讓你特別期待？" },
+  { q: "你心情不好時，最希望朋友怎麼陪你？" },
+  { q: "你最想和朋友一起完成哪件瘋狂的事？" },
+  { q: "如果能安排一趟完全不用顧慮預算的旅行，你會怎麼安排？" },
+  { q: "你覺得自己最容易被誤會的地方是什麼？" },
+  { q: "你做過最不像自己的一件事是什麼？" },
+  { q: "你最想收到哪一句真心的稱讚？" },
+  { q: "如果能把一項生活技能練到滿級，你會選什麼？" },
+  { q: "你最想和在場哪位朋友一起挑戰什麼？" },
+  { q: "你理想中的完美週末會怎麼度過？" },
+  { q: "你最珍惜朋友身上的哪個特質？" },
+  { q: "有什麼事情是你一直想做，卻還沒開始的？" },
+  { q: "你最想回到哪個人生階段再體驗一次？" },
+  { q: "你覺得自己最值得驕傲的一件事是什麼？" },
+  { q: "如果今天可以對十年前的自己說一句話，你會說什麼？" },
+  { q: "你最不能接受別人用什麼方式對待你？" },
+  { q: "你最想和大家分享的一個小秘密或冷知識是什麼？" },
+  { q: "如果要用三個詞形容現在的自己，你會選哪三個？" },
+];
+
+const TRUTH_QUESTIONS: Question[] = [
+  { q: "說一件你曾經做過、但在場的人可能完全不知道的事。" },
+  { q: "說一件你曾經偷偷練習或學習的技能。" },
+  { q: "說一個你曾經去過、但很少主動提起的地方。" },
+  { q: "說一件你小時候深信不疑的事情。" },
+  { q: "說一個你曾經買過、最後幾乎沒用過的東西。" },
+  { q: "說一件你曾經因為害羞而沒做的事。" },
+  { q: "說一個你曾經挑戰成功、原本以為做不到的目標。" },
+  { q: "說一件你曾經為了朋友做過的瘋狂事。" },
+  { q: "說一個你曾經迷上、現在想起來有點意外的興趣。" },
+  { q: "說一件你曾經在旅行中遇到的意外插曲。" },
+  { q: "說一個你曾經獨自完成、而且很有成就感的挑戰。" },
+  { q: "說一件你曾經答應自己要戒掉、卻還沒成功的習慣。" },
+  { q: "說一個你曾經認錯人或叫錯名字的尷尬經驗。" },
+  { q: "說一件你曾經做過、家人可能不知道的事。" },
+  { q: "說一個你曾經為了省錢做過的特別行動。" },
+  { q: "說一件你曾經在公開場合出糗的經驗。" },
+  { q: "說一個你曾經收到、至今還記得的禮物。" },
+  { q: "說一件你曾經臨時起意就出發去做的事。" },
+];
+\nconst MODES: { id: Mode; no: string; title: string; sub: string; detail: string }[] = [
   { id: "guess", no: "01", title: "默契猜猜樂", sub: "猜猜他會怎麼選", detail: "系統提供選項，主角先選一個答案，其他人各自猜他選哪個。" },
   { id: "know", no: "02", title: "誰最懂我", sub: "看誰真的了解你", detail: "主角自由輸入真實答案，其他人寫下自己的猜測，最後比對誰最接近。" },
   { id: "truth", no: "03", title: "真心大考驗", sub: "這句話是真的嗎？", detail: "指定玩家寫下一句關於自己的陳述，並標記真或假，其他人猜真假。" },
@@ -58,7 +100,7 @@ export default function KnowMePage() {
   const [players, setPlayers] = useState(["玩家 1", "玩家 2", "玩家 3", "玩家 4"]);
   const [target, setTarget] = useState(0);
   const [lastTarget, setLastTarget] = useState<number | null>(null);
-  const [lastQuestion, setLastQuestion] = useState("");
+  const [lastQuestionByMode, setLastQuestionByMode] = useState<Record<Mode, string>>({ guess: "", know: "", truth: "" });
   const [question, setQuestion] = useState<Question>(QUESTIONS[0]);
   const [phase, setPhase] = useState<Phase>("setup");
   const [answer, setAnswer] = useState("");
@@ -82,11 +124,11 @@ export default function KnowMePage() {
     const nextTarget = targetPool[Math.floor(Math.random() * targetPool.length)];
     setTarget(nextTarget);
     setLastTarget(nextTarget);
-    const pool = mode === "guess" ? CHOICE_QUESTIONS : QUESTIONS;
-    const questionPool = pool.filter(item => pool.length < 2 || item.q !== lastQuestion);
+    const pool = mode === "guess" ? CHOICE_QUESTIONS : mode === "know" ? KNOW_QUESTIONS : TRUTH_QUESTIONS;
+    const previousQuestion = lastQuestionByMode[mode];\n    const questionPool = pool.filter(item => pool.length < 2 || item.q !== previousQuestion);
     const nextQuestion = questionPool[Math.floor(Math.random() * questionPool.length)];
     setQuestion(nextQuestion);
-    setLastQuestion(nextQuestion.q);
+    setLastQuestionByMode(old => ({ ...old, [mode]: nextQuestion.q }));
     setAnswer("");
     setTruth(null);
     setGuesses([]);
