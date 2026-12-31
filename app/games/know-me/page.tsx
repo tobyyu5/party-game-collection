@@ -57,6 +57,8 @@ export default function KnowMePage() {
   const [mode, setMode] = useState<Mode>("guess");
   const [players, setPlayers] = useState(["玩家 1", "玩家 2", "玩家 3", "玩家 4"]);
   const [target, setTarget] = useState(0);
+  const [lastTarget, setLastTarget] = useState<number | null>(null);
+  const [lastQuestion, setLastQuestion] = useState("");
   const [question, setQuestion] = useState<Question>(QUESTIONS[0]);
   const [phase, setPhase] = useState<Phase>("setup");
   const [answer, setAnswer] = useState("");
@@ -73,10 +75,18 @@ export default function KnowMePage() {
   }
   function start() {
     const clean = players.map((name, i) => name.trim() || `玩家 ${i + 1}`);
+    const normalized = clean.map(name => name.toLocaleLowerCase());
+    if (new Set(normalized).size !== normalized.length) { setNotice("玩家名稱不能重複，請先調整名單。"); return; }
     setPlayers(clean);
-    setTarget(Math.floor(Math.random() * clean.length));
+    const targetPool = clean.map((_, i) => i).filter(i => clean.length < 2 || i !== lastTarget);
+    const nextTarget = targetPool[Math.floor(Math.random() * targetPool.length)];
+    setTarget(nextTarget);
+    setLastTarget(nextTarget);
     const pool = mode === "guess" ? CHOICE_QUESTIONS : QUESTIONS;
-    setQuestion(pool[Math.floor(Math.random() * pool.length)]);
+    const questionPool = pool.filter(item => pool.length < 2 || item.q !== lastQuestion);
+    const nextQuestion = questionPool[Math.floor(Math.random() * questionPool.length)];
+    setQuestion(nextQuestion);
+    setLastQuestion(nextQuestion.q);
     setAnswer("");
     setTruth(null);
     setGuesses([]);
@@ -104,7 +114,7 @@ export default function KnowMePage() {
     if (guessIndex + 1 >= guessers.length) setPhase("reveal");
     else { setGuessIndex(guessIndex + 1); setPhase("handoff"); }
   }
-  function reset() { setPhase("setup"); setAnswer(""); setGuesses([]); setGuessIndex(0); setNotice(""); }
+  function reset() { setPhase("setup"); setAnswer(""); setTruth(null); setGuesses([]); setGuessIndex(0); setNotice(""); }
 
   return <main className="game-page know-me-page">
     <header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 05 / KNOW ME</span></header>
@@ -120,9 +130,10 @@ export default function KnowMePage() {
       ]} note="建議 3–8 人。這個版本先以單支手機輪流遊玩為主。" />
 
       {phase === "setup" && <>
+        {notice && <p className="broken-warning">{notice}</p>}
         <section className="broken-panel">
           <div className="step-label">01 — 選擇遊戲模式</div>
-          <div className="know-mode-grid">{MODES.map(item => <button key={item.id} className={mode === item.id ? "know-mode selected" : "know-mode"} onClick={() => setMode(item.id)}>
+          <div className="know-mode-grid">{MODES.map(item => <button key={item.id} className={mode === item.id ? "know-mode selected" : "know-mode"} onClick={() => { setMode(item.id); setNotice(""); }}>
             <small>MODE {item.no}</small><strong>{item.title}</strong><span>{item.sub}</span><p>{item.detail}</p>
           </button>)}</div>
         </section>
@@ -130,7 +141,7 @@ export default function KnowMePage() {
           <div className="step-label">02 — 玩家名單</div>
           <p className="know-help">至少 3 人，最多 8 人；每回合會隨機指定一位主角。</p>
           <div className="know-player-list">{players.map((name, i) => <label key={i}><span>PLAYER {String(i + 1).padStart(2, "0")}</span><input value={name} onChange={e => updatePlayer(i, e.target.value)} maxLength={12} /></label>)}</div>
-          <div className="know-player-actions"><button disabled={players.length <= 3} onClick={() => setPlayers(p => p.slice(0, -1))}>－ 移除玩家</button><button disabled={players.length >= 8} onClick={() => setPlayers(p => [...p, `玩家 ${p.length + 1}`])}>＋ 新增玩家</button></div>
+          <div className="know-player-actions"><button disabled={players.length <= 3} onClick={() => { setPlayers(p => p.slice(0, -1)); setNotice(""); }}>－ 移除玩家</button><button disabled={players.length >= 8} onClick={() => { setPlayers(p => [...p, `玩家 ${p.length + 1}`]); setNotice(""); }}>＋ 新增玩家</button></div>
         </section>
         <button className="game-primary" onClick={start}>開始遊戲 <span>↗</span></button>
       </>}
