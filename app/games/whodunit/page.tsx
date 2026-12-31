@@ -103,7 +103,7 @@ function WhodunitContent(){
   const publicCase={title:c.title,place:c.place,intro:c.intro,victim:c.victim,timeline:c.timeline,clues:c.clues,truth:"",motive:"",witness:"",hint:"",profiles:[]};
   try{
    await room.initializePrivateStates(privateMap);
-   await room.saveSession({phase:"reveal",roundNumber:1,state:{caseData:publicCase,reveal:0,questionTarget:"",question:"",voteIndex:0,runoffCandidates:[],runoffIndex:0,witnessStatement:""}});
+   await room.saveSession({phase:"reveal",roundNumber:1,state:{caseData:publicCase,reveal:0,questionTarget:"",question:"",voteIndex:0,runoffCandidates:[],runoffIndex:0,witnessStatement:""},privateState:privateMap[room.playerId]??{}});
    setCaseData(publicCase);setReveal(0);setShowSecret(false);setVotes([]);setVoteIndex(0);setRunoffCandidates([]);setRunoffVotes([]);setRunoffIndex(0);setQuestion("");setQuestionTarget("");setWitnessStatement("");setStage("reveal");setNotice("");
   }catch(error){setNotice(error instanceof Error?error.message:"無法建立案件。");}
  }
@@ -155,7 +155,7 @@ function WhodunitContent(){
  }
  async function reset(){
   if(!room.isHost||!room.snapshot)return;
-  try{await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(p=>[p.id,{}])));await room.saveSession({phase:"setup",state:{}});setCaseData(null);setStage("setup");setVotes([]);setRunoffVotes([]);setQuestion("");setNotice("");}
+  try{await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(p=>[p.id,{}])));await room.saveSession({phase:"setup",state:{},privateState:{}});setCaseData(null);setStage("setup");setVotes([]);setRunoffVotes([]);setQuestion("");setNotice("");}
   catch(error){setNotice(error instanceof Error?error.message:"重設失敗。");}
  }
  const current=players[reveal],voter=players[voteIndex],eligibleRunoff=players.filter(p=>!runoffCandidates.includes(p.id)),runoffVoter=eligibleRunoff[runoffIndex];
