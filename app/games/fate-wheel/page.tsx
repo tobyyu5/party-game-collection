@@ -1,5 +1,6 @@
-import GameHowTo from "@/components/game-how-to";
 "use client";
+
+import GameHowTo from "@/components/game-how-to";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
