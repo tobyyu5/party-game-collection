@@ -90,6 +90,10 @@ export default function ReactionTestGame() {
   const [countdown, setCountdown] = useState(3);
   const audioRef = useRef<AudioContext | null>(null);
   const mode = MODES[modeIndex];
+  const stageRef = useRef(stage);
+  const modeIndexRef = useRef(modeIndex);
+  useEffect(() => { stageRef.current = stage; }, [stage]);
+  useEffect(() => { modeIndexRef.current = modeIndex; }, [modeIndex]);
   const questionNumber = questionIndex + 1;
   const signalCount = SIGNAL_COUNTS[questionIndex];
   const isChain = questionIndex >= 5;
@@ -230,7 +234,7 @@ export default function ReactionTestGame() {
       };
       setSyncPlayers(state.players ?? []);
       if (state.status === "finished") setStage("syncFinal");
-      else if (state.status === "playing" && (stage === "syncLobby" || stage === "syncSetup")) {
+      else if (state.status === "playing" && (stageRef.current === "syncLobby" || stageRef.current === "syncSetup")) {
         if (state.signal?.phase === "rules") {
           setModeIndex(state.mode_index ?? 0); setQuestionIndex(0); setStage("syncRules");
         } else if (state.signal?.label) {
@@ -267,7 +271,7 @@ export default function ReactionTestGame() {
         setSyncCompletedQuestion(event.completed_question_index + 1);
         if (event.is_final) setStage("syncFinal");
         else {
-          const changedMode = event.next_mode_index !== modeIndex;
+          const changedMode = event.next_mode_index !== modeIndexRef.current;
           if (changedMode) {
             setSyncNextModeIndex(event.next_mode_index);
             setStage("syncModeResult");
@@ -291,7 +295,7 @@ export default function ReactionTestGame() {
       if (syncChannelRef.current === channel) syncChannelRef.current = null;
       void client.removeChannel(channel);
     };
-  }, [syncRoomCode, syncPlayerId, modeIndex, stage]);
+  }, [syncRoomCode, syncPlayerId]);
 
   useEffect(() => {
     if (stage !== "syncCountdown" || !syncIsHost) return;
