@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PartyGameRoomProvider, usePartyGameRoom } from "@/components/party-game-room";
 type Mode="subjective"|"guess"|"competitive"; type Category="friends"|"relationships"|"absurd"|"values"|"knowledge"; type Format="full"|"top3"|"bottom3"|"ends";
 type Q={id:string;category:Category;prompt:string;options:string[];answer?:string[];players?:boolean};
-type R={q:Q;mode:Mode;format:Format;target:number;truth:string[];sub:Record<number,string[]>;guesses:Record<number,string[]>};
+type R={q:Q;mode:Mode;format:Format;target:number;truth:string[];sub:Record<number,string[]>;guesses:Record<number,string[]>;submitted?:number[]};
 type Save={names:string[];modes:Mode[];cats:Category[];total:number;stage:string;index:number;rounds:R[];actor:number;scores:number[]};
 const modes:Record<Mode,{title:string;en:string;detail:string}>={subjective:{title:"主觀排名",en:"YOUR TAKE",detail:"每個人排出自己的順位，最後看看全場平均答案。"},guess:{title:"猜心排名",en:"READ YOUR FRIEND",detail:"指定一位玩家，其他人猜他心中的排序。"},competitive:{title:"競爭排名",en:"RANKING BATTLE",detail:"挑戰知識標準答案，或與全場共識比準度。"}};
 const cats:{id:Category;title:string;en:string}[]=[{id:"friends",title:"朋友日常",en:"FRIENDS & DAILY LIFE"},{id:"relationships",title:"感情人際",en:"LOVE & RELATIONSHIPS"},{id:"absurd",title:"荒謬搞笑",en:"ABSURD & FUN"},{id:"values",title:"價值觀選擇",en:"VALUES & CHOICES"},{id:"knowledge",title:"知識與常識",en:"KNOWLEDGE"}];
@@ -38,26 +39,122 @@ const shuffle=<T,>(a:T[])=>{const x=[...a];for(let i=x.length-1;i>0;i--){const j
 const blank=():Save=>({names:["","","",""],modes:["subjective","guess","competitive"],cats:cats.map(c=>c.id),total:5,stage:"setup",index:0,rounds:[],actor:0,scores:[]});
 function consensus(r:R,n:number){const list=r.q.players?Object.values(r.sub).flat().filter((x,i,a)=>a.indexOf(x)===i):r.q.options;return [...list].map(item=>({item,score:Object.values(r.sub).reduce((s,v)=>s+(v.indexOf(item)<0?n:v.indexOf(item)),0)/Math.max(1,Object.keys(r.sub).length)})).sort((a,b)=>a.score-b.score).map(x=>x.item);}
 function points(rank:string[],answer:string[],f:Format){const target=f==="top3"?answer.slice(0,3):f==="bottom3"?answer.slice(-3):f==="ends"?[answer[0],answer[answer.length-1]]:answer;return target.reduce((s,x)=>{const d=Math.abs(rank.indexOf(x)-answer.indexOf(x));return s+(d===0?3:d===1?1:0);},0);}
-export default function RankingChaosGame(){
- const [g,setG]=useState<Save>(blank),[draft,setDraft]=useState<string[]>([]),[notice,setNotice]=useState(""),[resume,setResume]=useState(false);
- useEffect(()=>{try{const raw=localStorage.getItem("pgc-ranking-chaos-v1");if(raw){const x=JSON.parse(raw) as Save;if(x&&Array.isArray(x.names)&&Array.isArray(x.rounds)){setG(x);setResume(x.stage!=="setup");const savedDraft=localStorage.getItem("pgc-ranking-chaos-draft-v1");if(savedDraft){const parsed=JSON.parse(savedDraft);if(Array.isArray(parsed))setDraft(parsed);}}}}catch{localStorage.removeItem("pgc-ranking-chaos-v1");localStorage.removeItem("pgc-ranking-chaos-draft-v1");}},[]);
- useEffect(()=>{if(g.stage!=="setup"||g.rounds.length)localStorage.setItem("pgc-ranking-chaos-v1",JSON.stringify(g));},[g]);
- useEffect(()=>{localStorage.setItem("pgc-ranking-chaos-draft-v1",JSON.stringify(draft));},[draft]);
- const players=useMemo(()=>g.names.map((name,id)=>({id,name:name.trim()})).filter(p=>p.name),[g.names]),r=g.rounds[g.index],actor=players[g.actor],target=r?players[r.target]:undefined;
- const items=r?(r.q.players?players.filter(p=>p.id!==r.target).map(p=>p.name):r.q.options):[],list=draft.length?draft:items;
- const scores=players.map(p=>({...p,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);
- function update<K extends keyof Save>(k:K,v:Save[K]){setG(old=>({...old,[k]:v}));}
- function newRound(base:Save,index:number){const m=base.modes[Math.floor(Math.random()*base.modes.length)],pool=shuffle(bank.filter(q=>base.cats.includes(q.category)&&(m!=="competitive"||!q.players))),q=pool[0]||bank[0],targetId=m==="guess"?Math.floor(Math.random()*base.names.filter(Boolean).length):-1,f=shuffle(["full","top3","bottom3","ends"] as Format[])[0],round:R={q,mode:m,format:f,target:targetId,truth:[],sub:{},guesses:{}};setG({...base,rounds:[...base.rounds.slice(0,index),round],index,actor:m==="guess"?targetId:0,stage:m==="guess"?"handoff":"rank"});setDraft(q.players?base.names.map((x,i)=>({x,i})).filter(x=>x.x.trim()&&x.i!==targetId).map(x=>x.x.trim()):[...q.options]);}
- function start(){if(players.length<3||players.length>12||new Set(players.map(p=>p.name.toLowerCase())).size!==players.length){setNotice("請輸入 3～12 位不重複的玩家名稱。");return;}if(!g.modes.length||!g.cats.length){setNotice("至少選擇一種玩法及一個題庫主題。");return;}const base={...g,names:players.map(p=>p.name),scores:players.map(()=>0),rounds:[],index:0,actor:0,stage:"rank"} as Save;setResume(false);setNotice("");newRound(base,0);}
- function move(i:number,d:number){const j=i+d;if(j<0||j>=list.length)return;const x=[...list];[x[i],x[j]]=[x[j],x[i]];setDraft(x);}
- function finish(base:Save){const x=base.rounds[base.index],scores=[...base.scores],answer=x.mode==="guess"?x.truth:x.mode==="competitive"&&x.q.answer?x.q.answer:consensus(x,players.length);if(x.mode==="guess")players.forEach(p=>{if(p.id!==x.target)scores[p.id]+=points(x.guesses[p.id]||[],answer,x.format);});else players.forEach(p=>scores[p.id]+=points(x.sub[p.id]||[],answer,x.format));setG({...base,scores,stage:"result"});setDraft([]);}
- function submit(){if(!r||!actor)return;const rounds=[...g.rounds],x={...r};if(r.mode==="guess"&&g.stage==="rank"){x.truth=[...list];rounds[g.index]=x;setG({...g,rounds,stage:"guess",actor:players.find(p=>p.id!==r.target)?.id??0});setDraft([...items]);return;}if(r.mode==="guess"){x.guesses={...x.guesses,[g.actor]:[...list]};rounds[g.index]=x;const next=players.find(p=>p.id!==r.target&&x.guesses[p.id]===undefined);if(next){setG({...g,rounds,actor:next.id});setDraft([...items]);}else finish({...g,rounds});return;}x.sub={...x.sub,[g.actor]:[...list]};rounds[g.index]=x;const next=players.find(p=>x.sub[p.id]===undefined);if(next){setG({...g,rounds,actor:next.id});setDraft([...items]);}else finish({...g,rounds});}
- function next(){if(g.index+1>=g.total){update("stage","finish");return;}newRound(g,g.index+1);}
- function reset(){localStorage.removeItem("pgc-ranking-chaos-v1");localStorage.removeItem("pgc-ranking-chaos-draft-v1");setG(blank());setDraft([]);setNotice("");setResume(false);}
- function toggleMode(m:Mode){update("modes",g.modes.includes(m)?g.modes.filter(x=>x!==m):[...g.modes,m]);}
- function toggleCat(c:Category){update("cats",g.cats.includes(c)?g.cats.filter(x=>x!==c):[...g.cats,c]);}
- const result=r?(r.mode==="guess"?r.truth:r.mode==="competitive"&&r.q.answer?r.q.answer:consensus(r,players.length)):[];
- return <main className="game-page ranking-page"><header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 08 / RANKING CHAOS</span></header><section className="game-wrap ranking-wrap">
+function RankingChaosContent(){
+  const room = usePartyGameRoom();
+  const appliedRevision = useRef(-1);
+  const [g,setG]=useState<Save>(blank),[draft,setDraft]=useState<string[]>([]),[notice,setNotice]=useState("");
+  const players=useMemo(()=>g.names.map((name,id)=>({id,name:name.trim()})).filter(p=>p.name),[g.names]);
+  const r=g.rounds[g.index],actor=players[g.actor],target=r?players[r.target]:undefined;
+  const items=r?(r.q.players?players.filter(p=>p.id!==r.target).map(p=>p.name):r.q.options):[],list=draft.length?draft:items;
+  const scores=players.map(p=>({...p,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);
+  const isMyTurn=Boolean(room.snapshot?.players[g.actor]?.id===room.playerId);
+  function publicState(value:Save){return {...value,rounds:value.rounds.map(round=>({...round,truth:[],sub:{},guesses:{}}))};}
+  function hydrateRound(round:R,index:number,privateMap:Record<string,Record<string,unknown>>):R{
+    const answers=room.snapshot?.players.map(player=>(privateMap[player.id]?.answers as Record<string,Record<string,unknown>>|undefined)?.[String(index)]??{})??[];
+    if(round.mode==="guess"){
+      const truth=(answers[round.target]?.truth as string[])??[];
+      const guesses:Record<number,string[]>={};
+      answers.forEach((entry,id)=>{if(id!==round.target&&Array.isArray(entry.guess))guesses[id]=entry.guess as string[];});
+      return {...round,truth,guesses,sub:{}};
+    }
+    const sub:Record<number,string[]>={};
+    answers.forEach((entry,id)=>{if(Array.isArray(entry.rank))sub[id]=entry.rank as string[];});
+    return {...round,truth:[],sub,guesses:{}};
+  }
+  function hydrateSave(value:Save,privateMap:Record<string,Record<string,unknown>>):Save{
+    if(!value.rounds?.length)return value;
+    return {...value,rounds:value.rounds.map((round,index)=>hydrateRound(round,index,privateMap))};
+  }
+  useEffect(()=>{
+    const snapshot=room.snapshot;
+    if(!snapshot||snapshot.session.revision===appliedRevision.current)return;
+    appliedRevision.current=snapshot.session.revision;
+    const state=snapshot.session.state as unknown as Save;
+    if(!state||!Array.isArray(state.names))return;
+    const hydrated=hydrateSave(state,snapshot.private_states??{});
+    setG({...hydrated,stage:snapshot.session.phase});setDraft([]);setNotice("");
+  },[room.snapshot?.session.revision]);
+  function update<K extends keyof Save>(k:K,v:Save[K]){setG(old=>({...old,[k]:v}));}
+  function buildRound(base:Save,index:number):Save{
+    const m=base.modes[Math.floor(Math.random()*base.modes.length)];
+    const pool=shuffle(bank.filter(q=>base.cats.includes(q.category)&&(m!=="competitive"||!q.players)));
+    const q=pool[0]||bank[0],targetId=m==="guess"?Math.floor(Math.random()*base.names.length):-1;
+    const f=shuffle(["full","top3","bottom3","ends"] as Format[])[0];
+    const round:R={q,mode:m,format:f,target:targetId,truth:[],sub:{},guesses:{},submitted:[]};
+    const next={...base,rounds:[...base.rounds.slice(0,index),round],index,actor:m==="guess"?targetId:0,stage:m==="guess"?"handoff":"rank"} as Save;
+    setDraft(q.players?base.names.map((x,i)=>({x,i})).filter(x=>x.x.trim()&&x.i!==targetId).map(x=>x.x.trim()):[...q.options]);
+    return next;
+  }
+  async function start(){
+    if(!room.isHost||!room.snapshot)return;
+    const joined=room.snapshot.players.map(player=>player.name);
+    if(joined.length<3||joined.length>12){setNotice("請加入 3～12 位玩家。");return;}
+    if(!g.modes.length||!g.cats.length){setNotice("至少選擇一種玩法及一個題庫主題。");return;}
+    const base={...g,names:joined,scores:joined.map(()=>0),rounds:[],index:0,actor:0,stage:"rank"} as Save;
+    const next=buildRound(base,0);
+    try{
+      await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{}}])));
+      await room.saveSession({phase:next.stage,state:publicState(next)});
+      setG(next);setNotice("");
+    }catch(error){setNotice(error instanceof Error?error.message:"無法開始多人遊戲。");}
+  }
+  function move(i:number,d:number){const j=i+d;if(j<0||j>=list.length)return;const x=[...list];[x[i],x[j]]=[x[j],x[i]];setDraft(x);}
+  function calculateResult(base:Save,privateMap:Record<string,Record<string,unknown>>):Save{
+    const rounds=[...base.rounds];const x=hydrateRound(rounds[base.index],base.index,privateMap);rounds[base.index]=x;
+    const nextScores=[...base.scores],answer=x.mode==="guess"?x.truth:x.mode==="competitive"&&x.q.answer?x.q.answer:consensus(x,players.length);
+    if(x.mode==="guess")players.forEach(player=>{if(player.id!==x.target)nextScores[player.id]=(nextScores[player.id]??0)+points(x.guesses[player.id]||[],answer,x.format);});
+    else players.forEach(player=>nextScores[player.id]=(nextScores[player.id]??0)+points(x.sub[player.id]||[],answer,x.format));
+    return {...base,rounds,scores:nextScores,stage:"result"};
+  }
+  async function submit(){
+    if(!r||!actor||!room.snapshot||!isMyTurn)return;
+    const currentPrivate=room.snapshot.private_state;
+    const answers={...((currentPrivate.answers as Record<string,Record<string,unknown>>|undefined)??{})};
+    const roundAnswers={...(answers[String(g.index)]??{})};
+    const rounds=[...g.rounds],x={...r,submitted:[...(r.submitted??[])]};
+    let next:Save;
+    if(r.mode==="guess"&&g.stage==="rank"){
+      roundAnswers.truth=[...list];answers[String(g.index)]=roundAnswers;
+      const firstGuesser=players.find(player=>player.id!==r.target);
+      if(!firstGuesser)return;
+      x.submitted=[r.target];rounds[g.index]=x;next={...g,rounds,stage:"guess",actor:firstGuesser.id};
+    }else if(r.mode==="guess"){
+      roundAnswers.guess=[...list];answers[String(g.index)]=roundAnswers;
+      x.submitted=[...(r.submitted??[]),g.actor];rounds[g.index]=x;
+      const nextPlayer=players.find(player=>player.id!==r.target&&!x.submitted?.includes(player.id));
+      next=nextPlayer?{...g,rounds,stage:"guess",actor:nextPlayer.id}:{...g,rounds,stage:"result"};
+    }else{
+      roundAnswers.rank=[...list];answers[String(g.index)]=roundAnswers;
+      x.submitted=[...(r.submitted??[]),g.actor];rounds[g.index]=x;
+      const nextPlayer=players.find(player=>!x.submitted?.includes(player.id));
+      next=nextPlayer?{...g,rounds,stage:"rank",actor:nextPlayer.id}:{...g,rounds,stage:"result"};
+    }
+    try{
+      const snap=await room.saveSession({phase:next.stage,state:publicState(next),privateState:{...currentPrivate,answers}});
+      if(next.stage==="result"){
+        const completed=calculateResult(next,snap.private_states??{});
+        await room.saveSession({phase:"result",expectedRevision:snap.session.revision,state:publicState(completed),privateState:snap.private_state});
+        setG(completed);setDraft([]);
+      }else{setG(next);setDraft([...items]);}
+      setNotice("");
+    }catch(error){setNotice(error instanceof Error?error.message:"排名同步失敗，請重新整理後再試。");}
+  }
+  async function next(){
+    if(!room.isHost||!room.snapshot)return;
+    if(g.index+1>=g.total){const next={...g,stage:"finish"};try{await room.saveSession({phase:"finish",state:publicState(next)});setG(next);}catch(error){setNotice(error instanceof Error?error.message:"無法結束本場。");}return;}
+    const next=buildRound(g,g.index+1);
+    try{await room.saveSession({phase:next.stage,state:publicState(next)});setG(next);setNotice("");}
+    catch(error){setNotice(error instanceof Error?error.message:"無法開始下一回合。");}
+  }
+  async function reset(){
+    if(!room.isHost||!room.snapshot)return;
+    try{await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{}}])));await room.saveSession({phase:"setup",state:{}});setG(blank());setDraft([]);setNotice("");}
+    catch(error){setNotice(error instanceof Error?error.message:"重設失敗。");}
+  }
+  function toggleMode(m:Mode){update("modes",g.modes.includes(m)?g.modes.filter(x=>x!==m):[...g.modes,m]);}
+  function toggleCat(c:Category){update("cats",g.cats.includes(c)?g.cats.filter(x=>x!==c):[...g.cats,c]);}
+  const result=r?(r.mode==="guess"?r.truth:r.mode==="competitive"&&r.q.answer?r.q.answer:consensus(r,players.length)):[];
+return <main className="game-page ranking-page"><header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 08 / RANKING CHAOS</span></header><section className="game-wrap ranking-wrap">
  <p className="game-eyebrow">RANK YOUR WORLD</p><h1>排名大亂鬥</h1><p className="game-intro">排出你的名次，猜透朋友的想法，讓每個排名都成為話題。</p>
  <section className="how-to-panel ranking-guide"><h2>三種玩法，想玩哪種都可以</h2><div className="ranking-guide-grid">{(Object.keys(modes) as Mode[]).map(m=><div key={m}><strong>{modes[m].title}</strong><span>{modes[m].detail}</span></div>)}</div><p className="ranking-note">固定選項與玩家排名都會出現在題庫中；每題的排名形式由系統決定。</p></section>
  {resume&&<section className="ranking-resume"><strong>偵測到尚未完成的遊戲</strong><p>要繼續上次的排名大亂鬥，還是重新開始？</p><div><button onClick={()=>setResume(false)}>繼續遊戲</button><button onClick={reset}>重新開始</button></div></section>}
