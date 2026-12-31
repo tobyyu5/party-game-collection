@@ -193,9 +193,19 @@ export default function ReactionTestGame() {
         }
         return;
       }
-      const state = data as { players?: SyncPlayer[]; status?: string };
+      const state = data as {
+        players?: SyncPlayer[]; status?: string; mode_index?: number; question_index?: number;
+        signal_index?: number; signal?: { label: string; color: string; shape?: string };
+        signal_deadline_at?: string | null;
+      };
       setSyncPlayers(state.players ?? []);
       if (state.status === "finished") setStage("syncFinal");
+      else if (state.status === "playing" && stage === "syncLobby" && state.signal?.label) {
+        const remaining = state.signal_deadline_at ? Math.max(0, new Date(state.signal_deadline_at).getTime() - Date.now()) : 0;
+        setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
+        setSignalIndex(state.signal_index ?? 0); setSyncSignal({ ...state.signal, action: "" });
+        setSyncSignalDuration(remaining); setStage("syncPlaying");
+      }
     };
     channel
       .on("broadcast", { event: "lobby_update" }, () => { void refresh(); })
@@ -241,7 +251,7 @@ export default function ReactionTestGame() {
       if (syncChannelRef.current === channel) syncChannelRef.current = null;
       void client.removeChannel(channel);
     };
-  }, [syncRoomCode, syncPlayerId, modeIndex, tone]);
+  }, [syncRoomCode, syncPlayerId, modeIndex, tone, stage]);
 
   useEffect(() => {
     if (stage !== "syncCountdown" || !syncIsHost) return;
