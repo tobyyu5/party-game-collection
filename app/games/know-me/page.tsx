@@ -192,7 +192,7 @@ function KnowMeContent() {
         {notice && <p className="broken-warning">{notice}</p>}
         <section className="broken-panel">
           <div className="step-label">01 — 選擇遊戲模式</div>
-          <div className="know-mode-grid">{MODES.map(item => <button key={item.id} className={mode === item.id ? "know-mode selected" : "know-mode"} onClick={() => { setMode(item.id); setNotice(""); }}>
+          <div className="know-mode-grid">{MODES.map(item => <button key={item.id} className={mode === item.id ? "know-mode selected" : "know-mode"} disabled={!room.isHost} onClick={() => { setMode(item.id); setNotice(""); }}>
             <small>MODE {item.no}</small><strong>{item.title}</strong><span>{item.sub}</span><p>{item.detail}</p>
           </button>)}</div>
         </section>
