@@ -20,3 +20,9 @@ Notable project changes are recorded here.
 - Documented phone-sync mode as pending Supabase realtime setup; it is not represented as operational.
 - Added a low-volume synthesized background motif that changes character by mode and increases tempo across challenge numbers.
 - Updated the Game 06 collection card to identify the host-observation prototype.
+
+## 2026-12-31 — Game 06 multiplayer implementation
+- Added a dedicated Supabase schema and validated RPCs for Reaction Test rooms, players, signal events, scoring and question progression.
+- Added a phone-sync UI with room codes, player lobby, Realtime signal delivery, response buttons, per-mode results and final ranking.
+- Added branch-specific Vercel preview environment variables and a GitHub Actions lint/typecheck/build workflow.
+- Full browser/cross-device acceptance testing and production deployment remain pending.
