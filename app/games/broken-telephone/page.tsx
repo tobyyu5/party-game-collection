@@ -33,7 +33,7 @@ function BrokenTelephoneContent() {
   const [notice, setNotice] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
-  const currentKind: StepKind = isFinalTurn ? "text" : (mode === "draw-chain" ? "draw" : mode === "alternate" ? (turn % 2 === 0 ? "draw" : "speak") : "act");
+  const currentKind: StepKind = isFinalTurn ? "text" : (mode === "draw-chain" ? "draw" : mode === "alternate" ? (turn % 2 === 1 ? "draw" : "speak") : "act");
   const previous = steps[steps.length - 1];
   const filteredPrompts = useMemo(() => BROKEN_TELEPHONE_PROMPTS.filter(item => item.difficulty === difficulty), [difficulty]);
 
@@ -179,7 +179,7 @@ function BrokenTelephoneContent() {
         <p>只有目前輪到的玩家可以操作；其他玩家會看到等待畫面。</p>
         <div className="broken-privacy">下一位玩家請勿偷看前面的紀錄。</div>
         {turn > 0 && (mode !== "alternate" || turn % 2 === 0) && <button className="game-secondary" onClick={() => { setIsFinalTurn(true); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn, isFinalTurn: true, lastStep: previous } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>由我負責最後一棒（文字描述）</button>}
-        {mode === "alternate" && turn % 2 === 1 && <p className="broken-warning">這一棒請依照上一位的畫作，在現場口頭描述給下一位聽；下一位只能根據聽到的內容畫圖。</p>}
+        {mode === "alternate" && turn % 2 === 0 && <p className="broken-warning">這一棒請依照上一位的畫作，在現場口頭描述給下一位聽；下一位只能根據聽到的內容畫圖。</p>}
         <button className="game-primary" onClick={() => { setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn, isFinalTurn: false, lastStep: previous } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>開始這一棒 <span>↗</span></button>
       </section>}
 
