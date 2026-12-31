@@ -131,3 +131,18 @@ h1 em{font-style:normal;color:var(--orange)}
 .reaction-footer{max-width:900px;margin:65px auto 0;padding:20px 0;border-top:1px solid #dedad1;display:flex;justify-content:space-between;color:#89857d;font-size:9px;font-weight:800;letter-spacing:.12em}
 .reaction-footer a{letter-spacing:0}
 @media(max-width:520px){.mode-preview{grid-template-columns:1fr}.mode-tile{min-height:88px}.signal-panel{min-height:390px}.signal-stage{min-height:240px}.reaction-footer{margin-top:40px;gap:10px;flex-direction:column}}
+
+/* Game 06 — phone-sync mode */
+.play-mode-choice{display:grid;gap:10px;margin-top:22px}.sync-choice{width:100%;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-size:13px}.sync-choice span{font-size:10px;color:#766f65}
+.sync-room-actions{margin-top:20px}.sync-room-actions .game-primary{margin-top:0}.sync-room-actions label{margin-top:16px}.sync-room-actions .game-secondary{width:100%;margin-top:9px}
+.text-back{display:block;border:0;background:transparent;color:#77746d;font:inherit;font-size:11px;margin:18px auto 0;cursor:pointer}
+.sync-room-code{background:#f1d6c9;border-radius:8px;padding:20px;text-align:center;margin:5px 0 22px;display:grid;gap:6px}.sync-room-code small{font-size:9px;letter-spacing:.16em;font-weight:900}.sync-room-code strong{font-size:42px;letter-spacing:.14em}.sync-room-code span{font-size:10px;color:#6c625a}
+.sync-player-list{display:grid;gap:7px;margin:18px 0 22px}.sync-player{display:flex;justify-content:space-between;align-items:center;padding:11px 13px;background:#f5f1ea;border-radius:5px;font-size:12px;font-weight:700}.sync-player b{font-size:9px;color:#f06a45;letter-spacing:.12em}
+.sync-waiting{padding:15px;text-align:center;background:#f2eee7;border-radius:5px;color:#77746d;font-size:12px;margin-top:20px}.sync-error{font-size:11px!important;color:#b42318!important;margin:14px 0 0!important;line-height:1.6}
+.sync-countdown-panel{text-align:center}.sync-countdown-panel .countdown-preview{margin:28px 0}.sync-countdown-panel>p{line-height:1.7}
+.sync-playing-panel{background:#20201e;color:white}.sync-signal-stage{min-height:240px;display:grid;place-items:center}.sync-playing-panel .signal-card{width:min(100%,290px)}.sync-playing-panel .signal-hint{color:#c4c0b8}
+.sync-action-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:18px}.sync-action-grid button{border:1px solid #514e47;border-radius:7px;background:#34332f;color:white;padding:16px 10px;font:inherit;font-size:14px;font-weight:800;cursor:pointer}.sync-action-grid button:disabled{opacity:.45;cursor:default}.sync-action-grid button:active:not(:disabled){background:#f06a45;border-color:#f06a45}
+.sync-response{margin-top:13px;padding:12px;text-align:center;border-radius:5px;font-size:13px;font-weight:800}.sync-response.correct{background:#d9e9df;color:#244d3a}.sync-response.incorrect{background:#f4d9d3;color:#8f2f20}
+.sync-host-feed{display:grid;gap:6px;margin-top:18px;padding:12px;background:#2c2b27;border-radius:5px;font-size:10px;color:#e6e0d6}.sync-host-feed b{color:#f3b15e}.sync-host-feed span{color:#c4c0b8}
+.sync-live-status{text-align:center;margin-top:15px;font-size:9px;color:#aaa69e;letter-spacing:.03em}
+@media(max-width:520px){.sync-room-code strong{font-size:36px}.sync-action-grid button{padding:17px 8px}.sync-signal-stage{min-height:220px}}
