@@ -180,3 +180,8 @@ function WhodunitContent(){
  {stage==="result"&&caseData&&<><div className={`whodunit-result ${caught?"caught":"escaped"}`}><span>{caught?"CASE SOLVED":"CASE UNSOLVED"}</span><h2>{caught?"兇手落網！":"兇手成功逃脫！"}</h2><p>{caught?"調查陣營成功找出真正的兇手。":"調查陣營未能正確指認兇手，兇手獲勝。"}</p></div><div className="whodunit-truth"><small>真正的兇手</small><h3>{killer?.name}</h3><p>{caseData.truth}</p><p><b>犯案動機：</b>{caseData.motive}</p><p><b>關鍵時間：</b>{caseData.timeline}</p></div><h3>案件線索回顧</h3><div className="whodunit-clues">{caseData.clues.map((x,i)=><article key={x}><span>CLUE 0{i+1}</span><p>{x}</p></article>)}</div><h3>第一輪投票紀錄</h3><div className="whodunit-results">{players.map((p,i)=><div key={p.id}><span>{p.name}</span><b>{players[votes[i]]?.name??"—"}</b></div>)}</div>{runoffCandidates.length>0&&<><h3>決選投票紀錄</h3><div className="whodunit-results">{eligibleRunoff.map((p,i)=><div key={p.id}><span>{p.name}</span><b>{players[runoffVotes[i]]?.name??"—"}</b></div>)}</div></>}<h3>角色揭曉</h3><div className="whodunit-results">{players.map(p=><div key={p.id}><span>{p.name}</span><b>{roleLabel[p.role]}</b></div>)}</div><button className="game-primary" disabled={!room.isHost} onClick={()=>void reset()}>再玩一局 ↗</button></>}
  </section>{notice&&<p className="whodunit-notice">{notice}</p>}<p className="whodunit-footer">PARTY GAME CLUB · GATHER. PLAY. REPEAT.</p></section></main>;
 }
+
+
+export default function WhodunitGame(){
+ return <PartyGameRoomProvider gameSlug="whodunit" maxPlayers={10}><WhodunitContent /></PartyGameRoomProvider>;
+}
