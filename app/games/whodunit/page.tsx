@@ -160,8 +160,6 @@ function WhodunitContent(){
  }
  const current=players[reveal],voter=players[voteIndex],eligibleRunoff=players.filter(p=>!runoffCandidates.includes(p.id)),runoffVoter=eligibleRunoff[runoffIndex];
  const isMyTurn=Boolean(room.snapshot&&((stage==="reveal"&&room.snapshot.players[reveal]?.id===room.playerId)||(stage==="vote"&&room.snapshot.players[voteIndex]?.id===room.playerId)||(stage==="runoff"&&room.snapshot.players[runoffVoter?.id??-1]?.id===room.playerId)||(stage==="question"&&room.snapshot.private_state.role==="detective")));
- const runoffCounts=players.map(p=>runoffVotes.filter(v=>v===p.id).length),runoffTop=Math.max(0,...runoffCounts),runoffTied=players.filter(p=>runoffCounts[p.id]===runoffTop&&runoffTop>0).map(p=>p.id);
- const accused=runoffCandidates.length?(runoffTied.length===1?runoffTied[0]:-1):(tied.length===1?tied[0]:-1);
  const caught=accused===killer?.id;
  return <main className="game-page whodunit-page"><header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 07 / WHODUNIT</span></header><section className="game-wrap whodunit-wrap"><p className="game-eyebrow">WHO IS THE KILLER?</p><h1>誰是兇手？</h1><p className="game-intro">每個人都有秘密。找出藏在人群中的兇手。</p>
  <section className="how-to-panel whodunit-guide"><h2>遊戲規則</h2><div className="whodunit-guide-grid"><div><strong>4–10 人</strong><span>每位玩家使用自己的裝置加入房間</span></div><div><strong>一名兇手</strong><span>可以說謊、隱瞞及誤導</span></div><div><strong>秘密資訊</strong><span>其他玩家須如實回答已知事實</span></div><div><strong>全員投票</strong><span>正確指認兇手即可獲勝</span></div></div><p className="whodunit-note">案件與人物均為虛構。玩家可以隱瞞自己的秘密，但只有兇手可以說謊。</p></section>
