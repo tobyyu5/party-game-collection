@@ -217,11 +217,19 @@ export default function ReactionTestGame() {
       };
       setSyncPlayers(state.players ?? []);
       if (state.status === "finished") setStage("syncFinal");
-      else if (state.status === "playing" && stage === "syncLobby" && state.signal?.label) {
-        const remaining = state.signal_deadline_at ? Math.max(0, new Date(state.signal_deadline_at).getTime() - Date.now()) : 0;
-        setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
-        setSignalIndex(state.signal_index ?? 0); setSyncSignal({ ...state.signal, action: "" });
-        setSyncSignalDuration(remaining); setStage("syncPlaying");
+      else if (state.status === "playing" && (stage === "syncLobby" || stage === "syncSetup")) {
+        if (state.signal?.label) {
+          const remaining = state.signal_deadline_at ? Math.max(0, new Date(state.signal_deadline_at).getTime() - Date.now()) : 0;
+          setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
+          setSignalIndex(state.signal_index ?? 0); setSyncSignal({ ...state.signal, action: "" });
+          setSyncSignalDuration(remaining); setStage("syncPlaying");
+        } else if ((state.mode_index ?? 0) > 0 && (state.question_index ?? 0) === 0) {
+          setModeIndex((state.mode_index ?? 1) - 1); setSyncNextModeIndex(state.mode_index ?? 1);
+          setSyncCompletedQuestion(10); setStage("syncModeResult");
+        } else if ((state.question_index ?? 0) > 0) {
+          setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
+          setSyncCompletedQuestion(state.question_index ?? 1); setStage("syncReview");
+        }
       }
     };
     channel
