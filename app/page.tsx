@@ -4,7 +4,7 @@ const games = [
  {number:"03",slug:"fate-wheel",title:"命運轉盤",en:"FATE WHEEL",description:"轉動轉盤，交給命運決定下一步。",status:"可遊玩",kind:"wheel",tone:"sage"},
  {number:"04",slug:"broken-telephone",title:"崩壞傳聲筒",en:"BROKEN TELEPHONE",description:"一句話傳下去，最後會變成什麼？",status:"可遊玩",kind:"telephone",tone:"clay"},
  {number:"05",slug:"know-me",title:"你真的認識我嗎？",en:"HOW WELL DO YOU KNOW ME",description:"看看彼此到底有多了解。",status:"可遊玩",kind:"know",tone:"mist"},
- {number:"06",slug:"reaction-test",title:"反應力大考驗",en:"REACTION TEST",description:"比比看誰的反應最快。",status:"即將推出",kind:"reaction",tone:"gold"},
+ {number:"06",slug:"reaction-test",title:"反應力大考驗",en:"REACTION TEST",description:"比比看誰的反應最快。",status:"可遊玩",kind:"reaction",tone:"gold"},
  {number:"07",slug:"whodunit",title:"誰是兇手？",en:"WHODUNIT",description:"隱藏兇手就在你們之中，找出案件真相。",status:"即將推出",kind:"detective",tone:"stone"},
  {number:"08",slug:"ranking-chaos",title:"排名大亂鬥",en:"RANKING CHAOS",description:"排出你的名次，看看大家合不合拍。",status:"即將推出",kind:"ranking",tone:"sage"},
  {number:"09",slug:"music-quiz",title:"音樂搶答王",en:"MUSIC QUIZ",description:"聽前奏、猜歌名，搶先答對。",status:"即將推出",kind:"music",tone:"clay"},
