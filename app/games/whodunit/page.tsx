@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PartyGameRoomProvider, usePartyGameRoom } from "@/components/party-game-room";
 
 type Role = "killer" | "detective" | "witness" | "suspect";
 type Stage = "setup" | "reveal" | "briefing" | "clues" | "witness" | "question" | "discussion" | "vote" | "runoff" | "result";
@@ -50,24 +51,118 @@ const roleLabel:Record<Role,string>={killer:"兇手",detective:"偵探",witness:
 const questionBank=["請完整說明你卡片上的行蹤說法。","請說明你與案件人物之間的關係。","你是否曾接觸案件中的關鍵地點？請根據你掌握的資訊回答。","你是否知道死者當晚正在處理的重要文件？","請說明你目前願意公開的一項案件相關資訊。","你是否曾在關鍵時間前後看見其他人？請描述你確定的部分。"];
 const shuffle=<T,>(a:T[])=>{const result=[...a];for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}return result;};
 
-export default function WhodunitGame(){
- const [names,setNames]=useState(["","","",""]),[stage,setStage]=useState<Stage>("setup"),[caseData,setCaseData]=useState<CaseData|null>(null);
- const [players,setPlayers]=useState<{id:number;name:string;role:Role;profile:Profile}[]>([]);
+function WhodunitContent(){
+ const room = usePartyGameRoom();
+ const appliedRevision = useRef(-1);
+ const privateStates = room.snapshot?.private_states ?? {};
+ const players = useMemo(() => (room.snapshot?.players ?? []).map((player, id) => {
+  const secret = (privateStates[player.id] ?? (player.id === room.playerId ? room.snapshot?.private_state : {})) as Record<string, unknown>;
+  return { id, name: player.name, role: (secret.role as Role) ?? "suspect", profile: (secret.profile as Profile) ?? { job: "玩家", relation: "", alibi: "", secret: "" } };
+ }), [room.snapshot, room.playerId]);
+ const [stage,setStage]=useState<Stage>("setup"),[caseData,setCaseData]=useState<CaseData|null>(null);
  const [reveal,setReveal]=useState(0),[showSecret,setShowSecret]=useState(false),[questionTarget,setQuestionTarget]=useState(""),[question,setQuestion]=useState("");
  const [votes,setVotes]=useState<number[]>([]),[voteIndex,setVoteIndex]=useState(0),[runoffCandidates,setRunoffCandidates]=useState<number[]>([]),[runoffVotes,setRunoffVotes]=useState<number[]>([]),[runoffIndex,setRunoffIndex]=useState(0),[notice,setNotice]=useState("");
- const valid=names.map(n=>n.trim()).filter(Boolean);
- useEffect(()=>{try{const s=localStorage.getItem("pgc-whodunit-v1");if(s){const d=JSON.parse(s);setNames(d.names);setStage(d.stage);setCaseData(d.caseData);setPlayers(d.players);setReveal(d.reveal??0);setQuestionTarget(d.questionTarget??"");setQuestion(d.question??"");setVotes(d.votes??[]);setVoteIndex(d.voteIndex??0);setRunoffCandidates(d.runoffCandidates??[]);setRunoffVotes(d.runoffVotes??[]);setRunoffIndex(d.runoffIndex??0);}}catch{localStorage.removeItem("pgc-whodunit-v1");}},[]);
- useEffect(()=>{if(stage!=="setup"||players.length)localStorage.setItem("pgc-whodunit-v1",JSON.stringify({names,stage,caseData,players,reveal,questionTarget,question,votes,voteIndex,runoffCandidates,runoffVotes,runoffIndex}));},[names,stage,caseData,players,reveal,questionTarget,question,votes,voteIndex,runoffCandidates,runoffVotes,runoffIndex]);
+ const [witnessStatement,setWitnessStatement]=useState("");
+ useEffect(()=>{
+  const snapshot=room.snapshot;
+  if(!snapshot||snapshot.session.revision===appliedRevision.current)return;
+  appliedRevision.current=snapshot.session.revision;
+  const state=snapshot.session.state as Record<string,unknown>;
+  setStage((snapshot.session.phase as Stage)??"setup");
+  if(state.caseData)setCaseData(state.caseData as CaseData);
+  setReveal(Number(state.reveal??0));setQuestionTarget(String(state.questionTarget??""));setQuestion(String(state.question??""));
+  setVoteIndex(Number(state.voteIndex??0));setRunoffCandidates(Array.isArray(state.runoffCandidates)?state.runoffCandidates as number[]:[]);
+  setRunoffIndex(Number(state.runoffIndex??0));setWitnessStatement(String(state.witnessStatement??""));
+  if(snapshot.session.phase==="runoff"||snapshot.session.phase==="result"){
+   setVotes(snapshot.players.map(player=>Number(snapshot.private_states?.[player.id]?.vote??-1)));
+   setRunoffVotes(snapshot.players.map(player=>Number(snapshot.private_states?.[player.id]?.runoffVote??-1)));
+   const killerSecret=Object.values(snapshot.private_states??{}).find(value=>value.role==="killer") as Record<string,unknown>|undefined;
+   const witnessSecret=Object.values(snapshot.private_states??{}).find(value=>value.role==="witness") as Record<string,unknown>|undefined;
+   const detectiveSecret=Object.values(snapshot.private_states??{}).find(value=>value.role==="detective") as Record<string,unknown>|undefined;
+   const pub=(state.caseData as CaseData|undefined);
+   if(pub&&killerSecret)setCaseData({...pub,truth:String(killerSecret.truth??""),motive:String(killerSecret.motive??""),witness:String(witnessSecret?.witness??""),hint:String(detectiveSecret?.hint??""),profiles:[]});
+  }
+  setNotice("");
+ },[room.snapshot?.session.revision]);
+
  const killer=players.find(p=>p.role==="killer"),tieCounts=players.map(p=>votes.filter(v=>v===p.id).length),top=Math.max(0,...tieCounts),tied=players.filter(p=>tieCounts[p.id]===top&&top>0).map(p=>p.id);
  const runoffCounts=players.map(p=>runoffVotes.filter(v=>v===p.id).length),runoffTop=Math.max(0,...runoffCounts),runoffTied=players.filter(p=>runoffCounts[p.id]===runoffTop&&runoffTop>0).map(p=>p.id);
  const accused=runoffCandidates.length?(runoffTied.length===1?runoffTied[0]:-1):(tied.length===1?tied[0]:-1);
- function start(){const n=names.map(x=>x.trim());if(n.some(x=>!x)||n.length<4||n.length>10){setNotice("請填寫 4～10 位玩家姓名。");return;}if(new Set(n.map(x=>x.toLowerCase())).size!==n.length){setNotice("玩家名稱不能重複。");return;}const c=CASES[Math.floor(Math.random()*CASES.length)];const roles=shuffle<Role>(["killer","detective","witness",...Array.from({length:n.length-3},()=>"suspect" as Role)]);const remaining=shuffle(c.profiles.slice(3));let suspectIndex=0;setCaseData(c);setPlayers(n.map((name,id)=>{const role=roles[id];const profile=role==="killer"?c.profiles[0]:role==="detective"?c.profiles[1]:role==="witness"?c.profiles[2]:remaining[suspectIndex++];return {id,name,role,profile};}));setReveal(0);setShowSecret(false);setVotes([]);setVoteIndex(0);setRunoffCandidates([]);setRunoffVotes([]);setRunoffIndex(0);setQuestion("");setQuestionTarget("");setStage("reveal");setNotice("");}
- function finishReveal(){setShowSecret(false);if(reveal+1===players.length)setStage("briefing");else setReveal(x=>x+1);}
- function drawQuestion(){if(!questionTarget){setNotice("請先選擇提問對象。");return;}setQuestion(questionBank[Math.floor(Math.random()*questionBank.length)]);setNotice("");}
- function cast(target:number){const next=[...votes,target];setVotes(next);if(voteIndex+1===players.length){const counts=players.map(p=>next.filter(v=>v===p.id).length),high=Math.max(...counts),c=players.filter(p=>counts[p.id]===high).map(p=>p.id);if(c.length>1){setRunoffCandidates(c);setRunoffVotes([]);setRunoffIndex(0);setStage(c.length===players.length?"result":"runoff");}else setStage("result");}else setVoteIndex(x=>x+1);}
- function castRunoff(target:number){const next=[...runoffVotes,target],eligible=players.filter(p=>!runoffCandidates.includes(p.id));setRunoffVotes(next);if(runoffIndex+1===eligible.length)setStage("result");else setRunoffIndex(x=>x+1);}
- function reset(){localStorage.removeItem("pgc-whodunit-v1");setNames(["","","",""]);setPlayers([]);setCaseData(null);setStage("setup");setVotes([]);setRunoffVotes([]);setQuestion("");setNotice("");}
+ async function start(){
+  if(!room.isHost||!room.snapshot)return;
+  if(players.length<4||players.length>10){setNotice("請加入 4～10 位玩家。");return;}
+  const c=CASES[Math.floor(Math.random()*CASES.length)];
+  const roles=shuffle<Role>(["killer","detective","witness",...Array.from({length:players.length-3},()=>"suspect" as Role)]);
+  const remaining=shuffle(c.profiles.slice(3));let suspectIndex=0;
+  const privateMap:Record<string,Record<string,unknown>>={};
+  players.forEach((player,id)=>{
+   const role=roles[id];
+   const profile=role==="killer"?c.profiles[0]:role==="detective"?c.profiles[1]:role==="witness"?c.profiles[2]:remaining[suspectIndex++];
+   privateMap[room.snapshot!.players[id].id]={role,profile,...(role==="killer"?{truth:c.truth,motive:c.motive}:{}),...(role==="detective"?{hint:c.hint}:{}),...(role==="witness"?{witness:c.witness}:{})};
+  });
+  const publicCase={title:c.title,place:c.place,intro:c.intro,victim:c.victim,timeline:c.timeline,clues:c.clues,truth:"",motive:"",witness:"",hint:"",profiles:[]};
+  try{
+   await room.initializePrivateStates(privateMap);
+   await room.saveSession({phase:"reveal",roundNumber:1,state:{caseData:publicCase,reveal:0,questionTarget:"",question:"",voteIndex:0,runoffCandidates:[],runoffIndex:0,witnessStatement:""}});
+   setCaseData(publicCase);setReveal(0);setShowSecret(false);setVotes([]);setVoteIndex(0);setRunoffCandidates([]);setRunoffVotes([]);setRunoffIndex(0);setQuestion("");setQuestionTarget("");setWitnessStatement("");setStage("reveal");setNotice("");
+  }catch(error){setNotice(error instanceof Error?error.message:"無法建立案件。");}
+ }
+ async function finishReveal(){
+  if(!isMyTurn)return;setShowSecret(false);
+  const nextReveal=reveal+1;const nextStage:Stage=nextReveal>=players.length?"briefing":"reveal";
+  try{await room.saveSession({phase:nextStage,state:{...(room.snapshot?.session.state??{}),reveal:nextReveal}});setReveal(nextReveal);setStage(nextStage);}
+  catch(error){setNotice(error instanceof Error?error.message:"同步失敗。");}
+ }
+ async function advance(next:Stage){if(!room.isHost)return;try{await room.saveSession({phase:next,state:{...(room.snapshot?.session.state??{}),voteIndex:next==="vote"?0:voteIndex,runoffIndex:0}});setStage(next);if(next==="vote"){setVotes([]);setVoteIndex(0);}}catch(error){setNotice(error instanceof Error?error.message:"同步失敗。");}}
+ async function drawQuestion(){
+  if(room.snapshot?.private_state.role!=="detective"){setNotice("只有偵探可以抽出問題。");return;}
+  if(!questionTarget){setNotice("請先選擇提問對象。");return;}
+  const nextQuestion=questionBank[Math.floor(Math.random()*questionBank.length)];
+  try{await room.saveSession({phase:"question",state:{...(room.snapshot?.session.state??{}),questionTarget,question:nextQuestion}});setQuestion(nextQuestion);setNotice("");}
+  catch(error){setNotice(error instanceof Error?error.message:"同步失敗。");}
+ }
+ async function publishWitness(){
+  const statement=String(room.snapshot?.private_state.witness??"");
+  if(room.snapshot?.private_state.role!=="witness"||!statement){setNotice("只有目擊者可以公開這項線索。");return;}
+  try{await room.saveSession({phase:"witness",state:{...(room.snapshot?.session.state??{}),witnessStatement:statement},privateState:room.snapshot.private_state});setWitnessStatement(statement);}
+  catch(error){setNotice(error instanceof Error?error.message:"同步失敗。");}
+ }
+ async function cast(target:number){
+  if(!isMyTurn||!room.snapshot)return;
+  const nextIndex=voteIndex+1;const nextPhase=nextIndex>=players.length?"runoff":"vote";
+  try{
+   const snap=await room.saveSession({phase:nextPhase,state:{...(room.snapshot.session.state??{}),voteIndex:nextIndex},privateState:{...room.snapshot.private_state,vote:target}});
+   setVoteIndex(nextIndex);setStage(nextPhase);
+   if(nextPhase==="runoff"){
+    const ballot=players.map(p=>Number(snap.private_states?.[snap.players[p.id]?.id]?.vote??-1));
+    const counts=players.map(p=>ballot.filter(v=>v===p.id).length),high=Math.max(0,...counts),candidates=players.filter(p=>counts[p.id]===high&&high>0).map(p=>p.id);
+    if(candidates.length>1&&candidates.length<players.length){
+     await room.saveSession({phase:"runoff",expectedRevision:snap.session.revision,state:{...(snap.session.state??{}),runoffCandidates:candidates,runoffIndex:0},privateState:snap.private_state});
+     setRunoffCandidates(candidates);setRunoffIndex(0);
+    }else{
+     await room.saveSession({phase:"result",expectedRevision:snap.session.revision,state:{...(snap.session.state??{}),runoffCandidates:[],runoffIndex:0},privateState:snap.private_state});
+     setStage("result");setRunoffCandidates([]);
+    }
+   }
+  }catch(error){setNotice(error instanceof Error?error.message:"投票同步失敗。");}
+ }
+ async function castRunoff(target:number){
+  if(!isMyTurn||!room.snapshot)return;
+  const eligible=players.filter(p=>!runoffCandidates.includes(p.id));
+  const nextIndex=runoffIndex+1;const nextPhase=nextIndex>=eligible.length?"result":"runoff";
+  try{await room.saveSession({phase:nextPhase,state:{...(room.snapshot.session.state??{}),runoffIndex:nextIndex},privateState:{...room.snapshot.private_state,runoffVote:target}});setRunoffIndex(nextIndex);setStage(nextPhase);}
+  catch(error){setNotice(error instanceof Error?error.message:"決選投票同步失敗。");}
+ }
+ async function reset(){
+  if(!room.isHost||!room.snapshot)return;
+  try{await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(p=>[p.id,{}])));await room.saveSession({phase:"setup",state:{}});setCaseData(null);setStage("setup");setVotes([]);setRunoffVotes([]);setQuestion("");setNotice("");}
+  catch(error){setNotice(error instanceof Error?error.message:"重設失敗。");}
+ }
  const current=players[reveal],voter=players[voteIndex],eligibleRunoff=players.filter(p=>!runoffCandidates.includes(p.id)),runoffVoter=eligibleRunoff[runoffIndex];
+ const isMyTurn=Boolean(room.snapshot&&((stage==="reveal"&&room.snapshot.players[reveal]?.id===room.playerId)||(stage==="vote"&&room.snapshot.players[voteIndex]?.id===room.playerId)||(stage==="runoff"&&room.snapshot.players[runoffVoter?.id??-1]?.id===room.playerId)||(stage==="question"&&room.snapshot.private_state.role==="detective")));
+ const killer=players.find(p=>p.role==="killer"),tieCounts=players.map(p=>votes.filter(v=>v===p.id).length),top=Math.max(0,...tieCounts),tied=players.filter(p=>tieCounts[p.id]===top&&top>0).map(p=>p.id);
+ const runoffCounts=players.map(p=>runoffVotes.filter(v=>v===p.id).length),runoffTop=Math.max(0,...runoffCounts),runoffTied=players.filter(p=>runoffCounts[p.id]===runoffTop&&runoffTop>0).map(p=>p.id);
+ const accused=runoffCandidates.length?(runoffTied.length===1?runoffTied[0]:-1):(tied.length===1?tied[0]:-1);
  const caught=accused===killer?.id;
  return <main className="game-page whodunit-page"><header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 07 / WHODUNIT</span></header><section className="game-wrap whodunit-wrap"><p className="game-eyebrow">WHO IS THE KILLER?</p><h1>誰是兇手？</h1><p className="game-intro">每個人都有秘密。找出藏在人群中的兇手。</p>
  <section className="how-to-panel whodunit-guide"><h2>遊戲規則</h2><div className="whodunit-guide-grid"><div><strong>4–10 人</strong><span>共用一支手機輪流操作</span></div><div><strong>一名兇手</strong><span>可以說謊、隱瞞及誤導</span></div><div><strong>秘密資訊</strong><span>其他玩家須如實回答已知事實</span></div><div><strong>全員投票</strong><span>正確指認兇手即可獲勝</span></div></div><p className="whodunit-note">案件與人物均為虛構。玩家可以隱瞞自己的秘密，但只有兇手可以說謊。</p></section>
