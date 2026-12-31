@@ -18,3 +18,5 @@ Notable project changes are recorded here.
 - Started Game 06, Reaction Test, with a playable host-observation implementation.
 - Added three mode rule sets, 30-challenge progression, chained signals, manual error scoring, cumulative rankings, countdown, and synthesized cue sounds.
 - Documented phone-sync mode as pending Supabase realtime setup; it is not represented as operational.
+- Added a low-volume synthesized background motif that changes character by mode and increases tempo across challenge numbers.
+- Updated the Game 06 collection card to identify the host-observation prototype.
