@@ -37,7 +37,7 @@ Mobile / Desktop Browser
 - Shared room infrastructure exists for other multiplayer games. Game 06 uses isolated `reaction_test_*` tables and RPCs to avoid changing their data model.
 - Game 06 stores room, player and response events in dedicated tables. RLS is enabled and direct client table access is revoked; clients use validated RPCs.
 - Realtime Broadcast sends room-scoped events on `reaction:<room-code>` topics. Room codes and player UUIDs are bearer credentials; keep them private.
-- The Game 06 migration files are in `supabase/migrations/`.
+- The Game 06 migration files are in `supabase/migrations/`, including transaction locks for room joins and per-signal scoring, plus a host-validated mode-transition RPC.
 
 ## Portability
 
