@@ -5,7 +5,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type ModeId = "color" | "command" | "chaos";
-type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final" | "syncSetup" | "syncLobby" | "syncRules" | "syncCountdown" | "syncPlaying" | "syncReview" | "syncFinal";
+type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final" | "syncSetup" | "syncLobby" | "syncRules" | "syncCountdown" | "syncPlaying" | "syncReview" | "syncModeResult" | "syncFinal";
 type SyncPlayer = { id: string; name: string; is_host: boolean; total_errors: number };
 type Signal = { label: string; color: string; shape?: string; action: string; noAction?: boolean };
 
@@ -56,6 +56,7 @@ export default function ReactionTestGame() {
   const [syncSignal, setSyncSignal] = useState<Signal | null>(null);
   const [syncSignalDuration, setSyncSignalDuration] = useState(1200);
   const [syncCompletedQuestion, setSyncCompletedQuestion] = useState(1);
+  const [syncNextModeIndex, setSyncNextModeIndex] = useState(1);
   const [syncResponse, setSyncResponse] = useState<string | null>(null);
   const [syncResponses, setSyncResponses] = useState<Record<string, { name: string; correct: boolean; ms: number }>>({});
   const [syncConnected, setSyncConnected] = useState(false);
@@ -217,9 +218,18 @@ export default function ReactionTestGame() {
         if (event.is_final) setStage("syncFinal");
         else {
           const changedMode = event.next_mode_index !== modeIndex;
-          setModeIndex(event.next_mode_index); setQuestionIndex(event.next_question_index);
-          setStage(changedMode ? "syncRules" : "syncReview");
+          if (changedMode) {
+            setSyncNextModeIndex(event.next_mode_index);
+            setStage("syncModeResult");
+          } else {
+            setQuestionIndex(event.next_question_index);
+            setStage("syncReview");
+          }
         }
+      })
+      .on("broadcast", { event: "next_mode" }, ({ payload }) => {
+        const event = payload as { mode_index: number };
+        setModeIndex(event.mode_index); setQuestionIndex(0); setStage("syncRules");
       })
       .on("broadcast", { event: "room_finished" }, () => setStage("syncFinal"))
       .subscribe(status => setSyncConnected(status === "SUBSCRIBED"));
@@ -282,7 +292,9 @@ export default function ReactionTestGame() {
         const result = data as { players?: SyncPlayer[]; completed_question_index?: number };
         setSyncPlayers(result.players ?? []);
         setSyncCompletedQuestion((result.completed_question_index ?? questionIndex) + 1);
-        setStage(final ? "syncFinal" : (nextMode !== modeIndex ? "syncRules" : "syncReview"));
+        if (final) setStage("syncFinal");
+        else if (nextMode !== modeIndex) { setSyncNextModeIndex(nextMode); setStage("syncModeResult"); }
+        else setStage("syncReview");
       }
     }, syncSignalDuration);
     return () => window.clearTimeout(timer);
@@ -457,6 +469,13 @@ export default function ReactionTestGame() {
           {syncIsHost ? <button className="game-primary" onClick={startSyncCountdown}>開始下一題 <span>↗</span></button> : <div className="sync-waiting">等待房主繼續…</div>}
         </div>}
 
+        {stage === "syncModeResult" && <div className="game-panel">
+          <div className="step-label">MODE {mode.number} — RESULTS</div>
+          <h2>{mode.title}完成！</h2>
+          <p>本模式 10 題結束，失誤越少排名越前面。</p>
+          <div className="leaderboard">{[...syncPlayers].sort((a, b) => a.total_errors - b.total_errors).map((p, i) => <div className="leader-row" key={p.id}><span className="leader-rank">{String(i + 1).padStart(2, "0")}</span><b>{p.name}</b><strong>{p.total_errors}<small> 次失誤</small></strong></div>)}</div>
+          {syncIsHost ? <button className="game-primary" onClick={() => { void syncChannelRef.current?.send({ type: "broadcast", event: "next_mode", payload: { mode_index: syncNextModeIndex } }); setModeIndex(syncNextModeIndex); setQuestionIndex(0); setStage("syncRules"); }}>進入下一模式：{MODES[syncNextModeIndex].title} <span>↗</span></button> : <div className="sync-waiting">等待房主進入下一模式…</div>}
+        </div>}
         {stage === "syncFinal" && <div className="game-panel final-panel">
           <div className="step-label">PHONE SYNC — FINAL RESULTS</div><div className="champion-mark">♛</div><h2>反應力之王</h2>
           <p>三種模式、三十道挑戰，失誤最少者獲勝。</p>
