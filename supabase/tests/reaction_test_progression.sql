@@ -120,6 +120,16 @@ begin
   end if;
 
   begin
+    perform public.reaction_test_submit_response(v_code, v_player, '拍手');
+    raise exception 'TEST FAILED: response accepted after signal finalization';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message <> '目前沒有可回應的有效訊號。' then
+      raise exception 'TEST FAILED: unexpected finalized-signal response error: %', v_message;
+    end if;
+  end;
+
+  begin
     perform public.reaction_test_finish_question(v_code, v_player, 0, 3, false);
     raise exception 'TEST FAILED: skipped question was accepted';
   exception when others then
