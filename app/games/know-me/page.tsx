@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import GameHowTo from "@/components/game-how-to";
 
 type Mode = "guess" | "know" | "truth";
-type Phase = "setup" | "target" | "handoff" | "guess" | "reveal";
+type Phase = "setup" | "target" | "handoff" | "guess" | "reveal" | "leaderboard";
 type Question = { q: string; options?: string[] };
 
 const QUESTIONS: Question[] = [
@@ -106,7 +106,8 @@ export default function KnowMePage() {
   const [phase, setPhase] = useState<Phase>("setup");
   const [answer, setAnswer] = useState("");
   const [truth, setTruth] = useState<"true" | "false" | null>(null);
-  const [guesses, setGuesses] = useState<string[]>([]);\n  const [scores, setScores] = useState<Record<string, number>>({});
+  const [guesses, setGuesses] = useState<string[]>([]);
+  const [scores, setScores] = useState<Record<string, number>>({});
   const [guessIndex, setGuessIndex] = useState(0);
   const [notice, setNotice] = useState("");
 
@@ -155,7 +156,20 @@ export default function KnowMePage() {
     next[guessIndex] = value.trim();
     setGuesses(next);
     setNotice("");
-    if (guessIndex + 1 >= guessers.length) {\n      if (mode !== "know") {\n        setScores(old => {\n          const updated = { ...old };\n          guessers.forEach((player, index) => {\n            const correct = mode === "truth" ? next[index] === truth : next[index] === answer;\n            if (correct) updated[player.name] = (updated[player.name] || 0) + 1;\n            else if (updated[player.name] === undefined) updated[player.name] = 0;\n          });\n          return updated;\n        });\n      }\n      setPhase("reveal");\n    }
+    if (guessIndex + 1 >= guessers.length) {
+      if (mode !== "know") {
+        setScores(old => {
+          const updated = { ...old };
+          guessers.forEach((player, index) => {
+            const correct = mode === "truth" ? next[index] === truth : next[index] === answer;
+            if (correct) updated[player.name] = (updated[player.name] || 0) + 1;
+            else if (updated[player.name] === undefined) updated[player.name] = 0;
+          });
+          return updated;
+        });
+      }
+      setPhase("reveal");
+    }
     else { setGuessIndex(guessIndex + 1); setPhase("handoff"); }
   }
   function reset() { setPhase("setup"); setAnswer(""); setTruth(null); setGuesses([]); setGuessIndex(0); setScores({}); setNotice(""); }
@@ -224,9 +238,11 @@ export default function KnowMePage() {
         <div className="step-label">THE REVEAL · 揭曉答案</div>
         <h2>{mode === "guess" ? "誰猜中了他的選擇？" : mode === "know" ? "誰最了解他的想法？" : "誰看穿了真心話？"}</h2>
         <div className="know-question"><small>主角的問題</small><strong>{question.q}</strong><p>{answer}</p>{mode === "truth" && <b>{truth === "true" ? "主角設定：這是真的" : "主角設定：這是假的"}</b>}{mode === "know" && <small>本模式不自動判分，請大家一起討論哪個猜測最接近。</small>}</div>
-        <div className="know-results">{guessers.map((p, i) => <article key={p.index}><strong>{p.name}</strong><p>{mode === "truth" ? (guesses[i] === truth ? "猜對真偽" : "猜錯真偽") : guesses[i]}</p>{(mode === "truth" || mode === "guess") && <small>{mode === "truth" ? (guesses[i] === truth ? "答對" : "答錯") : (guesses[i] === answer ? "猜中！" : "沒猜中")}</small>}</article>)}</div>\n        {mode !== "know" && <section className="know-scoreboard"><div className="step-label">SCOREBOARD · 累積積分</div><div className="know-results">{guessers.map((p, i) => { const correct = mode === "truth" ? guesses[i] === truth : guesses[i] === answer; return <article key={p.index}><strong>{p.name}</strong><p>{correct ? "+1 分" : "0 分"}</p><small>累積 {scores[p.name] || 0} 分</small></article>; })}</div><p className="know-help">每猜中一次得 1 分；分數會累計到你按下「回到設定」為止。</p></section>}
-        <div className="know-player-actions"><button className="game-secondary" onClick={reset}>回到設定</button><button className="game-primary" onClick={start}>再玩一回合 ↗</button></div>
+        <div className="know-results">{guessers.map((p, i) => <article key={p.index}><strong>{p.name}</strong><p>{mode === "truth" ? (guesses[i] === truth ? "猜對真偽" : "猜錯真偽") : guesses[i]}</p>{(mode === "truth" || mode === "guess") && <small>{mode === "truth" ? (guesses[i] === truth ? "答對" : "答錯") : (guesses[i] === answer ? "猜中！" : "沒猜中")}</small>}</article>)}</div>
+        {mode !== "know" && <section className="know-scoreboard"><div className="step-label">SCOREBOARD · 累積積分</div><div className="know-results">{guessers.map((p, i) => { const correct = mode === "truth" ? guesses[i] === truth : guesses[i] === answer; return <article key={p.index}><strong>{p.name}</strong><p>{correct ? "+1 分" : "0 分"}</p><small>累積 {scores[p.name] || 0} 分</small></article>; })}</div><p className="know-help">每猜中一次得 1 分；分數會累計到你按下「回到設定」為止。</p></section>}
+        <div className="know-player-actions"><button className="game-secondary" onClick={reset}>回到設定</button><button className="game-secondary" onClick={() => setPhase("leaderboard")}>查看總排名</button><button className="game-primary" onClick={start}>再玩一回合 ↗</button></div>
       </section>}
+      {phase === "leaderboard" && <section className="broken-panel"><div className="step-label">FINAL RANKING · 最終排行榜</div><h2>誰才是最懂大家的人？</h2><p className="know-help">依照「默契猜猜樂」與「真心大考驗」累積的答對次數排名；「誰最懂我」由現場自行討論，不列入積分。</p><div className="know-results">{players.map(name => ({ name, score: scores[name] || 0 })).sort((a, b) => b.score - a.score).map((item, index, list) => <article key={item.name}><strong>{index + 1}. {item.name}</strong><p>{item.score} 分</p><small>{item.score === list[0]?.score ? (index === 0 ? "目前領先" : "並列最高分") : "繼續加油"}</small></article>)}</div><div className="know-player-actions"><button className="game-secondary" onClick={() => setPhase("setup")}>繼續設定</button><button className="game-primary" onClick={start}>再玩一回合 ↗</button></div></section>}
       {phase !== "setup" && <button className="broken-exit" onClick={reset}>結束遊戲，返回設定</button>}
     </section>
     <footer className="footer"><span>MAKE A MOMENT. MAKE A MEMORY.</span><span>PARTY GAME CLUB · GAME 05</span></footer>
