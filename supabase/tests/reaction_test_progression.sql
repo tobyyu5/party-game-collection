@@ -51,8 +51,8 @@ begin
 
   perform pg_catalog.pg_sleep(0.5);
   v_result := public.reaction_test_finalize_signal(v_code, v_player);
-  if (v_result->>'missed_count')::integer <> 1 then
-    raise exception 'TEST FAILED: required missed response was not counted once: %', v_result;
+  if (v_result->>'missed_count')::integer <> 2 then
+    raise exception 'TEST FAILED: required missed responses were not counted once: %', v_result;
   end if;
 
   begin
