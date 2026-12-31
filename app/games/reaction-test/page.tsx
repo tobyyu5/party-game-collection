@@ -21,7 +21,7 @@ const COLORS = [
 const LIMITS = [2000, 2000, 1500, 1500, 1200, 1500, 1200, 1000, 800, 600];
 const SIGNAL_COUNTS = [1, 1, 1, 1, 1, 2, 3, 4, 5, 6];
 
-function buildSignal(mode: ModeId, index: number): Signal {
+function buildSignal(mode: ModeId): Signal {
   if (mode === "color") {
     const c = COLORS[Math.floor(Math.random() * COLORS.length)];
     return { label: c.name, color: c.value, action: ({ 紅色: "拍手", 藍色: "舉手", 綠色: "蹲下", 黃色: "摸頭", 灰色: "保持不動" } as Record<string, string>)[c.name], noAction: c.name === "灰色" };
@@ -51,12 +51,10 @@ export default function ReactionTestGame() {
   const [signal, setSignal] = useState<Signal | null>(null);
   const [players, setPlayers] = useState<string[]>(["玩家 1", "玩家 2", "玩家 3", "玩家 4"]);
   const [newName, setNewName] = useState("");
-  const [scores, setScores] = useState<Record<string, number>>({});
   const [questionErrors, setQuestionErrors] = useState<Record<string, number>>({});
   const [totalErrors, setTotalErrors] = useState<Record<string, number>>({});
   const [soundOn, setSoundOn] = useState(true);
   const [countdown, setCountdown] = useState(3);
-  const [modeScores, setModeScores] = useState<number[][]>([[], [], []]);
   const [history, setHistory] = useState<string[]>([]);
   const audioRef = useRef<AudioContext | null>(null);
   const mode = MODES[modeIndex];
@@ -98,7 +96,7 @@ export default function ReactionTestGame() {
 
   useEffect(() => {
     if (stage !== "playing") return;
-    const next = buildSignal(mode.id, signalIndex);
+    const next = buildSignal(mode.id);
     setSignal(next);
     tone(560, 0.1, "square");
     const interval = questionIndex < 7 ? Math.max(650, LIMITS[questionIndex]) : questionIndex === 7 ? 850 + Math.random() * 500 : questionIndex === 8 ? 650 + Math.random() * 500 : 450 + Math.random() * 350;
@@ -126,7 +124,6 @@ export default function ReactionTestGame() {
     setQuestionErrors({});
     if (questionIndex < 9) { setQuestionIndex(v => v + 1); setStage("ready"); }
     else {
-      setModeScores(v => { const copy = [...v]; copy[modeIndex] = players.map(p => nextTotals[p] ?? 0); return copy; });
       setStage("modeResult");
     }
   };
@@ -136,7 +133,7 @@ export default function ReactionTestGame() {
   };
   const resetGame = () => {
     setStage("welcome"); setModeIndex(0); setQuestionIndex(0); setSignalIndex(0); setSignal(null);
-    setScores({}); setQuestionErrors({}); setTotalErrors({}); setModeScores([[], [], []]); setHistory([]);
+    setQuestionErrors({}); setTotalErrors({}); setHistory([]);
   };
 
   return (
@@ -176,7 +173,7 @@ export default function ReactionTestGame() {
           <div className="challenge-heading"><span>第 {questionNumber} 題</span><b>{isChain ? "連續訊號" : "單次訊號"}</b></div>
           <h2>{isChain ? `連續反應 · ${signalCount} 個訊號` : "準備接收訊號"}</h2>
           <p>{isChain ? "每個訊號出現時立即做出反應，不需要記住整串。" : "訊號出現後，依照本模式規則立刻反應。"}</p>
-          <div className="countdown-preview"><span>準備倒數</span><strong>3</strong><span>2</span><span>1</span></div>
+          <div className="countdown-preview"><span>準備倒數</span><strong>{countdown}</strong><span>2</span><span>1</span></div>
           <div className="reaction-meta"><span>反應時限 <b>{(LIMITS[questionIndex] / 1000).toFixed(1)} 秒</b></span><span>訊號數量 <b>{signalCount}</b></span></div>
           <button className="game-primary" onClick={startQuestion}>開始本題 <span>↗</span></button>
         </div>}
