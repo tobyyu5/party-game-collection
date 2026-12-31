@@ -37,7 +37,7 @@
 ## Music and sound
 - Three different musical moods: light/playful, tense/faster, high-pressure/fast.
 - Tempo should build as the challenge number increases within each mode.
-- Short signal, countdown, and feedback sounds should not obscure subsequent signals.
+- Short signal and countdown cues should not obscure subsequent signals; correctness feedback is recorded by the host in observation mode.
 - Sound can be muted without changing scoring.
 - The current first implementation uses synthesized browser audio: short countdown/signal cues plus a mode-specific musical motif whose tempo increases as challenge numbers advance. It is generated in-browser rather than using mastered audio tracks; production music assets and final mixing remain a follow-up.
 
@@ -50,7 +50,7 @@
 - [x] Three mode rule screens and 30-challenge progression.
 - [x] Single and chained signal presentation.
 - [x] Host-entered per-player error recording and cumulative leaderboard.
-- [x] Countdown and short synthesized signal tones with mute control.
+- [x] Countdown, short synthesized signal tones, and mode-specific synthesized background motif with mute control.
 - [ ] Full original background music tracks and mix/mastering.
 - [ ] Supabase room creation, player join, realtime synchronized signals.
 - [ ] Automatic phone-mode reaction measurement and server-authoritative scoring.
