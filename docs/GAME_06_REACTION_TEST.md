@@ -1,41 +1,60 @@
 # Game 06 — 反應力大考驗
 
-## Purpose
-考驗反應速度與臨場專注力。
+## Game concept
+全員同時參賽的反應力遊戲。共三種模式、每模式十題，從單次訊號逐步進入連續訊號。失誤累積計分，不淘汰玩家。
 
-## Confirmed information
-- This game is part of the agreed initial collection of ten party games.
-- A dedicated route and specification record have been created.
-- The exact rules and interaction details have not yet been confirmed.
+## Modes
+### 01 眼明手快
+- 紅色＝拍手；藍色＝舉手；綠色＝蹲下；黃色＝摸頭；灰色＝保持不動。
+- 題目 01–05 單一訊號；06–10 連續訊號（2、3、4、5、6 個）。
 
-## Rules and flow
-**Status: To be defined with the user.**
+### 02 指令陷阱
+- 正向指令照文字執行。
+- 否定指令使用固定替代動作：不要拍手＝舉手；不要舉手＝蹲下；不要蹲下＝摸頭；不要摸頭＝拍手。
+- 不要動＝保持不動。
+- 判斷以文字為準，不以背景色為準。
 
-Do not infer or finalize player counts, turn order, scoring, win conditions, elimination, timers, or other mechanics without user confirmation.
+### 03 極限混亂
+- 紅色＋圓形＝拍手；紅色＋三角形＝舉手。
+- 藍色＋圓形＝蹲下；藍色＋三角形＝摸頭。
+- 灰色＋任意圖案＝保持不動。
 
-## Experience and screens
-To be designed after the rules are confirmed:
-- Entry / room setup
-- Lobby / player list (if multiplayer is required)
-- Main gameplay
-- Round or game results
-- Replay / return to game collection
+## Challenge progression
+- 01–05: one signal per challenge.
+- 06–10: immediate response to each signal in a chain; players do not memorize and replay the sequence.
+- Signal count for 01–10: 1, 1, 1, 1, 1, 2, 3, 4, 5, 6.
+- Early chain questions use predictable timing; later questions add bounded random intervals.
+- The host advances between completed challenges. Signals within a challenge play automatically.
+- The game provides a 3-2-1 countdown before each challenge.
 
-## Technical requirements to assess
-- Whether the game requires realtime multiplayer.
-- Whether game state must persist between refreshes or reconnects.
-- Whether a host or moderator role is needed.
-- Whether the game needs a timer, randomization, media, or external permissions.
-- Server-side validation and abuse prevention where relevant.
+## Scoring
+- Correct response: 0 errors.
+- Incorrect response, missed required response, or reacting to a no-action signal: +1 error.
+- Every signal in a chain is scored independently.
+- No elimination. Fewer cumulative errors ranks higher.
+- Host-observation mode records each player's errors manually after each challenge. The browser does not claim to detect physical movements.
 
-## Current implementation status
-- [x] Dedicated route scaffold created.
-- [x] Specification document created.
-- [ ] Rules confirmed.
-- [ ] Detailed interaction flow approved.
-- [ ] Gameplay implementation.
-- [ ] Multiplayer / persistence implementation (if required).
-- [ ] Cross-device and acceptance testing.
+## Music and sound
+- Three different musical moods: light/playful, tense/faster, high-pressure/fast.
+- Tempo should build as the challenge number increases within each mode.
+- Short signal, countdown, and feedback sounds should not obscure subsequent signals.
+- Sound can be muted without changing scoring.
+- The current first implementation uses short synthesized browser tones for countdown/signal cues. Full background music tracks and production audio assets remain a follow-up.
 
-## Open decisions
-All gameplay decisions remain open until discussed and confirmed with the user.
+## Play modes
+1. Host-observation mode: available as the first playable implementation. Players act together in person; host records errors.
+2. Phone-sync mode: planned. Requires a provisioned realtime backend (Supabase), room/player synchronization, authoritative event timing, and cross-device testing. Do not represent it as active until those services are configured and tested.
+
+## Current implementation
+- [x] Dedicated game route and responsive host-observation UI.
+- [x] Three mode rule screens and 30-challenge progression.
+- [x] Single and chained signal presentation.
+- [x] Host-entered per-player error recording and cumulative leaderboard.
+- [x] Countdown and short synthesized signal tones with mute control.
+- [ ] Full original background music tracks and mix/mastering.
+- [ ] Supabase room creation, player join, realtime synchronized signals.
+- [ ] Automatic phone-mode reaction measurement and server-authoritative scoring.
+- [ ] Browser/device acceptance testing and Vercel deployment verification.
+
+## Important implementation note
+The first release intentionally does not pretend that local browser state can synchronize multiple phones. The phone-sync mode is not available until realtime infrastructure is configured. The host-observation game is usable without a backend.
