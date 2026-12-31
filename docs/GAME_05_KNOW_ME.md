@@ -1,41 +1,31 @@
 # Game 05 — 你真的認識我嗎？
 
-## Purpose
-用問題與答案測試彼此的熟悉程度。
+## Current prototype gameplay
 
-## Confirmed information
-- This game is part of the agreed initial collection of ten party games.
-- A dedicated route and specification record have been created.
-- The exact rules and interaction details have not yet been confirmed.
+The existing route implements three modes:
 
-## Rules and flow
-**Status: To be defined with the user.**
+1. **默契猜猜樂** — the selected player chooses one of the supplied options; other players privately guess the choice.
+2. **誰最懂我** — the selected player writes a free-form answer; other players privately write their guesses.
+3. **真心大考驗** — the selected player writes a statement and marks it true or false; other players guess.
 
-Do not infer or finalize player counts, turn order, scoring, win conditions, elimination, timers, or other mechanics without user confirmation.
+- Player count: **3–8**.
+- The room host selects the mode and starts each round.
+- The selected player answers first. Other players submit guesses in turn.
+- The answer and guesses are stored as per-player private state and are revealed only after every player has submitted.
+- The current prototype awards a point for a correct guess in the choice and true/false modes; free-form answers are revealed for group comparison.
 
-## Experience and screens
-To be designed after the rules are confirmed:
-- Entry / room setup
-- Lobby / player list (if multiplayer is required)
-- Main gameplay
-- Round or game results
-- Replay / return to game collection
+## Multiplayer implementation
 
-## Technical requirements to assess
-- Whether the game requires realtime multiplayer.
-- Whether game state must persist between refreshes or reconnects.
-- Whether a host or moderator role is needed.
-- Whether the game needs a timer, randomization, media, or external permissions.
-- Server-side validation and abuse prevention where relevant.
+- Cross-device room creation and joining.
+- Shared player list, target selection, turn progression, round reveal, and leaderboard.
+- Server-side completion guard prevents early reveal.
+- Player-private answers and guesses are not returned to other players before reveal.
 
-## Current implementation status
-- [x] Dedicated route scaffold created.
-- [x] Specification document created.
-- [ ] Rules confirmed.
-- [ ] Detailed interaction flow approved.
-- [ ] Gameplay implementation.
-- [ ] Multiplayer / persistence implementation (if required).
-- [ ] Cross-device and acceptance testing.
+## Status
 
-## Open decisions
-All gameplay decisions remain open until discussed and confirmed with the user.
+- [x] Dedicated route and current three-mode gameplay.
+- [x] Cross-device room and player identity.
+- [x] Private answer/guess storage and reveal gate.
+- [x] Round progression and leaderboard state.
+- [ ] Final user confirmation of the prototype's scoring/rule details.
+- [ ] Complete cross-device play-through on separate devices.
