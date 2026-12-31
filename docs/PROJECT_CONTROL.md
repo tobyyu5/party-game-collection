@@ -10,7 +10,7 @@ This is the handoff document for continuing work across sessions. Read this file
 
 ## Product requirements
 1. Mobile-first responsive web experience.
-2. Multiplayer support with synchronized player/game state.
+2. Multiplayer support with synchronized player/game state where the game format requires it.
 3. Persist data needed to resume or complete a game.
 4. Maintainable architecture and documented decisions.
 5. Source code and data model should be portable; avoid unnecessary vendor lock-in.
@@ -22,10 +22,10 @@ This is the handoff document for continuing work across sessions. Read this file
 - Supabase
 - GitHub
 
-These are the agreed direction, not proof that services have already been provisioned or connected.
+These are the agreed direction, not proof that every game uses every service.
 
 ## Game collection
-The original ten game routes and individual specification documents have been scaffolded. Game 11, Time Bomb Party, has been added from the recovered legacy repository `tobyyu5/Time-bomb`. Its original `index2.html` is preserved at `public/time-bomb/index.html` and displayed through `/games/time-bomb`. This keeps the legacy implementation isolated from the Next.js app while making it part of the collection. The legacy app uses Firebase Realtime Database REST/SSE plus BroadcastChannel; this is separate from the planned shared Supabase platform. See `docs/GAME_BACKLOG.md` for current status. Games 02–10 remain placeholders; Game 01 remains a local UI prototype.
+The original game routes and specification documents are maintained in `docs/GAME_BACKLOG.md`. Game 11, Time Bomb Party, is kept isolated as a legacy standalone app at `/games/time-bomb`, preserving its original Firebase-based implementation. Games 01–08 have received implementation work; their tested status and multiplayer scope must be read from their individual specifications. Game 08 currently uses same-device pass-and-play with local save/resume, not cross-device realtime sync.
 
 ## Voting behavior already discussed
 For games that use player voting, the agreed default is:
@@ -40,11 +40,11 @@ For games that use player voting, the agreed default is:
 ## Current milestone sequence
 1. [x] Commit and maintain the project control documents.
 2. [x] Scaffold the Next.js application.
-3. [x] Establish the shared home page and ten original game entry routes.
+3. [x] Establish the shared home page and original game entry routes.
 4. [x] Integrate the recovered Time Bomb Party legacy app as Game 11.
-5. [x] Create individual specification records for all ten original games.
-6. [ ] Confirm rules and detailed interaction flows game by game.
-7. [ ] Connect Supabase when the data model and realtime needs are ready.
+5. [x] Create individual specification records for the original games.
+6. [ ] Complete and acceptance-test game implementations.
+7. [ ] Connect or extend Supabase for games that need cross-device realtime state.
 8. [ ] Deploy through Vercel and verify the public URL.
 
 ## Guardrails
