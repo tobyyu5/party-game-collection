@@ -48,18 +48,22 @@ function RankingChaosContent(){
   const items=r?(r.q.players?players.filter(p=>p.id!==r.target).map(p=>p.name):r.q.options):[],list=draft.length?draft:items;
   const scores=players.map(p=>({...p,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);
   const isMyTurn=Boolean(room.snapshot?.players[g.actor]?.id===room.playerId);
-  function publicState(value:Save){return {...value,rounds:value.rounds.map(round=>({...round,truth:[],sub:{},guesses:{}}))};}
+  function publicState(value:Save){return {...value,rounds:value.rounds.map(round=>{const {answer:_answer,...publicQuestion}=round.q;return {...round,q:publicQuestion,truth:[],sub:{},guesses:{}};})};}
   function hydrateRound(round:R,index:number,privateMap:Record<string,Record<string,unknown>>):R{
-    const answers=room.snapshot?.players.map(player=>(privateMap[player.id]?.answers as Record<string,Record<string,unknown>>|undefined)?.[String(index)]??{})??[];
+    const roomPlayers=room.snapshot?.players??[];
+    const answers=roomPlayers.map(player=>(privateMap[player.id]?.answers as Record<string,Record<string,unknown>>|undefined)?.[String(index)]??{});
+    const hostId=roomPlayers.find(player=>player.is_host)?.id;
+    const answerKeys=(hostId?privateMap[hostId]?.answerKeys:undefined) as Record<string,string>|undefined;
+    const question=round.mode==="competitive"&&answerKeys?.[String(index)]?{...round.q,answer:answerKeys[String(index)]}:round.q;
     if(round.mode==="guess"){
       const truth=(answers[round.target]?.truth as string[])??[];
       const guesses:Record<number,string[]>={};
       answers.forEach((entry,id)=>{if(id!==round.target&&Array.isArray(entry.guess))guesses[id]=entry.guess as string[];});
-      return {...round,truth,guesses,sub:{}};
+      return {...round,q:question,truth,guesses,sub:{}};
     }
     const sub:Record<number,string[]>={};
     answers.forEach((entry,id)=>{if(Array.isArray(entry.rank))sub[id]=entry.rank as string[];});
-    return {...round,truth:[],sub,guesses:{}};
+    return {...round,q:question,truth:[],sub,guesses:{}};
   }
   function hydrateSave(value:Save,privateMap:Record<string,Record<string,unknown>>):Save{
     if(!value.rounds?.length)return value;
@@ -93,9 +97,10 @@ function RankingChaosContent(){
     const base={...g,names:joined,scores:joined.map(()=>0),rounds:[],index:0,actor:0,stage:"rank"} as Save;
     const next=buildRound(base,0);
     try{
-      const privateStates=Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{}}]));
+      const hostId=room.snapshot.players.find(player=>player.is_host)?.id;
+      const privateStates=Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{},answerKeys:player.id===hostId&&next.rounds[0]?.q.answer?{"0":next.rounds[0].q.answer}: {}}]));
       await room.initializePrivateStates(privateStates);
-      await room.saveSession({phase:next.stage,state:publicState(next),privateState:{answers:{}}});
+      await room.saveSession({phase:next.stage,state:publicState(next),privateState:privateStates[room.playerId]??{answers:{}}});
       setG(next);setNotice("");
     }catch(error){setNotice(error instanceof Error?error.message:"無法開始多人遊戲。");}
   }
@@ -145,12 +150,17 @@ function RankingChaosContent(){
     if(!room.isHost||!room.snapshot)return;
     if(g.index+1>=g.total){const next={...g,stage:"finish"};try{await room.saveSession({phase:"finish",state:publicState(next)});setG(next);}catch(error){setNotice(error instanceof Error?error.message:"無法結束本場。");}return;}
     const next=buildRound(g,g.index+1);
-    try{await room.saveSession({phase:next.stage,state:publicState(next)});setG(next);setNotice("");}
+    const privateState={...room.snapshot.private_state};
+    const answerKeys={...((privateState.answerKeys as Record<string,string>|undefined)??{})};
+    const nextAnswer=next.rounds[next.index]?.q.answer;
+    if(nextAnswer)answerKeys[String(next.index)]=nextAnswer;
+    privateState.answerKeys=answerKeys;
+    try{await room.saveSession({phase:next.stage,state:publicState(next),privateState});setG(next);setNotice("");}
     catch(error){setNotice(error instanceof Error?error.message:"無法開始下一回合。");}
   }
   async function reset(){
     if(!room.isHost||!room.snapshot)return;
-    try{await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{}}])));await room.saveSession({phase:"setup",state:{},privateState:{answers:{}}});setG(blank());setDraft([]);setNotice("");}
+    try{await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player=>[player.id,{answers:{}}])));await room.saveSession({phase:"setup",state:{},privateState:{answers:{},answerKeys:{}}});setG(blank());setDraft([]);setNotice("");}
     catch(error){setNotice(error instanceof Error?error.message:"重設失敗。");}
   }
   function toggleMode(m:Mode){update("modes",g.modes.includes(m)?g.modes.filter(x=>x!==m):[...g.modes,m]);}
