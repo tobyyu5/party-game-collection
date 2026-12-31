@@ -349,6 +349,13 @@ export default function ReactionTestGame() {
   }, [stage, tone]);
 
   useEffect(() => {
+    if (stage !== "final" && stage !== "syncFinal") return;
+    tone(660, 0.16, "triangle");
+    const timer = window.setTimeout(() => tone(880, 0.24, "triangle"), 180);
+    return () => window.clearTimeout(timer);
+  }, [stage, tone]);
+
+  useEffect(() => {
     if (!soundOn || !["countdown", "playing", "review", "syncCountdown", "syncPlaying", "syncReview"].includes(stage)) return;
     const ctx = audioRef.current;
     if (!ctx) return;
