@@ -101,7 +101,6 @@ function RankingChaosContent(){
   }
   function move(i:number,d:number){const j=i+d;if(j<0||j>=list.length)return;const x=[...list];[x[i],x[j]]=[x[j],x[i]];setDraft(x);}
   async function beginRank(){if(!isMyTurn)return;const next={...g,stage:"rank"};try{await room.saveSession({phase:"rank",state:publicState(next)});setG(next);}catch(error){setNotice(error instanceof Error?error.message:"無法開始排名。");}}
-  async function beginRank(){if(!isMyTurn)return;const next={...g,stage:"rank"};try{await room.saveSession({phase:"rank",state:publicState(next)});setG(next);}catch(error){setNotice(error instanceof Error?error.message:"無法開始排名。");}}
   function calculateResult(base:Save,privateMap:Record<string,Record<string,unknown>>):Save{
     const rounds=[...base.rounds];const x=hydrateRound(rounds[base.index],base.index,privateMap);rounds[base.index]=x;
     const nextScores=[...base.scores],answer=x.mode==="guess"?x.truth:x.mode==="competitive"&&x.q.answer?x.q.answer:consensus(x,players.length);
