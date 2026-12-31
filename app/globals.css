@@ -274,3 +274,31 @@ h1 em{font-style:normal;color:var(--orange)}
 @media(max-width:520px){.broken-page{padding:0 17px 35px}.broken-wrap{margin:34px auto 50px}.broken-difficulty{grid-template-columns:1fr 1fr}.broken-player-list{grid-template-columns:1fr 1fr}.broken-mode b{font-size:10px}.broken-timeline-item>div{align-items:flex-start;flex-direction:column;gap:5px}}
 
 .broken-player-hint { margin: 0; padding: 14px 16px; border: 1px solid var(--line, #dedbd3); border-radius: 12px; color: var(--muted, #777); font-size: 14px; line-height: 1.7; }
+
+
+/* Game 05 — Know Me */
+.know-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.know-mode{display:flex;flex-direction:column;align-items:flex-start;gap:9px;text-align:left;padding:16px;border:1px solid #dedad1;border-radius:8px;background:#fff;color:#25241f;font:inherit;cursor:pointer}
+.know-mode.selected{border:2px solid #77805b;background:#f1f2e9;padding:15px}
+.know-mode small{font-size:9px;letter-spacing:.13em;font-weight:800;color:#77805b}
+.know-mode strong{font-size:17px}.know-mode span{font-size:11px;color:#77746d}
+.know-mode p{font-size:11px;line-height:1.7;color:#625f55;margin:0}
+.know-help{font-size:12px;line-height:1.8;color:#77746d;margin:0 0 16px}
+.know-player-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.know-player-list label{display:flex;flex-direction:column;gap:6px}
+.know-player-list label span{font-size:9px;letter-spacing:.12em;font-weight:800;color:#777d68}
+.know-player-list input{width:100%;border:1px solid #dedad1;border-radius:6px;padding:12px;background:#fff;font:inherit;font-size:13px;color:#25241f}
+.know-player-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.know-player-actions button,.know-truth-select button{border:1px solid #dedad1;border-radius:5px;background:#f7f5ef;color:#25241f;padding:10px 13px;font:inherit;font-size:11px;cursor:pointer}
+.know-player-actions button:disabled{opacity:.35;cursor:not-allowed}
+.know-question{display:flex;flex-direction:column;gap:10px;padding:19px;margin:18px 0;background:#f1f0e9;border-radius:8px}
+.know-question small{font-size:9px;letter-spacing:.12em;font-weight:800;color:#777d68}
+.know-question strong{font-size:20px;line-height:1.6}
+.know-question p{font-size:16px;line-height:1.7;margin:0}
+.know-question b{font-size:12px;color:#77805b}
+.know-truth-select{display:flex;gap:9px;margin:12px 0 16px}
+.know-truth-select button.selected{border:2px solid #77805b;background:#edf0e5;padding:9px 12px}
+.know-results{display:grid;gap:9px;margin:16px 0}
+.know-results article{padding:13px 15px;border:1px solid #e5e0d7;border-radius:7px;background:#fff}
+.know-results article strong{font-size:13px}.know-results article p{font-size:13px;line-height:1.7;margin:7px 0 0;color:#625f55}.know-results article small{font-size:10px;font-weight:800;color:#77805b}
+@media(max-width:650px){.know-mode-grid{grid-template-columns:1fr}.know-mode{gap:6px}.know-player-list{grid-template-columns:1fr 1fr}}
