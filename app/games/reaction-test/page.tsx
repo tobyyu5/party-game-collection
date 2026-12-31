@@ -55,7 +55,6 @@ export default function ReactionTestGame() {
   const [totalErrors, setTotalErrors] = useState<Record<string, number>>({});
   const [soundOn, setSoundOn] = useState(true);
   const [countdown, setCountdown] = useState(3);
-  const [history, setHistory] = useState<string[]>([]);
   const audioRef = useRef<AudioContext | null>(null);
   const mode = MODES[modeIndex];
   const questionNumber = questionIndex + 1;
@@ -120,7 +119,6 @@ export default function ReactionTestGame() {
     const nextTotals = { ...totalErrors };
     players.forEach(p => { nextTotals[p] = (nextTotals[p] ?? 0) + (questionErrors[p] ?? 0); });
     setTotalErrors(nextTotals);
-    setHistory(v => [...v, `${mode.title} Q${questionNumber}：${players.map(p => `${p} ${questionErrors[p] ?? 0}次`).join("、")}`]);
     setQuestionErrors({});
     if (questionIndex < 9) { setQuestionIndex(v => v + 1); setStage("ready"); }
     else {
@@ -133,7 +131,7 @@ export default function ReactionTestGame() {
   };
   const resetGame = () => {
     setStage("welcome"); setModeIndex(0); setQuestionIndex(0); setSignalIndex(0); setSignal(null);
-    setQuestionErrors({}); setTotalErrors({}); setHistory([]);
+    setQuestionErrors({}); setTotalErrors({});
   };
 
   return (
