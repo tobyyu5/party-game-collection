@@ -25,7 +25,7 @@ This is the handoff document for continuing work across sessions. Read this file
 These are the agreed direction, not proof that services have already been provisioned or connected.
 
 ## Game collection
-The original ten game routes and individual specification documents have been scaffolded. Game 11, Time Bomb Party, has been added from the recovered legacy repository `tobyyu5/Time-bomb`. Its original `index2.html` is preserved at `public/time-bomb/index.html` and displayed through `/games/time-bomb`. This keeps the legacy implementation isolated from the Next.js app while making it part of the collection. The legacy app uses Firebase Realtime Database REST/SSE plus BroadcastChannel; this is separate from the planned shared Supabase platform. See `docs/GAME_BACKLOG.md` for current status. Games 02–10 remain placeholders; Game 01 remains a local UI prototype.
+The original ten game routes and individual specification documents have been scaffolded. Game 11, Time Bomb Party, has been added from the recovered legacy repository `tobyyu5/Time-bomb`. Its original `index2.html` is preserved at `public/time-bomb/index.html` and displayed through `/games/time-bomb`. This keeps the legacy implementation isolated from the Next.js app while making it part of the collection. The legacy app uses Firebase Realtime Database REST/SSE plus BroadcastChannel; this is separate from the planned shared Supabase platform. See `docs/GAME_BACKLOG.md` for current status. Games 02–05 and 07–10 remain placeholders; Game 01 remains a local UI prototype. Game 06 is implemented on the dedicated work branch with host-observation and Supabase phone-sync modes; cross-device acceptance testing is pending.
 
 ## Voting behavior already discussed
 For games that use player voting, the agreed default is:
@@ -44,8 +44,8 @@ For games that use player voting, the agreed default is:
 4. [x] Integrate the recovered Time Bomb Party legacy app as Game 11.
 5. [x] Create individual specification records for all ten original games.
 6. [ ] Confirm rules and detailed interaction flows game by game.
-7. [ ] Connect Supabase when the data model and realtime needs are ready.
-8. [ ] Deploy through Vercel and verify the public URL.
+7. [x] Provision the shared Supabase backend and connect public browser configuration.\n8. [x] Add Game 06 isolated multiplayer schema, RPCs and Realtime broadcast flow.\n9. [ ] Complete cross-device QA and resolve CI findings.
+10. [ ] Merge the verified Game 06 branch and deploy through Vercel; verify the public URL.
 
 ## Guardrails
 - Do not claim a feature, deployment, database, or integration works until it has been tested.
