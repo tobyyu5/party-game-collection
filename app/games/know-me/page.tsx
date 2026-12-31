@@ -217,9 +217,9 @@ function KnowMeContent() {
       </section>}
 
       {phase === "handoff" && currentGuesser && isMyTurn && <section className="broken-panel">
-        <div className="step-label">PASS THE PHONE · 安全交棒</div>
-        <h2>請把手機交給 {currentGuesser.name}</h2>
-        <p className="know-help">上一位玩家請先放下手機，不要查看答案或猜測內容。下一位玩家拿到手機後，再按下方按鈕開始。</p>
+        <div className="step-label">NEXT PLAYER · 安全交棒</div>
+        <h2>等待玩家 {currentGuesser.name}</h2>
+        <p className="know-help">其他玩家請不要偷看主角答案。輪到你時，會在自己的裝置看到猜測任務。</p>
         <div className="know-question"><small>準備好了嗎？</small><strong>{currentGuesser.name}，輪到你了。</strong></div>
         <button className="game-primary" onClick={() => { setNotice(""); setPhase("guess"); }}>我是 {currentGuesser.name}，開始猜測 <span>↗</span></button>
       </section>}
