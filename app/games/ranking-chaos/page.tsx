@@ -27,10 +27,10 @@ const bank:Q[]=[
 {id:"v3",category:"values",prompt:"選擇工作時，最應該優先考量的是？",options:["薪資待遇","成長空間","工作自由度","團隊與主管","工作意義"]},
 {id:"v4",category:"values",prompt:"誰最可能為了理想放棄穩定生活？",options:[],players:true},
 {id:"v5",category:"values",prompt:"誰最可能在重大選擇時堅持自己的原則？",options:[],players:true},
-{id:"k1",category:"knowledge",prompt:"以距離地球由近到遠排序：以下天體哪個最靠近地球？",options:["月球","金星","火星","太陽","木星"],answer:["月球","金星","火星","太陽","木星"]},
+{id:"k1",category:"knowledge",prompt:"以地球與天體的平均距離由近到遠排序：以下哪個天體最近？",options:["月球","金星","火星","太陽","木星"],answer:["月球","太陽","金星","火星","木星"]},
 {id:"k2",category:"knowledge",prompt:"以世界人口由多到少排序：以下國家哪個人口最多？",options:["印度","中國","美國","印尼","巴基斯坦"],answer:["印度","中國","美國","印尼","巴基斯坦"]},
 {id:"k3",category:"knowledge",prompt:"以地理高度由高到低排序：以下山峰哪座最高？",options:["聖母峰","K2","干城章嘉峰","洛子峰","馬卡魯峰"],answer:["聖母峰","K2","干城章嘉峰","洛子峰","馬卡魯峰"]},
-{id:"k4",category:"knowledge",prompt:"以發明年代由早到晚排序：以下哪項最早出現？",options:["造紙術","印刷術","指南針","火藥","蒸汽機"],answer:["造紙術","印刷術","指南針","火藥","蒸汽機"]},
+{id:"k4",category:"knowledge",prompt:"以發明年代由早到晚排序：以下哪項最早出現？",options:["造紙術","印刷術","指南針","火藥","蒸汽機"],answer:["造紙術","印刷術","火藥","指南針","蒸汽機"]},
 {id:"k5",category:"knowledge",prompt:"誰最可能知道最多冷知識？",options:[],players:true}
 ];
 const formats:Record<Format,{title:string;hint:string}>={full:{title:"完整排名",hint:"從第 1 名排到最後一名。"},top3:{title:"前三名",hint:"完整排序，計分只看前三名。"},bottom3:{title:"倒數三名",hint:"完整排序，計分只看最後三名。"},ends:{title:"首尾之爭",hint:"完整排序，計分只看第一名與最後一名。"}};
