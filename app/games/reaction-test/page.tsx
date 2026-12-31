@@ -74,7 +74,6 @@ export default function ReactionTestGame() {
   const [syncCompletedQuestion, setSyncCompletedQuestion] = useState(1);
   const [syncNextModeIndex, setSyncNextModeIndex] = useState(1);
   const [syncResponse, setSyncResponse] = useState<string | null>(null);
-  const [syncResponses, setSyncResponses] = useState<Record<string, { name: string; correct: boolean; ms: number }>>({});
   const [syncConnected, setSyncConnected] = useState(false);
   const [syncError, setSyncError] = useState("");
   const syncChannelRef = useRef<RealtimeChannel | null>(null);
@@ -178,7 +177,7 @@ export default function ReactionTestGame() {
     });
     if (error) { setSyncError(error.message); return; }
     setModeIndex(targetMode); setQuestionIndex(targetQuestion); setSignalIndex(targetSignal);
-    setSyncSignal(next); setSyncSignalDuration(duration); setSyncResponse(null); setSyncResponses({});
+    setSyncSignal(next); setSyncSignalDuration(duration); setSyncResponse(null);
     setStage("syncPlaying");
   }, [syncRoomCode, syncPlayerId]);
 
@@ -262,13 +261,9 @@ export default function ReactionTestGame() {
         toneRef.current(560, 0.1, "square");
         setModeIndex(event.mode_index); setQuestionIndex(event.question_index); setSignalIndex(event.signal_index);
         setSyncSignal({ ...event.signal, action: "" }); setSyncSignalDuration(event.duration_ms);
-        setSyncResponse(null); setSyncResponses({}); setSyncError(""); setStage("syncPlaying");
+        setSyncResponse(null); setSyncError(""); setStage("syncPlaying");
       })
-      .on("broadcast", { event: "response" }, ({ payload }) => {
-        const event = payload as { player_id: string; player_name: string; is_correct: boolean; reaction_ms: number };
-        setSyncResponses(v => ({ ...v, [event.player_id]: { name: event.player_name, correct: event.is_correct, ms: event.reaction_ms } }));
-        void refresh();
-      })
+
       .on("broadcast", { event: "question_finished" }, ({ payload }) => {
         const event = payload as { is_final: boolean; completed_question_index: number; next_mode_index: number; next_question_index: number; players: SyncPlayer[] };
         setSyncPlayers(event.players ?? []);
@@ -337,7 +332,7 @@ export default function ReactionTestGame() {
         });
         if (nextError) { setSyncError(nextError.message); return; }
         setSignalIndex(nextIndex); setSyncSignal(next); setSyncSignalDuration(duration);
-        setSyncResponse(null); setSyncResponses({});
+        setSyncResponse(null);
       } else {
         const final = modeIndex === 2 && questionIndex === 9;
         const nextMode = questionIndex === 9 ? Math.min(2, modeIndex + 1) : modeIndex;
@@ -515,7 +510,6 @@ export default function ReactionTestGame() {
             {["拍手", "舉手", "蹲下", "摸頭"].map(action => <button key={action} disabled={!!syncResponse} onClick={() => void submitSyncResponse(action)}>{action}</button>)}
           </div>
           {syncResponse && <div className={"sync-response " + (syncResponse.startsWith("正確") ? "correct" : "incorrect")}>{syncResponse}</div>}
-          {syncIsHost && <div className="sync-host-feed"><b>即時回應　{Object.keys(syncResponses).length} / {syncPlayers.length}</b>{Object.values(syncResponses).map((r, i) => <span key={i}>{r.name}：{r.correct ? "正確" : "失誤"}（{r.ms} ms）</span>)}</div>}
           <button className="sound-toggle" onClick={() => setSoundOn(v => !v)}>{soundOn ? "♫ 音效與背景音樂開啟" : "♪ 音效與背景音樂關閉"}</button>
           <div className="sync-live-status">{syncConnected ? "● 同步連線中" : "○ 重新連線中"} · 訊號結束後自動進入下一步</div>
           {syncError && <p className="sync-error">{syncError}</p>}
