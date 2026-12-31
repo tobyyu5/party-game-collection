@@ -66,7 +66,7 @@
 - [x] Single and chained signal presentation, with increasing difficulty and timing variation.
 - [x] Manual host scoring and cumulative leaderboard.
 - [x] Mode-specific synthesized background audio and mute control.
-- [x] Supabase multiplayer schema and RPC migrations applied, including concurrency locking and host-validated mode transitions.
+- [x] Supabase multiplayer schema and RPC migrations applied, including concurrency locking and host-validated mode transitions. All 13 Game 06 migration filenames now match the exact versions recorded by the linked Supabase project.
 - [x] Room creation/join, lobby, Realtime signal delivery, response recording, missed-response scoring, response recovery, per-mode results and final ranking UI implemented.
 - [x] Server-side deadline guard, mandatory finalization sequencing, and exact 30-question / 75-signal progression enforced by database RPCs.
 - [x] Transient disconnect recovery preserves the room/player session credentials and retries state refresh.
