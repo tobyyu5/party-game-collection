@@ -191,6 +191,7 @@ export default function ReactionTestGame() {
     });
     if (error) { setSyncResponse(null); setSyncError(error.message); return; }
     const result = data as { is_correct: boolean; reaction_ms: number };
+    tone(result.is_correct ? 760 : 190, 0.16, result.is_correct ? "sine" : "square");
     setSyncResponse((result.is_correct ? "正確！" : "失誤！") + result.reaction_ms + " ms");
   };
 
