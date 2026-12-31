@@ -9,6 +9,8 @@ declare
   v_room jsonb;
   v_code text;
   v_player uuid;
+  v_player2 uuid;
+  v_joined jsonb;
   v_message text;
   v_result jsonb;
   v_mode integer;
@@ -19,6 +21,8 @@ begin
   v_room := public.reaction_test_create_room('RegressionHost', 2);
   v_code := v_room->>'room_code';
   v_player := (v_room->>'player_id')::uuid;
+  v_joined := public.reaction_test_join_room(v_code, 'Responder');
+  v_player2 := (v_joined->>'player_id')::uuid;
 
   -- Question 1: an early finalization and starting another signal must fail.
   perform public.reaction_test_start_signal(v_code, v_player, 0, 0, 0,
@@ -77,12 +81,19 @@ begin
   -- Question 2: a no-action signal must not count a missing response as an error.
   perform public.reaction_test_start_signal(v_code, v_player, 0, 1, 0,
     '{"label":"灰色","color":"#8b8d93","expected_action":"保持不動"}'::jsonb, 400);
+  v_result := public.reaction_test_submit_response(v_code, v_player2, '拍手');
+  if v_result->>'is_correct' <> 'false' then
+    raise exception 'TEST FAILED: action on a no-action signal was not marked incorrect';
+  end if;
   update public.reaction_test_rooms
     set signal_deadline_at = pg_catalog.clock_timestamp() - interval '1 second'
     where code = v_code;
   v_result := public.reaction_test_finalize_signal(v_code, v_player);
   if (v_result->>'missed_count')::integer <> 0 then
     raise exception 'TEST FAILED: no-action signal counted as missed: %', v_result;
+  end if;
+  if (select total_errors from public.reaction_test_players where id = v_player2) <> 1 then
+    raise exception 'TEST FAILED: reacting to a no-action signal did not add exactly one error';
   end if;
 
   begin
