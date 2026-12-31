@@ -109,7 +109,7 @@ function KnowMeContent() {
       const revealedTruth = (targetPrivate.truth === "true" || targetPrivate.truth === "false" ? targetPrivate.truth : null) as "true" | "false" | null;
       const revealedGuesses = guessers.map(player => String(privateStates[snapshot.players[player.index]?.id ?? ""]?.guess ?? ""));
       setAnswer(revealedAnswer); setTruth(revealedTruth); setGuesses(revealedGuesses);
-      if (nextMode !== "know") {
+      if (snapshot.session.phase === "reveal" && nextMode !== "know") {
         const updatedScores = { ...((state.scores as Record<number, number>) ?? {}) };
         guessers.forEach((player, index) => {
           const correct = nextMode === "truth" ? revealedGuesses[index] === revealedTruth : revealedGuesses[index] === revealedAnswer;
