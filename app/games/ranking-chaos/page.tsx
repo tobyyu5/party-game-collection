@@ -40,8 +40,9 @@ function consensus(r:R,n:number){const list=r.q.players?Object.values(r.sub).fla
 function points(rank:string[],answer:string[],f:Format){const target=f==="top3"?answer.slice(0,3):f==="bottom3"?answer.slice(-3):f==="ends"?[answer[0],answer[answer.length-1]]:answer;return target.reduce((s,x)=>{const d=Math.abs(rank.indexOf(x)-answer.indexOf(x));return s+(d===0?3:d===1?1:0);},0);}
 export default function RankingChaosGame(){
  const [g,setG]=useState<Save>(blank),[draft,setDraft]=useState<string[]>([]),[notice,setNotice]=useState(""),[resume,setResume]=useState(false);
- useEffect(()=>{try{const raw=localStorage.getItem("pgc-ranking-chaos-v1");if(raw){const x=JSON.parse(raw) as Save;if(x&&Array.isArray(x.names)&&Array.isArray(x.rounds)){setG(x);setResume(x.stage!=="setup");}}}catch{localStorage.removeItem("pgc-ranking-chaos-v1");}},[]);
+ useEffect(()=>{try{const raw=localStorage.getItem("pgc-ranking-chaos-v1");if(raw){const x=JSON.parse(raw) as Save;if(x&&Array.isArray(x.names)&&Array.isArray(x.rounds)){setG(x);setResume(x.stage!=="setup");const savedDraft=localStorage.getItem("pgc-ranking-chaos-draft-v1");if(savedDraft){const parsed=JSON.parse(savedDraft);if(Array.isArray(parsed))setDraft(parsed);}}}catch{localStorage.removeItem("pgc-ranking-chaos-v1");localStorage.removeItem("pgc-ranking-chaos-draft-v1");}},[]);
  useEffect(()=>{if(g.stage!=="setup"||g.rounds.length)localStorage.setItem("pgc-ranking-chaos-v1",JSON.stringify(g));},[g]);
+ useEffect(()=>{localStorage.setItem("pgc-ranking-chaos-draft-v1",JSON.stringify(draft));},[draft]);
  const players=useMemo(()=>g.names.map((name,id)=>({id,name:name.trim()})).filter(p=>p.name),[g.names]),r=g.rounds[g.index],actor=players[g.actor],target=r?players[r.target]:undefined;
  const items=r?(r.q.players?players.filter(p=>p.id!==r.target).map(p=>p.name):r.q.options):[],list=draft.length?draft:items;
  const scores=players.map(p=>({...p,score:g.scores[p.id]||0})).sort((a,b)=>b.score-a.score);
@@ -52,7 +53,7 @@ export default function RankingChaosGame(){
  function finish(base:Save){const x=base.rounds[base.index],scores=[...base.scores],answer=x.mode==="guess"?x.truth:x.mode==="competitive"&&x.q.answer?x.q.answer:consensus(x,players.length);if(x.mode==="guess")players.forEach(p=>{if(p.id!==x.target)scores[p.id]+=points(x.guesses[p.id]||[],answer,x.format);});else players.forEach(p=>scores[p.id]+=points(x.sub[p.id]||[],answer,x.format));setG({...base,scores,stage:"result"});setDraft([]);}
  function submit(){if(!r||!actor)return;const rounds=[...g.rounds],x={...r};if(r.mode==="guess"&&g.stage==="rank"){x.truth=[...list];rounds[g.index]=x;setG({...g,rounds,stage:"guess",actor:players.find(p=>p.id!==r.target)?.id??0});setDraft([...items]);return;}if(r.mode==="guess"){x.guesses={...x.guesses,[g.actor]:[...list]};rounds[g.index]=x;const next=players.find(p=>p.id!==r.target&&x.guesses[p.id]===undefined);if(next){setG({...g,rounds,actor:next.id});setDraft([...items]);}else finish({...g,rounds});return;}x.sub={...x.sub,[g.actor]:[...list]};rounds[g.index]=x;const next=players.find(p=>x.sub[p.id]===undefined);if(next){setG({...g,rounds,actor:next.id});setDraft([...items]);}else finish({...g,rounds});}
  function next(){if(g.index+1>=g.total){update("stage","finish");return;}newRound(g,g.index+1);}
- function reset(){localStorage.removeItem("pgc-ranking-chaos-v1");setG(blank());setDraft([]);setNotice("");setResume(false);}
+ function reset(){localStorage.removeItem("pgc-ranking-chaos-v1");localStorage.removeItem("pgc-ranking-chaos-draft-v1");setG(blank());setDraft([]);setNotice("");setResume(false);}
  function toggleMode(m:Mode){update("modes",g.modes.includes(m)?g.modes.filter(x=>x!==m):[...g.modes,m]);}
  function toggleCat(c:Category){update("cats",g.cats.includes(c)?g.cats.filter(x=>x!==c):[...g.cats,c]);}
  const result=r?(r.mode==="guess"?r.truth:r.mode==="competitive"&&r.q.answer?r.q.answer:consensus(r,players.length)):[];
