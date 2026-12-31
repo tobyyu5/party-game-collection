@@ -47,7 +47,7 @@
 
 ## Play modes
 1. Host-observation mode: players act together in person; host records each player's errors after every challenge.
-2. Phone-sync mode: each player opens the same game on their own phone, creates or joins an 8-character room code, and responds using four on-screen action buttons. Supabase Realtime broadcasts each signal and response; host controls challenge progression.
+2. Phone-sync mode: each player opens the same game on their own phone, creates or joins an 8-character room code, and responds using four on-screen action buttons. Supabase Realtime broadcasts each signal; response feedback is returned privately to the responding player, and the host receives cumulative scores at question boundaries. The host controls challenge progression.
 
 ## Multiplayer architecture and security
 - Dedicated tables: `reaction_test_rooms`, `reaction_test_players`, and `reaction_test_events`.
