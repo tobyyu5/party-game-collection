@@ -47,7 +47,7 @@ const CASES: CaseData[] = [
 ];
 
 const roleLabel:Record<Role,string>={killer:"兇手",detective:"偵探",witness:"目擊者",suspect:"嫌疑人"};
-const questionBank=["案發時，你在哪個位置？請說明你記得的時間。","你最後一次與死者接觸，是在什麼情況下？","你是否知道死者當晚正在處理的重要文件？","你是否曾經進入本案的關鍵地點？","你與死者之間，是否存在尚未解決的爭議？","你是否看見有人在關鍵時間離開現場？","你是否有理由希望這份資料不要被公開？"];
+const questionBank=["請完整說明你卡片上的行蹤說法。","請說明你與案件人物之間的關係。","你是否曾接觸案件中的關鍵地點？請根據你掌握的資訊回答。","你是否知道死者當晚正在處理的重要文件？","請說明你目前願意公開的一項案件相關資訊。","你是否曾在關鍵時間前後看見其他人？請描述你確定的部分。"];
 const shuffle=<T,>(a:T[])=>[...a].sort(()=>Math.random()-.5);
 
 export default function WhodunitGame(){
