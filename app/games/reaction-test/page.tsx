@@ -230,6 +230,7 @@ export default function ReactionTestGame() {
       const state = data as {
         players?: SyncPlayer[]; status?: string; mode_index?: number; question_index?: number;
         signal_index?: number; signal?: { label?: string; color: string; shape?: string; phase?: string };
+        my_response?: { is_correct: boolean; reaction_ms: number } | null;
         signal_deadline_at?: string | null;
       };
       setSyncPlayers(state.players ?? []);
@@ -241,7 +242,9 @@ export default function ReactionTestGame() {
           const remaining = state.signal_deadline_at ? Math.max(0, new Date(state.signal_deadline_at).getTime() - Date.now()) : 0;
           setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
           setSignalIndex(state.signal_index ?? 0); setSyncSignal({ ...state.signal, action: "" });
-          setSyncSignalDuration(remaining); setStage("syncPlaying");
+          setSyncSignalDuration(remaining);
+          setSyncResponse(state.my_response ? (state.my_response.is_correct ? "正確！" : "失誤！") + state.my_response.reaction_ms + " ms" : null);
+          setStage("syncPlaying");
         } else if ((state.mode_index ?? 0) > 0 && (state.question_index ?? 0) === 0) {
           setModeIndex((state.mode_index ?? 1) - 1); setSyncNextModeIndex(state.mode_index ?? 1);
           setSyncCompletedQuestion(10); setStage("syncModeResult");
