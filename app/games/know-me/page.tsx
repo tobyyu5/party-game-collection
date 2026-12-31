@@ -1,23 +1,146 @@
-import GameHowTo from "@/components/game-how-to";
-export default function GamePage() {
-  return (
-    <main className="page-shell">
-      <nav className="topbar">
-        <a className="brand" href="/" aria-label="一起玩首頁"><span className="brand-mark">玩</span><span>一起玩</span></a>
-        <span className="topbar-note">GAME 05 / 10</span>
-      </nav>
-      <section className="hero" style={{ minHeight: "56vh" }}>
-        <div className="hero-copy">
-          <p className="eyebrow">GAME 05 · IN THE COLLECTION</p>
-          <h1>你真的認識我嗎？</h1>
-          <p className="hero-description">用問題與答案測試彼此的熟悉程度。</p>
-          <GameHowTo description="透過一連串關於自己的問題，看看朋友對你的了解有多少。實際題型與回合規則尚未定案。" items={[{label:"🎯 題目方向",value:"個人喜好、生活習慣與共同回憶"},{label:"🧩 遊戲目標",value:"比較大家對彼此的認識程度"},{label:"📌 目前狀態",value:"玩法規格確認中，尚未開放遊玩"}]} />
+"use client";
 
-          <p className="hero-description">這款遊戲已建立專屬入口與規格紀錄，詳細玩法及操作流程尚待確認，暫未開放遊玩。</p>
-          <a className="primary-link" href="/">返回遊戲選單 <span aria-hidden="true">↗</span></a>
-        </div>
-      </section>
-      <footer className="footer"><span>MAKE A MOMENT. MAKE A MEMORY.</span><span>一起玩 © 2026</span></footer>
-    </main>
-  );
+import { useMemo, useState } from "react";
+import GameHowTo from "@/components/game-how-to";
+
+type Mode = "guess" | "know" | "truth";
+type Phase = "setup" | "target" | "guess" | "reveal";
+type Question = { q: string; options?: string[] };
+
+const QUESTIONS: Question[] = [
+  { q: "如果明天突然放假，你最想做什麼？" },
+  { q: "你最不能接受朋友哪一種行為？" },
+  { q: "你最想立刻學會哪一項技能？" },
+  { q: "你最常因為什麼事情拖延？" },
+  { q: "如果能免費去一個地方旅行，你會選哪裡？" },
+  { q: "你最在意別人對你的哪一種印象？" },
+  { q: "你覺得自己最像哪一種動物？" },
+  { q: "你最想刪掉人生中的哪一段黑歷史？" },
+  { q: "你最容易被哪一種小事收買？" },
+  { q: "如果突然中了一百萬，你第一件事會做什麼？" },
+  { q: "你最常使用哪一個表情符號？" },
+  { q: "你最想和在場哪個人交換一天人生？" },
+  { q: "你最害怕哪一種社交場合？" },
+  { q: "你覺得自己最有魅力的地方是什麼？" },
+  { q: "你最常對自己說的一句話是什麼？" },
+  { q: "你最想重來一次的人生選擇是什麼？" },
+  { q: "你最喜歡哪一種約會行程？" },
+  { q: "你最不能沒有的日常小物是什麼？" },
+  { q: "你最容易在哪種情況下失去理智？" },
+  { q: "如果要在荒島生活，你會帶在場誰？" },
+];
+
+const MODES: { id: Mode; no: string; title: string; sub: string; detail: string }[] = [
+  { id: "guess", no: "01", title: "默契猜猜樂", sub: "猜猜他會怎麼選", detail: "指定一位玩家回答問題，其他人依序猜測他的答案，最後一起揭曉。" },
+  { id: "know", no: "02", title: "誰最懂我", sub: "看誰真的了解你", detail: "指定玩家先寫下自己的答案，其他人再各自輸入猜測，比對誰最接近。" },
+  { id: "truth", no: "03", title: "真心大考驗", sub: "這句話是真的嗎？", detail: "指定玩家寫下一句關於自己的陳述，並標記真或假，其他人猜真假。" },
+];
+
+export default function KnowMePage() {
+  const [mode, setMode] = useState<Mode>("guess");
+  const [players, setPlayers] = useState(["玩家 1", "玩家 2", "玩家 3", "玩家 4"]);
+  const [target, setTarget] = useState(0);
+  const [question, setQuestion] = useState<Question>(QUESTIONS[0]);
+  const [phase, setPhase] = useState<Phase>("setup");
+  const [answer, setAnswer] = useState("");
+  const [truth, setTruth] = useState<"true" | "false">("true");
+  const [guesses, setGuesses] = useState<string[]>([]);
+  const [guessIndex, setGuessIndex] = useState(0);
+  const [notice, setNotice] = useState("");
+
+  const guessers = useMemo(() => players.map((name, index) => ({ name, index })).filter(p => p.index !== target), [players, target]);
+  const currentGuesser = guessers[guessIndex];
+
+  function updatePlayer(index: number, value: string) {
+    setPlayers(old => old.map((name, i) => i === index ? value : name));
+  }
+  function start() {
+    const clean = players.map((name, i) => name.trim() || `玩家 ${i + 1}`);
+    setPlayers(clean);
+    setTarget(Math.floor(Math.random() * clean.length));
+    setQuestion(QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)]);
+    setAnswer("");
+    setTruth("true");
+    setGuesses([]);
+    setGuessIndex(0);
+    setNotice("");
+    setPhase("target");
+  }
+  function beginGuesses() {
+    if (!answer.trim()) { setNotice(mode === "truth" ? "請先寫下一句陳述。" : "請先輸入你的答案。"); return; }
+    setNotice("");
+    setPhase("guess");
+  }
+  function submitGuess(value: string) {
+    if (!value.trim()) { setNotice("先寫下你的猜測再交棒。"); return; }
+    const next = [...guesses, value.trim()];
+    setGuesses(next);
+    setNotice("");
+    if (guessIndex + 1 >= guessers.length) setPhase("reveal");
+    else setGuessIndex(guessIndex + 1);
+  }
+  function reset() { setPhase("setup"); setAnswer(""); setGuesses([]); setGuessIndex(0); setNotice(""); }
+
+  return <main className="game-page know-me-page">
+    <header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 05 / KNOW ME</span></header>
+    <section className="game-wrap">
+      <p className="game-eyebrow">HOW WELL DO YOU KNOW EACH OTHER?</p>
+      <h1>你真的認識我嗎？</h1>
+      <p className="game-intro">朋友之間的了解程度，今天就來驗收。</p>
+      <GameHowTo description="選擇一種玩法並輸入玩家名稱。每回合系統指定一位主角，主角先回答，其他人輪流猜測；最後揭曉答案，看看誰最懂彼此。" items={[
+        { label: "01 默契猜猜樂", value: "猜指定玩家會怎麼回答問題。" },
+        { label: "02 誰最懂我", value: "先知道主角的答案，再猜出他的真實想法。" },
+        { label: "03 真心大考驗", value: "主角寫下一句陳述，其他人判斷真假。" },
+        { label: "遊玩方式", value: "現場共用一支手機，輪流操作。" },
+      ]} note="建議 3–8 人。這個版本先以單支手機輪流遊玩為主。" />
+
+      {phase === "setup" && <>
+        <section className="broken-panel">
+          <div className="step-label">01 — 選擇遊戲模式</div>
+          <div className="know-mode-grid">{MODES.map(item => <button key={item.id} className={mode === item.id ? "know-mode selected" : "know-mode"} onClick={() => setMode(item.id)}>
+            <small>MODE {item.no}</small><strong>{item.title}</strong><span>{item.sub}</span><p>{item.detail}</p>
+          </button>)}</div>
+        </section>
+        <section className="broken-panel">
+          <div className="step-label">02 — 玩家名單</div>
+          <p className="know-help">至少 3 人，最多 8 人；每回合會隨機指定一位主角。</p>
+          <div className="know-player-list">{players.map((name, i) => <label key={i}><span>PLAYER {String(i + 1).padStart(2, "0")}</span><input value={name} onChange={e => updatePlayer(i, e.target.value)} maxLength={12} /></label>)}</div>
+          <div className="know-player-actions"><button disabled={players.length <= 3} onClick={() => setPlayers(p => p.slice(0, -1))}>－ 移除玩家</button><button disabled={players.length >= 8} onClick={() => setPlayers(p => [...p, `玩家 ${p.length + 1}`])}>＋ 新增玩家</button></div>
+        </section>
+        <button className="game-primary" onClick={start}>開始遊戲 <span>↗</span></button>
+      </>}
+
+      {phase === "target" && <section className="broken-panel">
+        <div className="step-label">YOUR TURN · 主角回合</div>
+        <h2>請交給主角：{players[target]}</h2>
+        <p className="know-help">其他玩家先不要看螢幕。主角請獨自閱讀問題並完成回答。</p>
+        <div className="know-question"><small>本回合問題</small><strong>{question.q}</strong></div>
+        {mode === "truth" && <p className="know-help">請寫下一句關於自己的陳述，可以是真的，也可以是假的；再私下標記真偽。</p>}
+        <textarea className="broken-textarea" rows={3} value={answer} onChange={e => setAnswer(e.target.value)} placeholder={mode === "truth" ? "寫下一句關於自己的陳述……" : "寫下你的答案……"} />
+        {mode === "truth" && <div className="know-truth-select"><button className={truth === "true" ? "selected" : ""} onClick={() => setTruth("true")}>這是真的</button><button className={truth === "false" ? "selected" : ""} onClick={() => setTruth("false")}>這是假的</button></div>}
+        <button className="game-primary" onClick={beginGuesses}>完成回答，交給下一位 <span>↗</span></button>
+        {notice && <p className="broken-warning">{notice}</p>}
+      </section>}
+
+      {phase === "guess" && currentGuesser && <section className="broken-panel">
+        <div className="step-label">GUESS {guessIndex + 1} / {guessers.length}</div>
+        <h2>輪到 {currentGuesser.name} 猜測</h2>
+        <p className="know-help">請不要偷看主角的答案。完成後交給下一位猜測者。</p>
+        <div className="know-question"><small>{players[target]} 的問題</small><strong>{question.q}</strong></div>
+        {mode === "truth" ? <div className="know-truth-select"><button className={guesses[guessIndex] === "true" ? "selected" : ""} onClick={() => { setGuesses(old => old.map((v, i) => i === guessIndex ? "true" : v).concat(old.length === guessIndex ? ["true"] : [])); }}>我猜是真的</button><button className={guesses[guessIndex] === "false" ? "selected" : ""} onClick={() => { setGuesses(old => old.map((v, i) => i === guessIndex ? "false" : v).concat(old.length === guessIndex ? ["false"] : [])); }}>我猜是假的</button></div> : <textarea className="broken-textarea" rows={3} value={guesses[guessIndex] || ""} onChange={e => setGuesses(old => old.map((v, i) => i === guessIndex ? e.target.value : v).concat(old.length === guessIndex ? [e.target.value] : []))} placeholder="寫下你的猜測……" />}
+        <button className="game-primary" onClick={() => submitGuess(guesses[guessIndex] || "")}>送出猜測，交給下一位 <span>↗</span></button>
+        {notice && <p className="broken-warning">{notice}</p>}
+      </section>}
+
+      {phase === "reveal" && <section className="broken-panel">
+        <div className="step-label">THE REVEAL · 揭曉答案</div>
+        <h2>誰最了解 {players[target]}？</h2>
+        <div className="know-question"><small>主角的問題</small><strong>{question.q}</strong><p>{answer}</p>{mode === "truth" && <b>{truth === "true" ? "主角說：這是真的" : "主角說：這是假的"}</b>}</div>
+        <div className="know-results">{guessers.map((p, i) => <article key={p.index}><strong>{p.name}</strong><p>{mode === "truth" ? (guesses[i] === truth ? "猜對真偽" : "猜錯真偽") : guesses[i]}</p>{mode === "truth" && <small>{guesses[i] === truth ? "答對" : "答錯"}</small>}</article>)}</div>
+        <div className="know-player-actions"><button className="game-secondary" onClick={reset}>回到設定</button><button className="game-primary" onClick={start}>再玩一回合 ↗</button></div>
+      </section>}
+      {phase !== "setup" && <button className="broken-exit" onClick={reset}>結束遊戲，返回設定</button>}
+    </section>
+    <footer className="footer"><span>MAKE A MOMENT. MAKE A MEMORY.</span><span>PARTY GAME CLUB · GAME 05</span></footer>
+  </main>;
 }
