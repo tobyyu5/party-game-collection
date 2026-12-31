@@ -57,7 +57,7 @@
 - Broadcast topics are public and named `reaction:<room-code>`; anyone who knows the room code can subscribe. Do not share room codes publicly. This is suitable for casual party play, not sensitive data or high-stakes competition.
 - The client stores the current room/player token in localStorage to restore the session after a refresh, including an active signal, an already-submitted response, a question review, or a mode-result intermission.
 - The mode transition to the next rules screen is also a host-validated RPC; players do not rely on an unverified client broadcast to change modes.
-- Signal finalization is guarded by the database deadline; early calls and rules-phase placeholders are rejected. A rolled-back SQL regression test confirmed early finalization is rejected.
+- Signal finalization is guarded by the database deadline; early calls and rules-phase placeholders are rejected. Rolled-back SQL regression tests confirmed early rejection, missed-response scoring after the deadline, and zero missed-response penalties for no-action signals.
 - Reaction time includes network transit to the database; it is an automatic comparative measure, not a laboratory-grade reflex measurement.
 
 ## Current implementation
