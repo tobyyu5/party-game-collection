@@ -53,7 +53,7 @@ function RankingChaosContent(){
     const roomPlayers=room.snapshot?.players??[];
     const answers=roomPlayers.map(player=>(privateMap[player.id]?.answers as Record<string,Record<string,unknown>>|undefined)?.[String(index)]??{});
     const hostId=roomPlayers.find(player=>player.is_host)?.id;
-    const answerKeys=(hostId?privateMap[hostId]?.answerKeys:undefined) as Record<string,string>|undefined;
+    const answerKeys=(hostId?privateMap[hostId]?.answerKeys:undefined) as Record<string,string[]>|undefined;
     const question=round.mode==="competitive"&&answerKeys?.[String(index)]?{...round.q,answer:answerKeys[String(index)]}:round.q;
     if(round.mode==="guess"){
       const truth=(answers[round.target]?.truth as string[])??[];
@@ -151,7 +151,7 @@ function RankingChaosContent(){
     if(g.index+1>=g.total){const next={...g,stage:"finish"};try{await room.saveSession({phase:"finish",state:publicState(next)});setG(next);}catch(error){setNotice(error instanceof Error?error.message:"無法結束本場。");}return;}
     const next=buildRound(g,g.index+1);
     const privateState={...room.snapshot.private_state};
-    const answerKeys={...((privateState.answerKeys as Record<string,string>|undefined)??{})};
+    const answerKeys={...((privateState.answerKeys as Record<string,string[]>|undefined)??{})};
     const nextAnswer=next.rounds[next.index]?.q.answer;
     if(nextAnswer)answerKeys[String(next.index)]=nextAnswer;
     privateState.answerKeys=answerKeys;
