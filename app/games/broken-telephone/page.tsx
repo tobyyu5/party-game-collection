@@ -48,7 +48,9 @@ function BrokenTelephoneContent() {
     setPhase((typeof state.phase === "string" ? state.phase : "setup") as "setup" | "source" | "handoff" | "turn" | "reveal");
     setTurn(typeof state.turn === "number" ? state.turn : 0);
     setIsFinalTurn(Boolean(state.isFinalTurn));
-    setPrompt(typeof snapshot.private_state.prompt === "string" ? snapshot.private_state.prompt : (typeof state.prompt === "string" ? state.prompt : ""));
+    const firstPlayerPrivate = snapshot.private_states?.[snapshot.players[0]?.id ?? ""] ?? {};
+    const revealedPrompt = typeof firstPlayerPrivate.prompt === "string" ? firstPlayerPrivate.prompt : "";
+    setPrompt(state.phase === "reveal" ? revealedPrompt : (typeof snapshot.private_state.prompt === "string" ? snapshot.private_state.prompt : ""));
     const privateSteps = state.phase === "reveal" ? snapshot.players.map(player => snapshot.private_states?.[player.id]?.step).filter(Boolean) as Step[] : [];
     setSteps(privateSteps.length ? privateSteps : (state.lastStep ? [state.lastStep as Step] : []));
   }, [room.snapshot?.session.revision]);
@@ -160,7 +162,15 @@ function BrokenTelephoneContent() {
         <h2>請記住這個題目</h2>
         <p>只有第一位玩家可以看原始題目。看完後按下交棒按鈕；下一位玩家會在自己的裝置看到上一棒留下的內容。</p>
         <div className="broken-source"><small>本局原始題目</small><strong>{prompt}</strong></div>
-        <button className="game-primary" onClick={() => { setTurn(0); setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn: 0, isFinalTurn: false, lastStep: null } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>看完了，交給下一位 <span>↗</span></button>
+        <button className="game-primary" onClick={() => {
+          const sourceStep: Step = { player: 0, kind: "text", value: prompt, label: "原始題目" };
+          setTurn(1); setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("handoff");
+          void room.saveSession({
+            phase: "handoff",
+            state: { mode, difficulty, phase: "handoff", turn: 1, isFinalTurn: false, lastStep: sourceStep },
+            privateState: { ...room.snapshot?.private_state, prompt, step: sourceStep }
+          }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗"));
+        }}>看完了，交給下一位 <span>↗</span></button>
       </section>}
 
       {phase === "handoff" && isMyTurn && <section className="broken-panel broken-handoff">
