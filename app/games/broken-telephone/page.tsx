@@ -85,15 +85,16 @@ function BrokenTelephoneContent() {
     const next: Step = { player: turn, kind: currentKind, value: currentKind === "act" ? "（現場比手畫腳，沒有文字紀錄）" : currentKind === "speak" ? "（現場口頭描述，沒有文字紀錄）" : trimmed, label: currentKind === "text" ? "文字描述" : currentKind === "draw" ? "畫圖" : currentKind === "speak" ? "口頭描述" : "比手畫腳" };
     const updated = [...steps, next];
     const nextTurn = isFinalTurn ? turn : turn + 1;
+    const nextFinalTurn = !isFinalTurn && nextTurn === players.length - 1;
     const nextPhase = isFinalTurn ? "reveal" : "handoff";
     void room.saveSession({
       phase: nextPhase,
-      state: { mode, difficulty, phase: nextPhase, turn: nextTurn, isFinalTurn: false, lastStep: next, ...(isFinalTurn ? { prompt } : {}) },
+      state: { mode, difficulty, phase: nextPhase, turn: nextTurn, isFinalTurn: nextFinalTurn, lastStep: next, ...(isFinalTurn ? { prompt } : {}) },
       privateState: { ...room.snapshot?.private_state, ...(prompt ? { prompt } : {}), step: next }
     }).then(() => {
       setSteps(updated); setDraft(""); setNotice("");
       if (isFinalTurn) setPhase("reveal");
-      else { setTurn(nextTurn); setIsFinalTurn(false); setPhase("handoff"); }
+      else { setTurn(nextTurn); setIsFinalTurn(nextFinalTurn); setPhase("handoff"); }
     }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗，請再試一次。"));
   }
 
@@ -178,9 +179,9 @@ function BrokenTelephoneContent() {
         <h2>等待下一位玩家</h2>
         <p>只有目前輪到的玩家可以操作；其他玩家會看到等待畫面。</p>
         <div className="broken-privacy">下一位玩家請勿偷看前面的紀錄。</div>
-        {turn > 0 && (mode !== "alternate" || turn % 2 === 0) && <button className="game-secondary" onClick={() => { setIsFinalTurn(true); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn, isFinalTurn: true, lastStep: previous } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>由我負責最後一棒（文字描述）</button>}
-        {mode === "alternate" && turn % 2 === 0 && <p className="broken-warning">這一棒請依照上一位的畫作，在現場口頭描述給下一位聽；下一位只能根據聽到的內容畫圖。</p>}
-        <button className="game-primary" onClick={() => { setIsFinalTurn(false); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn, isFinalTurn: false, lastStep: previous } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>開始這一棒 <span>↗</span></button>
+        {turn > 0 && !isFinalTurn && (mode !== "alternate" || turn % 2 === 0) && <button className="game-secondary" onClick={() => { setIsFinalTurn(true); setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn, isFinalTurn: true, lastStep: previous } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>由我負責最後一棒（文字描述）</button>}
+        {mode === "alternate" && turn % 2 === 0 && !isFinalTurn && <p className="broken-warning">這一棒請依照上一位的畫作，在現場口頭描述給下一位聽；下一位只能根據聽到的內容畫圖。</p>}
+        <button className="game-primary" onClick={() => { setDraft(""); setNotice(""); setPhase("turn"); void room.saveSession({ phase: "turn", state: { mode, difficulty, phase: "turn", turn, isFinalTurn, lastStep: previous } }).catch(error => setNotice(error instanceof Error ? error.message : "同步失敗")); }}>開始這一棒 <span>↗</span></button>
       </section>}
 
       {phase === "turn" && isMyTurn && <section className="broken-panel">
