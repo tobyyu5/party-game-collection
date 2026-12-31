@@ -29,12 +29,12 @@ function buildSignal(mode: ModeId, questionIndex = 0): Signal {
     return { label: c.name, color: c.value, action: ({ 紅色: "拍手", 藍色: "舉手", 綠色: "蹲下", 黃色: "摸頭", 灰色: "保持不動" } as Record<string, string>)[c.name], noAction: c.name === "灰色" };
   }
   if (mode === "command") {
-    const basic = [
+    const basic: Array<{ label: string; action: string; noAction?: boolean }> = [
       { label: "拍手", action: "拍手" }, { label: "舉手", action: "舉手" },
       { label: "蹲下", action: "蹲下" }, { label: "摸頭", action: "摸頭" },
       { label: "不要動", action: "保持不動", noAction: true },
     ];
-    const negations = [
+    const negations: Array<{ label: string; action: string; noAction?: boolean }> = [
       { label: "不要拍手", action: "舉手" }, { label: "不要舉手", action: "蹲下" },
       { label: "不要蹲下", action: "摸頭" }, { label: "不要摸頭", action: "拍手" },
     ];
@@ -483,6 +483,7 @@ export default function ReactionTestGame() {
           </div>
           {syncResponse && <div className={"sync-response " + (syncResponse.startsWith("正確") ? "correct" : "incorrect")}>{syncResponse}</div>}
           {syncIsHost && <div className="sync-host-feed"><b>即時回應　{Object.keys(syncResponses).length} / {syncPlayers.length}</b>{Object.values(syncResponses).map((r, i) => <span key={i}>{r.name}：{r.correct ? "正確" : "失誤"}（{r.ms} ms）</span>)}</div>}
+          <button className="sound-toggle" onClick={() => setSoundOn(v => !v)}>{soundOn ? "♫ 音效與背景音樂開啟" : "♪ 音效與背景音樂關閉"}</button>
           <div className="sync-live-status">{syncConnected ? "● 同步連線中" : "○ 重新連線中"} · 訊號結束後自動進入下一步</div>
           {syncError && <p className="sync-error">{syncError}</p>}
         </div>}
