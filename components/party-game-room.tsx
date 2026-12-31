@@ -152,7 +152,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       p_phase: input.phase,
       p_round_number: input.roundNumber ?? snapshot.session.round_number,
       p_state: input.state,
-      p_private_state: input.privateState ?? {}
+      p_private_state: input.privateState ?? snapshot.private_state ?? {}
     });
     if (error) {
       await refresh().catch(() => undefined);
