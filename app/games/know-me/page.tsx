@@ -105,9 +105,18 @@ function KnowMeContent() {
     if (snapshot.session.phase === "reveal" || snapshot.session.phase === "leaderboard") {
       const privateStates = snapshot.private_states ?? {};
       const targetPrivate = privateStates[snapshot.players[nextTarget]?.id ?? ""] ?? {};
-      setAnswer(typeof targetPrivate.answer === "string" ? targetPrivate.answer : "");
-      setTruth((targetPrivate.truth === "true" || targetPrivate.truth === "false" ? targetPrivate.truth : null) as "true" | "false" | null);
-      setGuesses(guessers.map(player => String(privateStates[snapshot.players[player.index]?.id ?? ""]?.guess ?? "")));
+      const revealedAnswer = typeof targetPrivate.answer === "string" ? targetPrivate.answer : "";
+      const revealedTruth = (targetPrivate.truth === "true" || targetPrivate.truth === "false" ? targetPrivate.truth : null) as "true" | "false" | null;
+      const revealedGuesses = guessers.map(player => String(privateStates[snapshot.players[player.index]?.id ?? ""]?.guess ?? ""));
+      setAnswer(revealedAnswer); setTruth(revealedTruth); setGuesses(revealedGuesses);
+      if (nextMode !== "know") {
+        const updatedScores = { ...((state.scores as Record<number, number>) ?? {}) };
+        guessers.forEach((player, index) => {
+          const correct = nextMode === "truth" ? revealedGuesses[index] === revealedTruth : revealedGuesses[index] === revealedAnswer;
+          updatedScores[player.index] = (updatedScores[player.index] ?? 0) + (correct ? 1 : 0);
+        });
+        setScores(updatedScores);
+      }
     } else {
       setAnswer(""); setTruth(null); setGuesses([]);
     }
