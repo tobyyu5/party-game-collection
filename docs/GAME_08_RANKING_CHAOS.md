@@ -69,6 +69,6 @@ The initial bank includes fixed-option and player-ranking prompts across all fiv
 - [x] Ranking formats are selected by the system.
 - [x] Player setup, round progression, scoring, results, and final leaderboard are implemented.
 - [x] Same-device state persistence and resume prompt are implemented.
-- [ ] TypeScript, lint, and production build checks.
+- [x] TypeScript, lint, and production build checks (GitHub Actions run passed on 2026-12-31).
 - [ ] Mobile layout and complete play-through acceptance testing.
 - [ ] Final question-bank fact review and balance pass.
