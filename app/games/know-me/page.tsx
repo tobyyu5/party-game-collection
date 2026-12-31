@@ -73,7 +73,8 @@ export default function KnowMePage() {
   }
   function submitGuess(value: string) {
     if (!value.trim()) { setNotice("先寫下你的猜測再交棒。"); return; }
-    const next = [...guesses, value.trim()];
+    const next = guesses.slice();
+    next[guessIndex] = value.trim();
     setGuesses(next);
     setNotice("");
     if (guessIndex + 1 >= guessers.length) setPhase("reveal");
