@@ -12,6 +12,7 @@ create table if not exists public.reaction_test_rooms (
   signal_deadline_at timestamptz,
   max_players integer not null default 20 check (max_players between 2 and 40),
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   expires_at timestamptz not null default (now() + interval '12 hours')
 );
 
