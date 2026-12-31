@@ -13,3 +13,8 @@ Notable project changes are recorded here.
 - Kept unconfirmed game rules explicitly open rather than inventing mechanics.
 
 - Recovered the original Time Bomb Party source from `tobyyu5/Time-bomb` and integrated its `index2.html` as Game 11 at `/games/time-bomb`, preserving the existing standalone implementation and Firebase-based sync.
+
+## 2026-12-31
+- Started Game 06, Reaction Test, with a playable host-observation implementation.
+- Added three mode rule sets, 30-challenge progression, chained signals, manual error scoring, cumulative rankings, countdown, and synthesized cue sounds.
+- Documented phone-sync mode as pending Supabase realtime setup; it is not represented as operational.
