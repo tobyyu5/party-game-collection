@@ -12,7 +12,7 @@ export type PartyGameSnapshot = {
   private_states: Record<string, Record<string, unknown>>;
 };
 
-type SaveInput = { phase: string; roundNumber?: number; state: Record<string, unknown>; privateState?: Record<string, unknown> };
+type SaveInput = { phase: string; roundNumber?: number; state: Record<string, unknown>; privateState?: Record<string, unknown>; expectedRevision?: number };
 type RoomContextValue = {
   gameSlug: string;
   name: string;
@@ -148,7 +148,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       p_room_code: snapshot.room.code,
       p_game_slug: gameSlug,
       p_player_id: playerId,
-      p_expected_revision: snapshot.session.revision,
+      p_expected_revision: input.expectedRevision ?? snapshot.session.revision,
       p_phase: input.phase,
       p_round_number: input.roundNumber ?? snapshot.session.round_number,
       p_state: input.state,
