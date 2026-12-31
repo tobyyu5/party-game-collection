@@ -188,7 +188,7 @@ export default function ReactionTestGame() {
   };
 
   const startSyncCountdown = () => {
-    setCountdown(3); setSyncError(""); setStage("syncCountdown");
+    setCountdown(3); setSyncError(""); tone(220, 0.08); setStage("syncCountdown");
   };
 
   const prepareSyncMode = async () => {
@@ -467,6 +467,7 @@ export default function ReactionTestGame() {
           <p>請所有玩家確認自己的暱稱出現在名單中。最多 20 人參賽。</p>
           <div className="sync-player-list">{syncPlayers.map((p, i) => <div className="sync-player" key={p.id}><span>{String(i + 1).padStart(2, "0")}　{p.name}</span>{p.is_host && <b>HOST</b>}</div>)}</div>
           <div className="mode-banner mint"><small>MODE 01</small><h2>眼明手快</h2><p>紅色拍手、藍色舉手、綠色蹲下、黃色摸頭；灰色保持不動。</p></div>
+          <button className="sound-toggle" onClick={() => tone(420, 0.1)}>測試提示音／啟用音樂</button>
           <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
           {syncIsHost ? <button className="game-primary" disabled={syncPlayers.length < 2 || !syncConnected} onClick={startSyncCountdown}>玩家到齊，開始遊戲 <span>↗</span></button> : <div className="sync-waiting">等待房主開始遊戲…</div>}
           <button className="text-back" onClick={() => { window.localStorage.removeItem("reaction-test-session"); setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false); setStage("syncSetup"); }}>離開房間</button>
