@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import GameHowTo from "@/components/game-how-to";
+import { PartyGameRoomProvider, usePartyGameRoom } from "@/components/party-game-room";
 
 type Mode = "guess" | "know" | "truth";
 type Phase = "setup" | "target" | "handoff" | "guess" | "reveal" | "leaderboard";
@@ -65,9 +66,11 @@ const MODES: { id: Mode; no: string; title: string; sub: string; detail: string 
   { id: "truth", no: "03", title: "真心大考驗", sub: "這句話是真的嗎？", detail: "指定玩家寫下一句關於自己的陳述，並標記真或假，其他人猜真假。" },
 ];
 
-export default function KnowMePage() {
+function KnowMeContent() {
+  const room = usePartyGameRoom();
+  const appliedRevision = useRef(-1);
   const [mode, setMode] = useState<Mode>("guess");
-  const [players, setPlayers] = useState(["玩家 1", "玩家 2", "玩家 3", "玩家 4"]);
+  const players = room.snapshot?.players.map(player => player.name) ?? [];
   const [target, setTarget] = useState(0);
   const [lastTarget, setLastTarget] = useState<number | null>(null);
   const [lastQuestionByMode, setLastQuestionByMode] = useState<Record<Mode, string>>({ guess: "", know: "", truth: "" });
@@ -82,73 +85,86 @@ export default function KnowMePage() {
 
   const guessers = useMemo(() => players.map((name, index) => ({ name, index })).filter(p => p.index !== target), [players, target]);
   const currentGuesser = guessers[guessIndex];
+  const currentPlayerId = phase === "target" ? room.snapshot?.players[target]?.id : (currentGuesser ? room.snapshot?.players[currentGuesser.index]?.id : undefined);
+  const isMyTurn = Boolean(currentPlayerId && currentPlayerId === room.playerId);
 
-  function updatePlayer(index: number, value: string) {
-    setPlayers(old => old.map((name, i) => i === index ? value : name));
-  }
-  function removePlayer() {
-    if (players.length <= 3) return;
-    const removedIndex = players.length - 1;
-    setPlayers(old => old.slice(0, -1));
-    setScores(old => { const next = { ...old }; delete next[removedIndex]; return next; });
+  useEffect(() => {
+    const snapshot = room.snapshot;
+    if (!snapshot || snapshot.session.revision === appliedRevision.current) return;
+    appliedRevision.current = snapshot.session.revision;
+    const state = snapshot.session.state as Record<string, unknown>;
+    if (typeof state.mode !== "string") return;
+    const nextMode = state.mode as Mode;
+    const nextTarget = Number(state.target ?? 0);
+    setMode(nextMode); setTarget(nextTarget); setLastTarget(typeof state.lastTarget === "number" ? state.lastTarget : null);
+    setLastQuestionByMode((state.lastQuestionByMode as Record<Mode, string>) ?? { guess: "", know: "", truth: "" });
+    setQuestion((state.question as Question) ?? CHOICE_QUESTIONS[0]);
+    setPhase((snapshot.session.phase as Phase) ?? "setup");
+    setGuessIndex(Number(state.guessIndex ?? 0));
+    setScores((state.scores as Record<number, number>) ?? {});
+    if (snapshot.session.phase === "reveal" || snapshot.session.phase === "leaderboard") {
+      const privateStates = snapshot.private_states ?? {};
+      const targetPrivate = privateStates[snapshot.players[nextTarget]?.id ?? ""] ?? {};
+      setAnswer(typeof targetPrivate.answer === "string" ? targetPrivate.answer : "");
+      setTruth((targetPrivate.truth === "true" || targetPrivate.truth === "false" ? targetPrivate.truth : null) as "true" | "false" | null);
+      setGuesses(guessers.map(player => String(privateStates[snapshot.players[player.index]?.id ?? ""]?.guess ?? "")));
+    } else {
+      setAnswer(""); setTruth(null); setGuesses([]);
+    }
     setNotice("");
-  }
-  function start() {
-    const clean = players.map((name, i) => name.trim() || `玩家 ${i + 1}`);
-    const normalized = clean.map(name => name.toLocaleLowerCase());
-    if (new Set(normalized).size !== normalized.length) { setNotice("玩家名稱不能重複，請先調整名單。"); return; }
-    setPlayers(clean);
-    const targetPool = clean.map((_, i) => i).filter(i => clean.length < 2 || i !== lastTarget);
+  }, [room.snapshot?.session.revision]);
+
+  async function start() {
+    if (!room.isHost || !room.snapshot) return;
+    if (players.length < 3 || players.length > 8) { setNotice("需要 3～8 位玩家才能開始。"); return; }
+    const targetPool = players.map((_, i) => i).filter(i => players.length < 2 || i !== lastTarget);
     const nextTarget = targetPool[Math.floor(Math.random() * targetPool.length)];
-    setTarget(nextTarget);
-    setLastTarget(nextTarget);
     const pool = mode === "guess" ? CHOICE_QUESTIONS : mode === "know" ? KNOW_QUESTIONS : TRUTH_QUESTIONS;
     const previousQuestion = lastQuestionByMode[mode];
     const questionPool = pool.filter(item => pool.length < 2 || item.q !== previousQuestion);
     const nextQuestion = questionPool[Math.floor(Math.random() * questionPool.length)];
-    setQuestion(nextQuestion);
-    setLastQuestionByMode(old => ({ ...old, [mode]: nextQuestion.q }));
-    setAnswer("");
-    setTruth(null);
-    setGuesses([]);
-    setGuessIndex(0);
-    setNotice("");
-    setPhase("target");
+    const nextHistory = { ...lastQuestionByMode, [mode]: nextQuestion.q };
+    try {
+      await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player => [player.id, {}])));
+      await room.saveSession({ phase: "target", roundNumber: 1, state: { mode, target: nextTarget, lastTarget: nextTarget, lastQuestionByMode: nextHistory, question: nextQuestion, guessIndex: 0, scores } });
+      setTarget(nextTarget); setLastTarget(nextTarget); setQuestion(nextQuestion); setLastQuestionByMode(nextHistory);
+      setAnswer(""); setTruth(null); setGuesses([]); setGuessIndex(0); setNotice(""); setPhase("target");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "無法開始多人遊戲。"); }
   }
-  function beginGuesses() {
+  async function beginGuesses() {
     if (!answer.trim()) { setNotice(mode === "truth" ? "請先寫下一句陳述。" : mode === "guess" ? "請先選擇一個答案。" : "請先輸入你的答案。"); return; }
     if (mode === "truth" && truth === null) { setNotice("請選擇這句陳述是真的還是假的。"); return; }
-    setNotice("");
-    setGuessIndex(0);
-    setPhase("handoff");
+    try {
+      await room.saveSession({ phase: "handoff", state: { mode, target, lastTarget, lastQuestionByMode, question, guessIndex: 0, scores }, privateState: { answer, truth } });
+      setNotice(""); setGuessIndex(0); setPhase("handoff");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "答案同步失敗。"); }
   }
   function chooseGuess(value: string) {
     setGuesses(old => { const next = old.slice(); next[guessIndex] = value; return next; });
     setNotice("");
   }
-  function submitGuess(value: string) {
+  async function submitGuess(value: string) {
     if (!value.trim()) { setNotice("先寫下你的猜測再交棒。"); return; }
-    const next = guesses.slice();
-    next[guessIndex] = value.trim();
-    setGuesses(next);
-    setNotice("");
-    if (guessIndex + 1 >= guessers.length) {
-      if (mode !== "know") {
-        setScores(old => {
-          const updated = { ...old };
-          guessers.forEach((player, index) => {
-            const correct = mode === "truth" ? next[index] === truth : next[index] === answer;
-            if (correct) updated[player.index] = (updated[player.index] || 0) + 1;
-            else if (updated[player.index] === undefined) updated[player.index] = 0;
-          });
-          return updated;
-        });
-      }
-      setPhase("reveal");
-    }
-    else { setGuessIndex(guessIndex + 1); setPhase("handoff"); }
+    const nextIndex = guessIndex + 1;
+    const nextPhase = nextIndex >= guessers.length ? "reveal" : "handoff";
+    try {
+      await room.saveSession({ phase: nextPhase, state: { mode, target, lastTarget, lastQuestionByMode, question, guessIndex: nextIndex, scores }, privateState: { ...room.snapshot?.private_state, guess: value.trim() } });
+      setNotice(""); setGuessIndex(nextIndex); setPhase(nextPhase as Phase);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "猜測同步失敗。"); }
   }
-  function reset() { setPhase("setup"); setAnswer(""); setTruth(null); setGuesses([]); setGuessIndex(0); setScores({}); setLastTarget(null); setLastQuestionByMode({ guess: "", know: "", truth: "" }); setNotice(""); }
+  async function reset() {
+    if (!room.isHost || !room.snapshot) return;
+    try {
+      await room.initializePrivateStates(Object.fromEntries(room.snapshot.players.map(player => [player.id, {}])));
+      await room.saveSession({ phase: "setup", state: {} });
+      setPhase("setup"); setAnswer(""); setTruth(null); setGuesses([]); setGuessIndex(0); setScores({}); setLastTarget(null); setLastQuestionByMode({ guess: "", know: "", truth: "" }); setNotice("");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "重設失敗。"); }
+  }
+  async function finishGame() {
+    if (!room.isHost) return;
+    try { await room.saveSession({ phase: "leaderboard", state: { mode, target, lastTarget, lastQuestionByMode, question, guessIndex, scores } }); setPhase("leaderboard"); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "無法結束遊戲。"); }
+  }
 
   return <main className="game-page know-me-page">
     <header className="game-nav"><a href="/">← PARTY GAME CLUB</a><span>GAME 05 / KNOW ME</span></header>
@@ -161,7 +177,7 @@ export default function KnowMePage() {
         { label: "02 誰最懂我", value: "主角與猜測者各自作答，揭曉後由大家判斷誰最接近。" },
         { label: "03 真心大考驗", value: "主角寫下一句陳述，其他人判斷真假。" },
         { label: "遊玩方式", value: "現場共用一支手機，輪流操作。" },
-      ]} note="建議 3–8 人。這個版本先以單支手機輪流遊玩為主。" />
+      ]} note="建議 3–8 人。主角答案與每位玩家的猜測會分開保存，揭曉前不會傳給其他玩家。" />
 
       {phase === "setup" && <>
         {notice && <p className="broken-warning">{notice}</p>}
@@ -172,15 +188,14 @@ export default function KnowMePage() {
           </button>)}</div>
         </section>
         <section className="broken-panel">
-          <div className="step-label">02 — 玩家名單</div>
+          <div className="step-label">02 — 已加入玩家</div>
           <p className="know-help">至少 3 人，最多 8 人；每回合會隨機指定一位主角。</p>
-          <div className="know-player-list">{players.map((name, i) => <label key={i}><span>PLAYER {String(i + 1).padStart(2, "0")}</span><input value={name} onChange={e => updatePlayer(i, e.target.value)} maxLength={12} /></label>)}</div>
-          <div className="know-player-actions"><button disabled={players.length <= 3} onClick={removePlayer}>－ 移除玩家</button><button disabled={players.length >= 8} onClick={() => { setPlayers(p => [...p, `玩家 ${p.length + 1}`]); setNotice(""); }}>＋ 新增玩家</button></div>
+          <div className="know-player-list">{players.map((name, i) => <label key={room.snapshot?.players[i]?.id ?? i}><span>PLAYER {String(i + 1).padStart(2, "0")}</span><strong>{name}{room.snapshot?.players[i]?.is_host ? " · 房主" : ""}</strong></label>)}</div>
         </section>
-        <button className="game-primary" onClick={start}>開始遊戲 <span>↗</span></button>
+        <button className="game-primary" disabled={!room.isHost || players.length < 3} onClick={() => void start()}>開始遊戲 <span>↗</span></button>
       </>}
 
-      {phase === "target" && <section className="broken-panel">
+      {phase === "target" && isMyTurn && <section className="broken-panel">
         <div className="step-label">YOUR TURN · 主角回合</div>
         <h2>請交給主角：{players[target]}</h2>
         <p className="know-help">{mode === "guess" ? "其他玩家先不要看螢幕。主角從選項中選出最符合自己的答案。" : mode === "know" ? "其他玩家先不要看螢幕。主角自由輸入自己的真實答案。" : "其他玩家先不要看螢幕。主角寫下一句關於自己的陳述，並私下設定真偽。"}</p>
@@ -192,7 +207,7 @@ export default function KnowMePage() {
         {notice && <p className="broken-warning">{notice}</p>}
       </section>}
 
-      {phase === "handoff" && currentGuesser && <section className="broken-panel">
+      {phase === "handoff" && currentGuesser && isMyTurn && <section className="broken-panel">
         <div className="step-label">PASS THE PHONE · 安全交棒</div>
         <h2>請把手機交給 {currentGuesser.name}</h2>
         <p className="know-help">上一位玩家請先放下手機，不要查看答案或猜測內容。下一位玩家拿到手機後，再按下方按鈕開始。</p>
@@ -200,7 +215,7 @@ export default function KnowMePage() {
         <button className="game-primary" onClick={() => { setNotice(""); setPhase("guess"); }}>我是 {currentGuesser.name}，開始猜測 <span>↗</span></button>
       </section>}
 
-      {phase === "guess" && currentGuesser && <section className="broken-panel">
+      {phase === "guess" && currentGuesser && isMyTurn && <section className="broken-panel">
         <div className="step-label">GUESS {guessIndex + 1} / {guessers.length}</div>
         <h2>輪到 {currentGuesser.name} 猜測</h2>
         <p className="know-help">{mode === "guess" ? "猜主角會選哪個選項，不要偷看他的選擇。" : mode === "know" ? "根據你對主角的了解，寫下最接近的答案。答案會在揭曉時一起公開，由大家判斷誰最接近。" : "判斷主角寫下的陳述是真是假。"}</p>
@@ -210,17 +225,22 @@ export default function KnowMePage() {
         {notice && <p className="broken-warning">{notice}</p>}
       </section>}
 
+      {phase !== "setup" && phase !== "reveal" && !isMyTurn && <section className="broken-panel"><h2>等待其他玩家完成回合</h2><p>目前輪到 {phase === "target" ? players[target] : currentGuesser?.name ?? "下一位玩家"} 操作，答案與猜測會在揭曉時同步。</p></section>}
       {phase === "reveal" && <section className="broken-panel">
         <div className="step-label">THE REVEAL · 揭曉答案</div>
         <h2>{mode === "guess" ? "誰猜中了他的選擇？" : mode === "know" ? "誰最了解他的想法？" : "誰看穿了真心話？"}</h2>
         <div className="know-question"><small>主角的問題</small><strong>{question.q}</strong><p>{answer}</p>{mode === "truth" && <b>{truth === "true" ? "主角設定：這是真的" : "主角設定：這是假的"}</b>}{mode === "know" && <small>本模式不自動判分，請大家一起討論哪個猜測最接近。</small>}</div>
         <div className="know-results">{guessers.map((p, i) => <article key={p.index}><strong>{p.name}</strong><p>{mode === "truth" ? (guesses[i] === truth ? "猜對真偽" : "猜錯真偽") : guesses[i]}</p>{(mode === "truth" || mode === "guess") && <small>{mode === "truth" ? (guesses[i] === truth ? "答對" : "答錯") : (guesses[i] === answer ? "猜中！" : "沒猜中")}</small>}</article>)}</div>
         {mode !== "know" && <section className="know-scoreboard"><div className="step-label">SCOREBOARD · 累積積分</div><div className="know-results">{guessers.map((p, i) => { const correct = mode === "truth" ? guesses[i] === truth : guesses[i] === answer; return <article key={p.index}><strong>{p.name}</strong><p>{correct ? "+1 分" : "0 分"}</p><small>累積 {scores[p.index] || 0} 分</small></article>; })}</div><p className="know-help">每猜中一次得 1 分；分數會累計到你按下「回到設定」為止。</p></section>}
-        <div className="know-player-actions"><button className="game-secondary" onClick={reset}>回到設定</button><button className="game-secondary" onClick={() => setPhase("leaderboard")}>結束本場・查看排名</button><button className="game-primary" onClick={start}>再玩一回合 ↗</button></div>
+        <div className="know-player-actions"><button className="game-secondary" disabled={!room.isHost} onClick={() => void reset()}>回到設定</button><button className="game-secondary" disabled={!room.isHost} onClick={() => void finishGame()}>結束本場・查看排名</button><button className="game-primary" disabled={!room.isHost} onClick={() => void start()}>再玩一回合 ↗</button></div>
       </section>}
       {phase === "leaderboard" && <section className="broken-panel"><div className="step-label">FINAL RANKING · 最終排行榜</div><h2>本場遊戲最終排名</h2><p className="know-help">依照「默契猜猜樂」與「真心大考驗」累積的答對次數排名；「誰最懂我」由現場自行討論，不列入積分。</p><div className="know-results">{players.map((name, playerIndex) => ({ name, score: scores[playerIndex] || 0, playerIndex })).sort((a, b) => b.score - a.score).map((item, index, list) => { const rank = index > 0 && item.score === list[index - 1].score ? list.findIndex(entry => entry.score === item.score) + 1 : index + 1; return <article key={item.playerIndex}><strong>第 {rank} 名 · {item.name}</strong><p>{item.score} 分</p><small>{list[0]?.score === 0 ? "尚未產生積分" : rank === 1 ? (list.filter(entry => entry.score === item.score).length > 1 ? "並列冠軍" : "本場冠軍") : "繼續加油"}</small></article>; })}</div><div className="know-player-actions"><button className="game-secondary" onClick={() => setPhase("setup")}>繼續設定</button><button className="game-primary" onClick={start}>再玩一回合 ↗</button></div></section>}
-      {phase !== "setup" && <button className="broken-exit" onClick={reset}>結束遊戲，返回設定</button>}
+      {phase !== "setup" && <button className="broken-exit" disabled={!room.isHost} onClick={() => void reset()}>結束遊戲，返回設定</button>}
     </section>
     <footer className="footer"><span>MAKE A MOMENT. MAKE A MEMORY.</span><span>PARTY GAME CLUB · GAME 05</span></footer>
   </main>;
+}
+
+export default function KnowMePage() {
+  return <PartyGameRoomProvider gameSlug="know-me" maxPlayers={8}><KnowMeContent /></PartyGameRoomProvider>;
 }
