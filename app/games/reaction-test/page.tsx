@@ -1,15 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type ModeId = "color" | "command" | "chaos";
-type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final";
+type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final" | "syncSetup" | "syncLobby" | "syncRules" | "syncCountdown" | "syncPlaying" | "syncReview" | "syncModeResult" | "syncFinal";
+type SyncPlayer = { id: string; name: string; is_host: boolean; total_errors: number };
 type Signal = { label: string; color: string; shape?: string; action: string; noAction?: boolean };
 
 const MODES: { id: ModeId; number: string; title: string; subtitle: string; tone: string; description: string; rules: string[] }[] = [
   { id: "color", number: "01", title: "眼明手快", subtitle: "看顏色，做動作", tone: "mint", description: "看到顏色就立刻做出對應動作，灰色是陷阱，必須保持不動。", rules: ["紅色＝拍手", "藍色＝舉手", "綠色＝蹲下", "黃色＝摸頭", "灰色＝保持不動"] },
   { id: "command", number: "02", title: "指令陷阱", subtitle: "看懂文字，不要被騙", tone: "amber", description: "以文字指令為準。遇到「不要」指令時，改做指定動作以外的下一個動作；「不要動」則完全不動。", rules: ["拍手／舉手／蹲下／摸頭＝照文字做", "不要拍手＝舉手", "不要舉手＝蹲下", "不要蹲下＝摸頭", "不要摸頭＝拍手", "不要動＝保持不動"] },
-  { id: "chaos", number: "03", title: "極限混亂", subtitle: "顏色 × 圖案，雙重判斷", tone: "violet", description: "同時判斷顏色與圖案，只有組合完全符合才做動作。", rules: ["紅色＋圓形＝拍手", "紅色＋三角形＝舉手", "藍色＋圓形＝蹲下", "藍色＋三角形＝摸頭", "灰色＋任意圖案＝保持不動"] },
+  { id: "chaos", number: "03", title: "極限混亂", subtitle: "顏色 × 圖案，雙重判斷", tone: "violet", description: "同時判斷顏色與圖案，只有組合完全符合才做動作。", rules: ["紅色＋圓形＝拍手", "紅色＋三角形＝舉手", "藍色＋圓形＝蹲下", "藍色＋三角形＝摸頭", "灰色＋任意圖案＝保持不動", "未列出的顏色／圖案組合＝保持不動；後段會出現正方形與星形"] },
 ];
 
 const COLORS = [
@@ -20,30 +23,62 @@ const COLORS = [
 const LIMITS = [2000, 2000, 1500, 1500, 1200, 1500, 1200, 1000, 800, 600];
 const SIGNAL_COUNTS = [1, 1, 1, 1, 1, 2, 3, 4, 5, 6];
 
-function buildSignal(mode: ModeId): Signal {
+function buildSignal(mode: ModeId, questionIndex = 0): Signal {
   if (mode === "color") {
     const c = COLORS[Math.floor(Math.random() * COLORS.length)];
     return { label: c.name, color: c.value, action: ({ 紅色: "拍手", 藍色: "舉手", 綠色: "蹲下", 黃色: "摸頭", 灰色: "保持不動" } as Record<string, string>)[c.name], noAction: c.name === "灰色" };
   }
   if (mode === "command") {
-    const options: Array<{ label: string; action: string; noAction?: boolean }> = [
-      { label: "拍手", action: "拍手" }, { label: "舉手", action: "舉手" }, { label: "蹲下", action: "蹲下" }, { label: "摸頭", action: "摸頭" },
-      { label: "不要拍手", action: "舉手" }, { label: "不要舉手", action: "蹲下" }, { label: "不要蹲下", action: "摸頭" }, { label: "不要摸頭", action: "拍手" }, { label: "不要動", action: "保持不動", noAction: true },
+    const basic: Array<{ label: string; action: string; noAction?: boolean }> = [
+      { label: "拍手", action: "拍手" }, { label: "舉手", action: "舉手" },
+      { label: "蹲下", action: "蹲下" }, { label: "摸頭", action: "摸頭" },
+      { label: "不要動", action: "保持不動", noAction: true },
     ];
+    const negations: Array<{ label: string; action: string; noAction?: boolean }> = [
+      { label: "不要拍手", action: "舉手" }, { label: "不要舉手", action: "蹲下" },
+      { label: "不要蹲下", action: "摸頭" }, { label: "不要摸頭", action: "拍手" },
+    ];
+    const options = questionIndex < 2 ? basic : questionIndex < 5 ? [...basic, ...negations.slice(0, 2)] : [...basic, ...negations];
     const item = options[Math.floor(Math.random() * options.length)];
-    return { label: item.label, color: "#f5f1e9", action: item.action, noAction: item.noAction };
+    const background = COLORS[Math.floor(Math.random() * COLORS.length)].value;
+    return { label: item.label, color: background, action: item.action, noAction: item.noAction };
   }
   const combos = [
     { c: "紅色", s: "圓形", action: "拍手" }, { c: "紅色", s: "三角形", action: "舉手" },
     { c: "藍色", s: "圓形", action: "蹲下" }, { c: "藍色", s: "三角形", action: "摸頭" },
     { c: "灰色", s: "圓形", action: "保持不動" }, { c: "灰色", s: "三角形", action: "保持不動" },
   ];
+  if (questionIndex >= 2) combos.push(
+    { c: "綠色", s: "圓形", action: "保持不動" }, { c: "綠色", s: "三角形", action: "保持不動" },
+    { c: "黃色", s: "圓形", action: "保持不動" }, { c: "黃色", s: "三角形", action: "保持不動" },
+  );
+  if (questionIndex >= 5) {
+    for (const color of ["紅色", "藍色", "綠色", "黃色", "灰色"]) {
+      combos.push({ c: color, s: "正方形", action: "保持不動" }, { c: color, s: "星形", action: "保持不動" });
+    }
+  }
   const item = combos[Math.floor(Math.random() * combos.length)];
-  return { label: item.c, color: ({ 紅色: "#e64b4b", 藍色: "#3979dc", 灰色: "#8b8d93" } as Record<string, string>)[item.c], shape: item.s, action: item.action, noAction: item.action === "保持不動" };
+  return { label: item.c, color: ({ 紅色: "#e64b4b", 藍色: "#3979dc", 綠色: "#299b69", 黃色: "#e8b52f", 灰色: "#8b8d93" } as Record<string, string>)[item.c], shape: item.s, action: item.action, noAction: item.action === "保持不動" };
 }
 
 export default function ReactionTestGame() {
   const [stage, setStage] = useState<Stage>("welcome");
+  const [syncName, setSyncName] = useState("");
+  const [syncRoomInput, setSyncRoomInput] = useState("");
+  const [syncRoomCode, setSyncRoomCode] = useState("");
+  const [syncPlayerId, setSyncPlayerId] = useState("");
+  const [syncIsHost, setSyncIsHost] = useState(false);
+  const [syncPlayers, setSyncPlayers] = useState<SyncPlayer[]>([]);
+  const [syncSignal, setSyncSignal] = useState<Signal | null>(null);
+  const [syncSignalDuration, setSyncSignalDuration] = useState(1200);
+  const [syncCompletedQuestion, setSyncCompletedQuestion] = useState(1);
+  const [syncNextModeIndex, setSyncNextModeIndex] = useState(1);
+  const [syncResponse, setSyncResponse] = useState<string | null>(null);
+  const [syncConnected, setSyncConnected] = useState(false);
+  const [syncError, setSyncError] = useState("");
+  const syncChannelRef = useRef<RealtimeChannel | null>(null);
+  const syncRefreshInFlightRef = useRef(false);
+  const lastSyncRefreshRef = useRef(0);
   const [modeIndex, setModeIndex] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [signalIndex, setSignalIndex] = useState(0);
@@ -56,6 +91,8 @@ export default function ReactionTestGame() {
   const [countdown, setCountdown] = useState(3);
   const audioRef = useRef<AudioContext | null>(null);
   const mode = MODES[modeIndex];
+  const stageRef = useRef(stage);
+  useEffect(() => { stageRef.current = stage; }, [stage]);
   const questionNumber = questionIndex + 1;
   const signalCount = SIGNAL_COUNTS[questionIndex];
   const isChain = questionIndex >= 5;
@@ -81,6 +118,227 @@ export default function ReactionTestGame() {
     } catch { /* Audio is an enhancement; gameplay remains usable without it. */ }
   }, [soundOn]);
 
+  const toneRef = useRef(tone);
+  useEffect(() => { toneRef.current = tone; }, [tone]);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("reaction-test-session");
+    if (!saved) return;
+    try {
+      const session = JSON.parse(saved) as { roomCode?: string; playerId?: string; isHost?: boolean };
+      if (!session.roomCode || !session.playerId) return;
+      setSyncRoomCode(session.roomCode); setSyncPlayerId(session.playerId);
+      setSyncIsHost(Boolean(session.isHost)); setStage("syncLobby");
+    } catch {
+      window.localStorage.removeItem("reaction-test-session");
+    }
+  }, []);
+
+  const createSyncRoom = async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client) { setSyncError("尚未設定多人連線服務，請確認環境變數。"); return; }
+    setSyncError("");
+    const { data, error } = await client.rpc("reaction_test_create_room", {
+      p_display_name: syncName.trim(), p_max_players: 20,
+    });
+    if (error) { setSyncError(error.message); return; }
+    const room = data as { room_code: string; player_id: string; players?: SyncPlayer[] };
+    setSyncRoomCode(room.room_code); setSyncPlayerId(room.player_id); setSyncIsHost(true);
+    setSyncPlayers(room.players ?? []);
+    window.localStorage.setItem("reaction-test-session", JSON.stringify({ roomCode: room.room_code, playerId: room.player_id, isHost: true }));
+    setStage("syncLobby");
+  };
+
+  const joinSyncRoom = async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client) { setSyncError("尚未設定多人連線服務，請確認環境變數。"); return; }
+    setSyncError("");
+    const { data, error } = await client.rpc("reaction_test_join_room", {
+      p_room_code: syncRoomInput.trim().toUpperCase(), p_display_name: syncName.trim(),
+    });
+    if (error) { setSyncError(error.message); return; }
+    const room = data as { room_code: string; player_id: string };
+    setSyncRoomCode(room.room_code); setSyncPlayerId(room.player_id); setSyncIsHost(false);
+    window.localStorage.setItem("reaction-test-session", JSON.stringify({ roomCode: room.room_code, playerId: room.player_id, isHost: false }));
+    setStage("syncLobby");
+  };
+
+  const startSyncSignal = useCallback(async (targetMode: number, targetQuestion: number, targetSignal: number) => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !syncRoomCode || !syncPlayerId) return;
+    const next = buildSignal(MODES[targetMode].id, targetQuestion);
+    const base = LIMITS[targetQuestion];
+    const duration = targetQuestion < 7 ? Math.max(900, base) : targetQuestion === 7 ? 1100 + Math.random() * 350 : targetQuestion === 8 ? 900 + Math.random() * 350 : 700 + Math.random() * 300;
+    const payload = { label: next.label, color: next.color, shape: next.shape, expected_action: next.action };
+    const { error } = await client.rpc("reaction_test_start_signal", {
+      p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_mode_index: targetMode,
+      p_question_index: targetQuestion, p_signal_index: targetSignal,
+      p_signal: payload, p_duration_ms: Math.round(duration),
+    });
+    if (error) { setSyncError(error.message); return; }
+    setModeIndex(targetMode); setQuestionIndex(targetQuestion); setSignalIndex(targetSignal);
+    setSyncSignal(next); setSyncSignalDuration(duration); setSyncResponse(null);
+    setStage("syncPlaying");
+  }, [syncRoomCode, syncPlayerId]);
+
+  const submitSyncResponse = async (action: string) => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !syncRoomCode || !syncPlayerId || syncResponse) return;
+    setSyncResponse("送出中…");
+    const { data, error } = await client.rpc("reaction_test_submit_response", {
+      p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_action: action,
+    });
+    if (error) { setSyncResponse(null); setSyncError(error.message); return; }
+    const result = data as { is_correct: boolean; reaction_ms: number };
+    tone(result.is_correct ? 760 : 190, 0.16, result.is_correct ? "sine" : "square");
+    setSyncResponse((result.is_correct ? "正確！" : "失誤！") + result.reaction_ms + " ms");
+  };
+
+  const startSyncCountdown = () => {
+    setCountdown(3); setSyncError(""); tone(220, 0.08); setStage("syncCountdown");
+  };
+
+  const prepareSyncMode = async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !syncRoomCode || !syncPlayerId) return;
+    const { error } = await client.rpc("reaction_test_prepare_mode", {
+      p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_mode_index: syncNextModeIndex,
+    });
+    if (error) { setSyncError(error.message); return; }
+    setModeIndex(syncNextModeIndex); setQuestionIndex(0); setStage("syncRules");
+  };
+
+  useEffect(() => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !syncRoomCode || !syncPlayerId) return;
+    let active = true;
+    const channel = client.channel("reaction:" + syncRoomCode);
+    const refresh = async () => {
+      if (!active || syncRefreshInFlightRef.current || Date.now() - lastSyncRefreshRef.current < 250) return;
+      syncRefreshInFlightRef.current = true;
+      lastSyncRefreshRef.current = Date.now();
+      try {
+        const { data, error } = await client.rpc("reaction_test_get_state", {
+          p_room_code: syncRoomCode, p_player_id: syncPlayerId,
+        });
+        if (error || !active) {
+          if (error) {
+            // A transient network failure must not destroy the player's recovery credentials.
+            // Keep the current screen/session and let the six-second poll retry the authoritative RPC.
+            setSyncConnected(false);
+            setSyncError("連線暫時中斷，正在自動重新連線…");
+          }
+          return;
+        }
+        setSyncError("");
+        const state = data as {
+          players?: SyncPlayer[]; status?: string; mode_index?: number; question_index?: number;
+          signal_index?: number; signal?: { label?: string; color?: string; shape?: string; phase?: string };
+          my_response?: { is_correct: boolean; reaction_ms: number } | null;
+          signal_deadline_at?: string | null;
+        };
+        setSyncPlayers(state.players ?? []);
+        const currentStage = stageRef.current;
+        if (state.status === "finished") setStage("syncFinal");
+        else if (state.status === "playing") {
+          if (state.signal?.phase === "rules" && currentStage !== "syncCountdown") {
+            setModeIndex(state.mode_index ?? 0); setQuestionIndex(0); setStage("syncRules");
+          } else if (state.signal?.label) {
+            const remaining = state.signal_deadline_at ? Math.max(0, new Date(state.signal_deadline_at).getTime() - Date.now()) : 0;
+            setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
+            setSignalIndex(state.signal_index ?? 0);
+            setSyncSignal({ label: state.signal.label ?? "", color: state.signal.color ?? "#f5f1e9", shape: state.signal.shape, action: "" });
+            setSyncSignalDuration(remaining);
+            setSyncResponse(state.my_response ? (state.my_response.is_correct ? "正確！" : "失誤！") + state.my_response.reaction_ms + " ms" : null);
+            setStage("syncPlaying");
+          } else if (currentStage !== "syncCountdown") {
+            if ((state.mode_index ?? 0) > 0 && (state.question_index ?? 0) === 0) {
+              setModeIndex((state.mode_index ?? 1) - 1); setSyncNextModeIndex(state.mode_index ?? 1);
+              setSyncCompletedQuestion(10); setStage("syncModeResult");
+            } else if ((state.question_index ?? 0) > 0) {
+              setModeIndex(state.mode_index ?? 0); setQuestionIndex(state.question_index ?? 0);
+              setSyncCompletedQuestion(state.question_index ?? 1); setStage("syncReview");
+            }
+          }
+        }
+      } finally {
+        syncRefreshInFlightRef.current = false;
+      }
+    };
+    channel
+      .on("broadcast", { event: "lobby_update" }, () => { void refresh(); })
+      .on("broadcast", { event: "signal" }, () => { toneRef.current(560, 0.1, "square"); void refresh(); })
+      .on("broadcast", { event: "question_finished" }, () => { void refresh(); })
+      .on("broadcast", { event: "mode_rules" }, () => { void refresh(); })
+      .on("broadcast", { event: "room_finished" }, () => { void refresh(); })
+      .subscribe(status => setSyncConnected(status === "SUBSCRIBED"));
+    syncChannelRef.current = channel;
+    void refresh();
+    const poll = window.setInterval(() => { void refresh(); }, 6000);
+    return () => {
+      active = false; window.clearInterval(poll); setSyncConnected(false);
+      if (syncChannelRef.current === channel) syncChannelRef.current = null;
+      void client.removeChannel(channel);
+    };
+  }, [syncRoomCode, syncPlayerId]);
+
+  useEffect(() => {
+    if (stage !== "syncCountdown" || !syncIsHost) return;
+    const timer = window.setInterval(() => setCountdown(value => {
+      if (value <= 1) {
+        window.clearInterval(timer);
+        void startSyncSignal(modeIndex, questionIndex, 0);
+        return 0;
+      }
+      tone(420 + (4 - value) * 100, 0.1, "triangle");
+      return value - 1;
+    }), 850);
+    return () => window.clearInterval(timer);
+  }, [stage, syncIsHost, modeIndex, questionIndex, startSyncSignal, tone]);
+
+  useEffect(() => {
+    if (stage !== "syncPlaying" || !syncIsHost || !syncSignal) return;
+    const timer = window.setTimeout(async () => {
+      const client = getSupabaseBrowserClient();
+      if (!client || !syncRoomCode || !syncPlayerId) return;
+      const { error } = await client.rpc("reaction_test_finalize_signal", {
+        p_room_code: syncRoomCode, p_player_id: syncPlayerId,
+      });
+      if (error) { setSyncError(error.message); return; }
+      if (signalIndex + 1 < SIGNAL_COUNTS[questionIndex]) {
+        const nextIndex = signalIndex + 1;
+        const next = buildSignal(MODES[modeIndex].id, questionIndex);
+        const base = LIMITS[questionIndex];
+        const duration = questionIndex < 7 ? Math.max(900, base) : questionIndex === 7 ? 1100 + Math.random() * 350 : questionIndex === 8 ? 900 + Math.random() * 350 : 700 + Math.random() * 300;
+        const { error: nextError } = await client.rpc("reaction_test_start_signal", {
+          p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_mode_index: modeIndex,
+          p_question_index: questionIndex, p_signal_index: nextIndex,
+          p_signal: { label: next.label, color: next.color, shape: next.shape, expected_action: next.action },
+          p_duration_ms: Math.round(duration),
+        });
+        if (nextError) { setSyncError(nextError.message); return; }
+        setSignalIndex(nextIndex); setSyncSignal(next); setSyncSignalDuration(duration);
+        setSyncResponse(null);
+      } else {
+        const final = modeIndex === 2 && questionIndex === 9;
+        const nextMode = questionIndex === 9 ? Math.min(2, modeIndex + 1) : modeIndex;
+        const nextQuestion = questionIndex === 9 ? 0 : questionIndex + 1;
+        const { data, error: finishError } = await client.rpc("reaction_test_finish_question", {
+          p_room_code: syncRoomCode, p_player_id: syncPlayerId,
+          p_next_mode_index: nextMode, p_next_question_index: nextQuestion, p_is_final: final,
+        });
+        if (finishError) { setSyncError(finishError.message); return; }
+        const result = data as { players?: SyncPlayer[]; completed_question_index?: number };
+        setSyncPlayers(result.players ?? []);
+        setSyncCompletedQuestion((result.completed_question_index ?? questionIndex) + 1);
+        if (final) setStage("syncFinal");
+        else if (nextMode !== modeIndex) { setSyncNextModeIndex(nextMode); setStage("syncModeResult"); }
+        else setStage("syncReview");
+      }
+    }, syncSignalDuration);
+    return () => window.clearTimeout(timer);
+  }, [stage, syncIsHost, syncSignal, syncSignalDuration, signalIndex, questionIndex, modeIndex, syncRoomCode, syncPlayerId]);
+
   useEffect(() => {
     if (stage !== "countdown") return;
     const timer = window.setInterval(() => setCountdown(v => {
@@ -92,7 +350,14 @@ export default function ReactionTestGame() {
   }, [stage, tone]);
 
   useEffect(() => {
-    if (!soundOn || !["countdown", "playing", "review"].includes(stage)) return;
+    if (stage !== "final" && stage !== "syncFinal") return;
+    tone(660, 0.16, "triangle");
+    const timer = window.setTimeout(() => tone(880, 0.24, "triangle"), 180);
+    return () => window.clearTimeout(timer);
+  }, [stage, tone]);
+
+  useEffect(() => {
+    if (!soundOn || !["countdown", "playing", "review", "syncCountdown", "syncPlaying", "syncReview"].includes(stage)) return;
     const ctx = audioRef.current;
     if (!ctx) return;
     if (ctx.state === "suspended") void ctx.resume();
@@ -109,7 +374,7 @@ export default function ReactionTestGame() {
       const gain = ctx.createGain();
       oscillator.type = modeIndex === 2 ? "sawtooth" : "triangle";
       oscillator.frequency.value = root * Math.pow(2, semitone / 12);
-      gain.gain.setValueAtTime(modeIndex === 2 ? 0.009 : 0.012, ctx.currentTime);
+      gain.gain.setValueAtTime(stage === "review" || stage === "syncReview" ? 0.0035 : modeIndex === 2 ? 0.009 : 0.012, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + beatMs / 1000 * 0.72);
       oscillator.connect(gain); gain.connect(ctx.destination);
       oscillator.start(); oscillator.stop(ctx.currentTime + beatMs / 1000 * 0.75);
@@ -123,13 +388,13 @@ export default function ReactionTestGame() {
     tone(560, 0.1, "square");
     const interval = questionIndex < 7 ? Math.max(650, LIMITS[questionIndex]) : questionIndex === 7 ? 850 + Math.random() * 500 : questionIndex === 8 ? 650 + Math.random() * 500 : 450 + Math.random() * 350;
     const timer = window.setTimeout(() => {
-      if (signalIndex + 1 < signalCount) { setSignal(buildSignal(mode.id)); setSignalIndex(v => v + 1); }
+      if (signalIndex + 1 < signalCount) { setSignal(buildSignal(mode.id, questionIndex)); setSignalIndex(v => v + 1); }
       else setStage("review");
     }, interval);
     return () => window.clearTimeout(timer);
   }, [stage, signalIndex, signalCount, mode.id, questionIndex, tone]);
 
-  const startQuestion = () => { setSignalIndex(0); setSignal(buildSignal(mode.id)); setCountdown(3); tone(220, 0.08); setStage("countdown"); };
+  const startQuestion = () => { setSignalIndex(0); setSignal(buildSignal(mode.id, questionIndex)); setCountdown(3); tone(220, 0.08); setStage("countdown"); };
   const addPlayer = () => {
     const name = newName.trim();
     if (!name || players.some(p => p.toLowerCase() === name.toLowerCase())) return;
@@ -170,8 +435,99 @@ export default function ReactionTestGame() {
           <h2>準備好測試你的反應了嗎？</h2>
           <p>每個模式 10 道題目，從單次訊號一路挑戰到連續反應。全程累積失誤，不淘汰任何人。</p>
           <div className="mode-preview">{MODES.map(m => <div className={`mode-tile ${m.tone}`} key={m.id}><small>{m.number} / MODE</small><strong>{m.title}</strong><span>{m.subtitle}</span></div>)}</div>
-          <button className="game-primary" onClick={() => setStage("setup")}>開始設定 <span>↗</span></button>
-          <p className="reaction-footnote">目前開放主持人現場觀察玩法。跨裝置同步需要連線服務設定，完成後再開放手機加入。</p>
+          <div className="play-mode-choice">
+            <button className="game-primary" onClick={() => { setStage("setup"); }}>現場觀察制 <span>主持人記錄失誤 ↗</span></button>
+            <button className="game-secondary sync-choice" onClick={() => { setStage("syncSetup"); }}>手機同步制 <span>每人用手機加入房間 ↗</span></button>
+          </div>
+          <p className="reaction-footnote">現場觀察制由主持人登記失誤；手機同步制由各玩家手機接收訊號並自動計分。</p>
+        </div>}
+
+        {stage === "syncSetup" && <div className="game-panel">
+          <div className="step-label">PHONE SYNC — ROOM SETUP</div>
+          <h2>建立或加入房間</h2>
+          <p>每位玩家使用自己的手機。房主建立房間後，其他玩家輸入房間代碼加入。</p>
+          <label htmlFor="sync-name">你的玩家暱稱</label>
+          <input id="sync-name" value={syncName} onChange={e => setSyncName(e.target.value)} maxLength={20} placeholder="輸入暱稱" />
+          <div className="sync-room-actions">
+            <button className="game-primary" disabled={!syncName.trim()} onClick={() => void createSyncRoom()}>建立新房間 <span>↗</span></button>
+            <div className="or-line"><span>或</span></div>
+            <label htmlFor="sync-room">輸入房間代碼</label>
+            <input id="sync-room" value={syncRoomInput} onChange={e => setSyncRoomInput(e.target.value.toUpperCase().slice(0, 8))} maxLength={8} placeholder="8 位房間代碼" />
+            <button className="game-secondary" disabled={!syncName.trim() || syncRoomInput.trim().length !== 8} onClick={() => void joinSyncRoom()}>加入房間</button>
+          </div>
+          {syncError && <p className="sync-error">{syncError}</p>}
+          <button className="text-back" onClick={() => setStage("welcome")}>← 返回選擇玩法</button>
+        </div>}
+
+        {stage === "syncLobby" && <div className="game-panel">
+          <div className="step-label">PHONE SYNC — LOBBY</div>
+          <div className="sync-room-code"><small>ROOM CODE</small><strong>{syncRoomCode}</strong><span>{syncConnected ? "連線已建立" : "正在連線…"}</span></div>
+          <h2>{syncIsHost ? "等待玩家加入" : "已成功加入房間"}</h2>
+          <p>請所有玩家確認自己的暱稱出現在名單中。最多 20 人參賽。</p>
+          <div className="sync-player-list">{syncPlayers.map((p, i) => <div className="sync-player" key={p.id}><span>{String(i + 1).padStart(2, "0")}　{p.name}</span>{p.is_host && <b>HOST</b>}</div>)}</div>
+          <div className="mode-banner mint"><small>MODE 01</small><h2>眼明手快</h2><p>紅色拍手、藍色舉手、綠色蹲下、黃色摸頭；灰色保持不動。</p></div>
+          <button className="sound-toggle" onClick={() => tone(420, 0.1)}>測試提示音／啟用音樂</button>
+          <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
+          {syncIsHost ? <button className="game-primary" disabled={syncPlayers.length < 2 || !syncConnected} onClick={startSyncCountdown}>玩家到齊，開始遊戲 <span>↗</span></button> : <div className="sync-waiting">等待房主開始遊戲…</div>}
+          <button className="text-back" onClick={() => { window.localStorage.removeItem("reaction-test-session"); setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false); setStage("syncSetup"); }}>離開房間</button>
+          {syncError && <p className="sync-error">{syncError}</p>}
+        </div>}
+
+        {stage === "syncRules" && <div className="game-panel">
+          <div className="step-label">PHONE SYNC — MODE {mode.number}</div>
+          <div className={"mode-banner " + mode.tone}><small>{mode.subtitle}</small><h2>{mode.title}</h2><p>{mode.description}</p></div>
+          <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
+          <div className="reaction-meta"><span>參賽人數 <b>{syncPlayers.length} 人</b></span><span>題數 <b>10 題</b></span><span>方式 <b>手機同步</b></span></div>
+          {syncIsHost ? <button className="game-primary" onClick={startSyncCountdown}>開始模式挑戰 <span>↗</span></button> : <div className="sync-waiting">請閱讀規則，等待房主開始…</div>}
+          {syncError && <p className="sync-error">{syncError}</p>}
+        </div>}
+
+        {stage === "syncCountdown" && <div className="game-panel sync-countdown-panel">
+          <div className="step-label">MODE {mode.number} · CHALLENGE {String(questionNumber).padStart(2, "0")} / 10</div>
+          <h2>集中精神！</h2>
+          <div className="countdown-preview"><span>準備倒數</span><strong>{countdown}</strong></div>
+          <p>房主正在準備同步訊號，所有手機將同時收到挑戰。</p>
+        </div>}
+
+        {stage === "syncPlaying" && <div className="game-panel sync-playing-panel">
+          <div className="signal-topline"><span>MODE {mode.number} · Q{String(questionNumber).padStart(2, "0")}</span><b>{signalIndex + 1} / {SIGNAL_COUNTS[questionIndex]}</b></div>
+          <div className="sync-signal-stage">
+            {syncSignal && <div className={"signal-card " + (mode.id === "command" ? "command-signal" : "")} style={{ background: syncSignal.color }}>
+              {mode.id === "chaos" && <span className="signal-shape">{syncSignal.shape === "圓形" ? "●" : syncSignal.shape === "三角形" ? "▲" : syncSignal.shape === "正方形" ? "■" : "★"}</span>}
+              <strong style={{ color: mode.id === "command" ? "#20201e" : "#fff" }}>{syncSignal.label}</strong>
+              {mode.id === "chaos" && <small>{syncSignal.shape}</small>}
+            </div>}
+          </div>
+          <p className="signal-hint">{mode.id === "color" ? "依顏色做出對應動作" : mode.id === "command" ? "只看文字指令，不要被其他線索干擾" : "同時判斷顏色與圖案"}</p>
+          <div className="sync-action-grid">
+            {["拍手", "舉手", "蹲下", "摸頭"].map(action => <button key={action} disabled={!!syncResponse} onClick={() => void submitSyncResponse(action)}>{action}</button>)}
+          </div>
+          {syncResponse && <div className={"sync-response " + (syncResponse.startsWith("正確") ? "correct" : "incorrect")}>{syncResponse}</div>}
+          <button className="sound-toggle" onClick={() => setSoundOn(v => !v)}>{soundOn ? "♫ 音效與背景音樂開啟" : "♪ 音效與背景音樂關閉"}</button>
+          <div className="sync-live-status">{syncConnected ? "● 同步連線中" : "○ 重新連線中"} · 訊號結束後自動進入下一步</div>
+          {syncError && <p className="sync-error">{syncError}</p>}
+        </div>}
+
+        {stage === "syncReview" && <div className="game-panel">
+          <div className="step-label">MODE {mode.number} — LIVE SCORE</div>
+          <h2>第 {syncCompletedQuestion} 題完成</h2>
+          <p>{syncIsHost ? "本題已結算，確認玩家失誤後可開始下一題。" : "本題已結束，等待房主開始下一題。"}</p>
+          <div className="leaderboard">{[...syncPlayers].sort((a, b) => a.total_errors - b.total_errors).map((p, i) => <div className="leader-row" key={p.id}><span className="leader-rank">{String(i + 1).padStart(2, "0")}</span><b>{p.name}</b><strong>{p.total_errors}<small> 次失誤</small></strong></div>)}</div>
+          {syncIsHost ? <button className="game-primary" onClick={startSyncCountdown}>開始下一題 <span>↗</span></button> : <div className="sync-waiting">等待房主繼續…</div>}
+        </div>}
+
+        {stage === "syncModeResult" && <div className="game-panel">
+          <div className="step-label">MODE {mode.number} — RESULTS</div>
+          <h2>{mode.title}完成！</h2>
+          <p>本模式 10 題結束，失誤越少排名越前面。</p>
+          <div className="leaderboard">{[...syncPlayers].sort((a, b) => a.total_errors - b.total_errors).map((p, i) => <div className="leader-row" key={p.id}><span className="leader-rank">{String(i + 1).padStart(2, "0")}</span><b>{p.name}</b><strong>{p.total_errors}<small> 次失誤</small></strong></div>)}</div>
+          {syncIsHost ? <button className="game-primary" onClick={() => void prepareSyncMode()}>進入下一模式：{MODES[syncNextModeIndex].title} <span>↗</span></button> : <div className="sync-waiting">等待房主進入下一模式…</div>}
+        </div>}
+        {stage === "syncFinal" && <div className="game-panel final-panel">
+          <div className="step-label">PHONE SYNC — FINAL RESULTS</div><div className="champion-mark">♛</div><h2>反應力之王</h2>
+          <p>三種模式、三十道挑戰，失誤最少者獲勝。</p>
+          <div className="leaderboard final-leaderboard">{[...syncPlayers].sort((a, b) => a.total_errors - b.total_errors).map((p, i) => <div className={"leader-row " + (i === 0 ? "champion" : "")} key={p.id}><span className="leader-rank">{String(i + 1).padStart(2, "0")}</span><b>{p.name}{i === 0 ? " 👑" : ""}</b><strong>{p.total_errors}<small> 次失誤</small></strong></div>)}</div>
+          <button className="game-primary" onClick={() => { window.localStorage.removeItem("reaction-test-session"); resetGame(); setSyncRoomCode(""); setSyncPlayerId(""); setSyncPlayers([]); setSyncIsHost(false); }}>返回遊戲首頁 <span>↗</span></button>
         </div>}
 
         {stage === "setup" && <div className="game-panel">
@@ -209,7 +565,7 @@ export default function ReactionTestGame() {
           <div className="signal-topline"><span>MODE {mode.number} · Q{String(questionNumber).padStart(2, "0")}</span><b>{signalIndex + 1} / {signalCount}</b></div>
           <div className="signal-stage">
             {signal && <div className={`signal-card ${mode.id === "command" ? "command-signal" : ""}`} style={{ background: signal.color }}>
-              {mode.id === "chaos" && <span className="signal-shape">{signal.shape === "圓形" ? "●" : "▲"}</span>}
+              {mode.id === "chaos" && <span className="signal-shape">{signal.shape === "圓形" ? "●" : signal.shape === "三角形" ? "▲" : signal.shape === "正方形" ? "■" : "★"}</span>}
               <strong style={{ color: mode.id === "command" ? "#20201e" : "#fff" }}>{signal.label}</strong>
               {mode.id === "chaos" && <small>{signal.shape}</small>}
             </div>}
