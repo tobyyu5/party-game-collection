@@ -7,7 +7,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type ModeId = "color" | "command" | "chaos";
 type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final" | "syncSetup" | "syncLobby" | "syncRules" | "syncCountdown" | "syncPlaying" | "syncReview" | "syncModeResult" | "syncFinal";
-type SyncPlayer = { id: string; name: string; is_host: boolean; total_errors: number };
+type SyncPlayer = { id: string; name: string; is_host: boolean; total_errors: number; is_connected?: boolean };
 type Signal = { label: string; color: string; shape?: string; action: string; noAction?: boolean };
 
 const MODES: { id: ModeId; number: string; title: string; subtitle: string; tone: string; description: string; rules: string[] }[] = [
@@ -471,7 +471,7 @@ export default function ReactionTestGame() {
           <div className="sync-room-code"><span>{syncConnected ? "連線已建立" : "正在連線…"}</span></div>
           <h2>{syncIsHost ? "等待玩家加入" : "已成功加入房間"}</h2>
           <p>請所有玩家確認自己的暱稱出現在名單中。最多 20 人參賽。</p>
-          <div className="sync-player-list">{syncPlayers.map((p, i) => <div className="sync-player" key={p.id}><span>{String(i + 1).padStart(2, "0")}　{p.name}</span>{p.is_host && <b>HOST</b>}</div>)}</div>
+          <div className="sync-player-list">{syncPlayers.map((p, i) => <div className="sync-player" key={p.id}><span>{String(i + 1).padStart(2, "0")}　{p.name}</span>{p.is_host && <b>HOST</b>}{typeof p.is_connected === "boolean" && <b>{p.is_connected ? "在線" : "離線"}</b>}</div>)}</div>
           <div className="mode-banner mint"><small>MODE 01</small><h2>眼明手快</h2><p>紅色拍手、藍色舉手、綠色蹲下、黃色摸頭；灰色保持不動。</p></div>
           <button className="sound-toggle" onClick={() => tone(420, 0.1)}>測試提示音／啟用音樂</button>
           <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
