@@ -96,3 +96,16 @@ Read/presence/readiness/lifecycle calls are intentionally not blocked: `get_unde
 The shared provider pages use `save_party_game_session` and `set_party_game_private_states` for game mutations; both require a paused-room guard. Start/reset RPCs must also reject while paused, except the explicit resume RPC.
 
 This inventory is based on direct frontend call sites. Before writing the migration, compare it against the complete database function catalog and inspect each function body to find indirect or legacy mutation paths.
+
+## SQL function-body findings from read-only inspection
+
+The current live definitions reveal a race-control gap that must be addressed in the migration:
+
+- `submit_party_vote` reads the room without `FOR UPDATE`, then locks only `game_sessions`. A pause RPC that locks the room cannot serialize reliably against this vote until the vote function is updated to lock the room first.
+- `undercover_submit_vote` reads the room without `FOR UPDATE`, then locks the session. It must adopt the same room-first lock order.
+- Several Undercover host/game transitions validate host and room status but do not consistently lock the room row before mutating session state.
+- Reaction Test write functions generally lock `reaction_test_rooms` with `FOR UPDATE`, which is a useful serialization point for a dedicated pause field/RPC. Every dedicated write function still needs an explicit paused-state check.
+- Fate Wheel functions generally lock the generic room row, but currently do not check a pause flag.
+- Shared `save_party_game_session` already locks the generic room row before the session; `set_party_game_private_states` and `start_party_game` must be checked and brought into the same room-first ordering.
+
+Consequently, adding a pause column and pause RPC alone would not guarantee the promised race behavior. The migration must update all mutation functions so every operation acquires the same room-row lock first, checks pause state, and only then locks/updates game-specific rows. This is a required correctness gate, not optional optimization.
