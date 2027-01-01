@@ -42,3 +42,14 @@ Notable project changes are recorded here.
 - Removed the Supabase browser client module and package dependency from the migration branch. The live Supabase project remains untouched for rollback.
 - Kept Fate Wheel draw mode capped at 30 participants.
 - This is a development milestone only; backend parity, CI, full tests and Cloudflare preview acceptance remain incomplete.
+
+
+## 2027-01-01 — Cloudflare pre-release validation milestone
+
+- GitHub Actions passed the Next.js static build and generated all 11 game route files.
+- Cloudflare Worker TypeScript check passed; 13 unit tests passed across 3 test files.
+- Wrangler `deploy --dry-run` passed (Worker bundle 79.68 KiB / 16.07 KiB gzip); no Cloudflare deployment was made.
+- Added serialized Durable Object mutation/persistence queue, authenticated WebSocket handshake (player ID sent in first auth frame, not URL), allowed-origin checks, and reconnect backoff in the client adapter.
+- Added cryptographic randomness for Undercover assignments, round order and Fate Wheel spins; retained 30-person / 10-team draw constraints.
+- Production Vercel remains on `main` at the previously verified commit; migration branch preview builds are now ignored by Vercel to avoid consuming preview build quota.
+- Still pre-release: browser network inspection, real Cloudflare preview deployment, and multi-device acceptance are not complete. Supabase remains active and unchanged.
