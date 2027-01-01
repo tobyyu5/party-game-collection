@@ -285,7 +285,7 @@ export default function UndercoverGame() {
             status={room.phase === "setup" ? "等待玩家加入與房主設定" : room.phase === "reveal" ? "確認個人身分" : room.phase === "expression" ? "描述／表演階段" : room.phase === "vote" ? "投票階段" : room.phase === "tie_vote" ? "平票加賽" : room.phase === "round_complete" ? "本輪結算" : room.phase === "finished" ? "遊戲結束" : "本輪表演完成"}
             notice={notice}
             onNotice={setNotice}
-          />
+          >
             {room.phase === "setup" && <section className="how-to-panel">
               <h2>選擇本局玩法</h2>
               <div className="undercover-mode-grid">
