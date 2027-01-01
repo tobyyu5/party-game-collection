@@ -71,3 +71,34 @@ A game is considered minimally multiplayer-ready when:
 5. Build and lint.
 6. Deploy only to the existing Cloudflare test project when safe and authorized.
 7. Run two-device tests before considering any production change.
+
+
+## Initial code inventory (2027-01-01)
+
+The current app contains 11 game routes:
+
+| Current room implementation | Games | Simplification approach |
+|---|---|---|
+| Shared room provider | Broken Telephone, Know Me, Ranking Chaos, Whodunit | Keep create/join, shared session read/write, private-state setup, and game-specific turn/vote rules. Remove generic readiness and kick UI/RPC dependencies. |
+| Custom room RPCs | Most Likely, Undercover, Fate Wheel | Keep each game's required state/action RPCs. Remove generic readiness, kick, and presence-only heartbeat where not essential. |
+| Dedicated room RPCs | Reaction Test | Keep its game-specific synchronized signal/response flow. Remove generic lobby extras where they are not required for the game. |
+| Local-only placeholders | Music Quiz, Secret Mission, Time Bomb | Not currently multiplayer implementations; assess separately rather than treating them as ready. |
+
+### Current generic extras identified
+
+- Shared provider currently polls session state every second and calls a presence heartbeat every 15 seconds.
+- Shared provider currently includes readiness reads/writes, readiness reset, and host kick controls.
+- Most Likely, Undercover, Fate Wheel, and Reaction Test have additional readiness and/or kick integrations.
+- The existing 502-line SQL draft combines leave, cleanup, kick, and readiness features. It is not a production migration and must not be applied as-is for the minimal scope.
+
+### Important safety boundary
+
+Do not remove game-specific operations such as Undercover role assignment/voting, Most Likely voting, Fate Wheel spinning, or Reaction Test signal/response synchronization. Those are gameplay, not optional room-management features. Preserve private role visibility and server-side authorization.
+
+### Current implementation status
+
+- The minimal-scope document and working branch exist.
+- No application code has yet been simplified in this branch.
+- No SQL has been applied to any database.
+- No paid resource has been created.
+- No deployment has been made.
