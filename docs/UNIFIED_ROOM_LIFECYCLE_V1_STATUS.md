@@ -65,3 +65,9 @@ Status: frontend integration and SQL draft in progress; no production database c
 - Removed players are rejected by the existing authoritative state readers and should return to entry. This behavior is covered by new KICK test cases, but still requires real multi-device verification.
 - Corrected room-end error matching and changed Undercover / Most Likely session restoration so transient network failures preserve stored credentials rather than deleting them.
 - No production SQL was applied. Both kick RPCs remain draft-only pending isolated database testing.
+
+## Session recovery hardening
+
+- Fixed escaped error-message matchers so authoritative room-missing / membership-denied responses are actually recognized.
+- Shared provider, Undercover, Most Likely, and Fate Wheel now preserve stored room credentials when a heartbeat returns false but the authoritative follow-up read fails for a transient reason. Credentials are cleared only when that reader returns a known definitive room/membership error.
+- Undercover and Most Likely restore paths likewise preserve stored credentials on transient network failures.
