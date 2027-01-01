@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type PartyPlayer = { id: string; name: string; is_host: boolean; is_connected: boolean; joined_at: string };
@@ -48,6 +48,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   const [playerId, setPlayerId] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("建立房間後，把房號分享給朋友；其他玩家可用自己的裝置加入。");
+  const heartbeatInFlight = useRef(false);
   const storageKey = "party-game-room:" + gameSlug;
   const isHost = Boolean(snapshot?.players.find(player => player.id === playerId)?.is_host);
 
@@ -63,7 +64,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     if (error) throw error;
     setSnapshot(data as PartyGameSnapshot);
     return data as PartyGameSnapshot;
-  }, [gameSlug, playerId, snapshot?.room.code]);
+  }, [gameSlug, playerId, snapshot?.room.code, storageKey]);
 
   useEffect(() => {
     const raw = window.localStorage.getItem(storageKey);
@@ -103,9 +104,37 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       }
     };
     const heartbeat = async () => {
-      await client.rpc("touch_party_game_player", {
-        p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
-      });
+      if (heartbeatInFlight.current) return;
+      heartbeatInFlight.current = true;
+      try {
+        const { data, error } = await client.rpc("touch_party_game_player", {
+          p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
+        });
+        if (error) throw error;
+        if (data === false) {
+          // A false heartbeat means the server no longer recognizes this active
+          // membership. Confirm with the authoritative reader before clearing
+          // the locally stored bearer session.
+          try {
+            await client.rpc("get_party_game_session", {
+              p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
+            }).then(({ error: refreshError }) => {
+              if (refreshError) throw refreshError;
+            });
+          } catch {
+            if (active) {
+              window.localStorage.removeItem(storageKey);
+              setPlayerId("");
+              setSnapshot(null);
+              setNotice("房間已結束或你的連線資格已失效，請重新加入。");
+            }
+          }
+        }
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "房間連線更新失敗，正在重試。");
+      } finally {
+        heartbeatInFlight.current = false;
+      }
     };
     const pollTimer = window.setInterval(() => void poll(), 1000);
     const heartbeatTimer = window.setInterval(() => void heartbeat(), 15000);
