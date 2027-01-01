@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import RoomEntryPanel from "@/components/room-entry-panel";
 import RoomLobbyPanel from "@/components/room-lobby-panel";
 import { clearRoomInviteParam } from "@/lib/room-invite";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getGameApiClient } from "@/lib/game-api/client";
 
 type Player = { id: string; name: string; is_host: boolean; is_connected?: boolean };
 type RoomState = {
@@ -147,7 +147,7 @@ const questionDecks = {
 } as const;
 
 let client: SupabaseClient | null = null;
-function getSupabase() {
+function getGameApiClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error("多人連線設定尚未完成，請稍後再試。");
@@ -185,7 +185,7 @@ export default function MostLikelyGame() {
   const winners = counts.filter(p => p.count === maxVotes && maxVotes > 0);
 
   const refresh = useCallback(async (code: string, id: string) => {
-    const { data, error } = await getSupabase().rpc("get_party_room_state", {
+    const { data, error } = await getGameApiClient().rpc("get_party_room_state", {
       p_room_code: code,
       p_player_id: id,
     });
@@ -221,7 +221,7 @@ export default function MostLikelyGame() {
     let active = true;
     const poll = async () => {
       try {
-        const { data, error } = await getSupabase().rpc("get_party_room_state", {
+        const { data, error } = await getGameApiClient().rpc("get_party_room_state", {
           p_room_code: roomCode,
           p_player_id: playerId,
         });
@@ -242,7 +242,7 @@ export default function MostLikelyGame() {
     if (mode === "join" && joinCode.trim().length !== 6) return setNotice("請輸入六位數房間代碼。");
     setBusy(true);
     try {
-      const { data, error } = await getSupabase().rpc(
+      const { data, error } = await getGameApiClient().rpc(
         mode === "create" ? "create_party_room" : "join_party_room",
         mode === "create"
           ? { p_game_slug: "most-likely", p_display_name: name, p_max_players: 20 }
@@ -252,7 +252,7 @@ export default function MostLikelyGame() {
       const result = data as { room_code: string; player_id: string };
       clearRoomInviteParam();
       if (mode === "create") {
-        const { error: deckError } = await getSupabase().rpc("set_most_likely_deck", { p_room_code: result.room_code, p_player_id: result.player_id, p_deck_id: selectedDeck });
+        const { error: deckError } = await getGameApiClient().rpc("set_most_likely_deck", { p_room_code: result.room_code, p_player_id: result.player_id, p_deck_id: selectedDeck });
         if (deckError) throw deckError;
       }
       setRoomCode(result.room_code);
@@ -273,12 +273,12 @@ export default function MostLikelyGame() {
     setBusy(true);
     try {
       if (fn === "start_party_game") {
-        const { error: deckError } = await getSupabase().rpc("set_most_likely_deck", {
+        const { error: deckError } = await getGameApiClient().rpc("set_most_likely_deck", {
           p_room_code: roomCode, p_player_id: playerId, p_deck_id: selectedDeck,
         });
         if (deckError) throw deckError;
       }
-      const { error } = await getSupabase().rpc(fn, { p_room_code: roomCode, p_player_id: playerId, ...args });
+      const { error } = await getGameApiClient().rpc(fn, { p_room_code: roomCode, p_player_id: playerId, ...args });
       if (error) throw error;
       await refresh(roomCode, playerId);
       setNotice(success);
@@ -294,7 +294,7 @@ export default function MostLikelyGame() {
     setSelectedDeck(value);
     setBusy(true);
     try {
-      const { error } = await getSupabase().rpc("set_most_likely_deck", {
+      const { error } = await getGameApiClient().rpc("set_most_likely_deck", {
         p_room_code: roomCode, p_player_id: playerId, p_deck_id: value,
       });
       if (error) throw error;
@@ -311,7 +311,7 @@ export default function MostLikelyGame() {
     if (!roomCode || !playerId) return;
     setBusy(true);
     try {
-      const { error } = await getSupabase().rpc("submit_party_vote", {
+      const { error } = await getGameApiClient().rpc("submit_party_vote", {
         p_room_code: roomCode, p_player_id: playerId, p_target_player_id: targetId,
       });
       if (error) throw error;
