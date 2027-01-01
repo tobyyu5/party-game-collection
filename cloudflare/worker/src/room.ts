@@ -309,7 +309,7 @@ export class RoomDurableObject extends DurableObject {
     }
     let state = structuredClone(room.session.state);
     if (gameSlug === "broken-telephone" && ["handoff", "turn"].includes(phase)) {
-      const index = room.players.findIndex(player => player.id === playerId);
+      const index = this.orderedPlayers(room).findIndex(player => player.id === playerId);
       if (index !== Number(state.turn ?? -1)) {
         const safe = { ...state };
         delete safe.lastStep;
@@ -318,7 +318,7 @@ export class RoomDurableObject extends DurableObject {
     }
     return {
       room: { id: room.room.id, code: room.room.code, game_slug: gameSlug, status: room.room.status, max_players: room.room.max_players },
-      players: room.players.map(player => ({ ...player })),
+      players: this.orderedPlayers(room).map(player => ({ ...player })),
       session: { ...room.session, state },
       private_state: structuredClone(privateState),
       private_states: privateStates,
@@ -341,7 +341,7 @@ export class RoomDurableObject extends DurableObject {
       phase: room.session.phase,
       round_number: room.session.round_number,
       state,
-      players: room.players.map(player => ({ id: player.id, name: player.name, is_host: player.is_host })),
+      players: this.orderedPlayers(room).map(player => ({ id: player.id, name: player.name, is_host: player.is_host })),
       is_host: me.is_host,
       player_id: me.id,
       max_players: room.room.max_players,
@@ -579,7 +579,7 @@ export class RoomDurableObject extends DurableObject {
       status: room.room.status,
       phase: room.session.phase,
       round_number: room.session.round_number,
-      players: room.players.map(player => ({
+      players: this.orderedPlayers(room).map(player => ({
         id: player.id, name: player.name, is_host: player.is_host, is_ready: room.undercover_ready.includes(player.id),
       })),
       is_host: this.findPlayer(playerId)!.is_host,
@@ -882,7 +882,7 @@ export class RoomDurableObject extends DurableObject {
         is_correct: reaction.responses[responseKey][playerId].is_correct,
         reaction_ms: reaction.responses[responseKey][playerId].reaction_ms,
       } : null,
-      players: room.players.map(item => ({ id: item.id, name: item.name, is_host: item.is_host, total_errors: item.total_errors ?? 0 })),
+      players: this.orderedPlayers(room).map(item => ({ id: item.id, name: item.name, is_host: item.is_host, total_errors: item.total_errors ?? 0 })),
     };
   }
 
@@ -1032,7 +1032,7 @@ export class RoomDurableObject extends DurableObject {
     reaction.signal_started_at = null;
     reaction.signal_deadline_at = null;
     reaction.signal_finalized_at = null;
-    const players = room.players.map(player => ({ id: player.id, name: player.name, is_host: player.is_host, total_errors: player.total_errors ?? 0 }));
+    const players = this.orderedPlayers(room).map(player => ({ id: player.id, name: player.name, is_host: player.is_host, total_errors: player.total_errors ?? 0 }));
     const payload = { is_final: final, completed_mode_index: completedMode, completed_question_index: completedQuestion, next_mode_index: args.p_next_mode_index ?? null, next_question_index: args.p_next_question_index ?? null, players };
     this.broadcastEvent("question_finished", payload);
     if (final) this.broadcastEvent("room_finished", payload);
@@ -1051,6 +1051,9 @@ export class RoomDurableObject extends DurableObject {
   }
   private findPlayer(playerId: string): RoomPlayer | undefined {
     return this.room?.players.find(player => player.id === playerId);
+  }
+  private orderedPlayers(room: RoomState): RoomPlayer[] {
+    return [...room.players].sort((a, b) => a.joined_at.localeCompare(b.joined_at) || a.id.localeCompare(b.id));
   }
   private requireRoom(): RoomState {
     if (!this.room || !this.isActive()) throw new Error("Room not found or expired.");
