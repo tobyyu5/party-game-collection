@@ -1,4 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    ctx: unknown;
+    env: unknown;
+    constructor(ctx: unknown, env: unknown) { this.ctx = ctx; this.env = env; }
+  },
+}));
 import { RoomDurableObject } from "../src/room";
 
 class MemoryStorage {
