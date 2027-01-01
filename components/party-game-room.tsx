@@ -112,14 +112,26 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       }
     };
     const heartbeat = async () => {
-      await client.rpc("touch_party_game_player", {
-        p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
-      });
+      try {
+        await client.rpc("touch_party_game_player", {
+          p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
+        });
+      } catch {
+        // A later heartbeat retries; stale presence expires server-side after 45 seconds.
+      }
     };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") void heartbeat();
+    };
+    void heartbeat();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleVisibilityChange);
     const pollTimer = window.setInterval(() => void poll(), 1000);
     const heartbeatTimer = window.setInterval(() => void heartbeat(), 15000);
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleVisibilityChange);
       window.clearInterval(pollTimer);
       window.clearInterval(heartbeatTimer);
     };
@@ -186,12 +198,28 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   }, [gameSlug, isHost, playerId, refresh, snapshot]);
 
   const leaveRoom = useCallback(() => {
+    if (snapshot && playerId) {
+      const client = getSupabaseBrowserClient();
+      if (client) {
+        void (async () => {
+          try {
+            await client.rpc("leave_party_game_room", {
+              p_room_code: snapshot.room.code,
+              p_game_slug: gameSlug,
+              p_player_id: playerId
+            });
+          } catch {
+            // The 45-second heartbeat timeout remains the fallback.
+          }
+        })();
+      }
+    }
     window.localStorage.removeItem(storageKey);
     setPlayerId("");
     setSnapshot(null);
     setJoinCode("");
     setNotice("已離開房間。");
-  }, [storageKey]);
+  }, [gameSlug, playerId, snapshot, storageKey]);
 
   const value: RoomContextValue = {
     gameSlug, name, setName, joinCode, setJoinCode, snapshot, playerId, busy, notice, setNotice,
