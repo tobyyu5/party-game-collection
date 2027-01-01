@@ -1,9 +1,8 @@
 import { RoomDurableObject } from "./room";
 export { RoomDurableObject };
 import { normalizeRoomCode } from "./validation";
-import type { RoomDurableObject } from "./room";
 export interface Env {
-  ROOMS: DurableObjectNamespace<RoomDurableObject>;
+  ROOMS: DurableObjectNamespace;
   APP_ORIGIN?: string;
   ALLOWED_ORIGINS?: string;
 }
