@@ -841,7 +841,7 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
     if (!items) throw new Error("Invalid wheel configuration.");
     if (!["adventure", "truth", "custom", "draw"].includes(mode)) throw new Error("Invalid wheel mode.");
     if (mode === "draw") {
-      if (items.length < 2 || items.length > 12) throw new Error("Choose 2 to 12 teams.");
+      if (items.length < 2 || items.length > 10) throw new Error("Choose 2 to 10 teams.");
       if (assignments.length < 1 || assignments.length > 30) throw new Error("Team draw supports 1 to 30 participants.");
       for (const item of assignments) {
         if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Invalid player assignment.");
