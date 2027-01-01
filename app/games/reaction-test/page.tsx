@@ -168,7 +168,20 @@ export default function ReactionTestGame() {
     setStage("syncLobby");
   };
 
-  const toggleSyncReady = async () => {\n    const client = getSupabaseBrowserClient(); if (!client || !syncRoomCode || !syncPlayerId) return;\n    const me = syncPlayers.find(p => p.id === syncPlayerId); if (!me) return;\n    const { data, error } = await client.rpc("reaction_test_set_ready", { p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_is_ready: !me.is_ready });\n    if (error || data !== true) { setSyncError(error?.message ?? "準備狀態更新失敗。"); return; }\n    const { data: state, error: stateError } = await client.rpc("reaction_test_get_state", { p_room_code: syncRoomCode, p_player_id: syncPlayerId });\n    if (stateError) { setSyncError(stateError.message); return; }\n    const { data: readiness, error: readinessError } = await client.rpc("reaction_test_get_readiness", { p_room_code: syncRoomCode, p_player_id: syncPlayerId });\n    if (readinessError) { setSyncError(readinessError.message); return; }\n    const readyMap = new Map<string, boolean>(((readiness as { players?: Array<{ id: string; is_ready: boolean }> })?.players ?? []).map(p => [p.id, p.is_ready]));\n    setSyncPlayers((((state as { players?: SyncPlayer[] }).players) ?? []).map(p => ({ ...p, is_ready: readyMap.get(p.id) ?? true })));\n  };\n\n  const kickSyncPlayer = async (targetPlayerId: string, targetName: string) => {
+  const toggleSyncReady = async () => {
+    const client = getSupabaseBrowserClient(); if (!client || !syncRoomCode || !syncPlayerId) return;
+    const me = syncPlayers.find(p => p.id === syncPlayerId); if (!me) return;
+    const { data, error } = await client.rpc("reaction_test_set_ready", { p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_is_ready: !me.is_ready });
+    if (error || data !== true) { setSyncError(error?.message ?? "準備狀態更新失敗。"); return; }
+    const { data: state, error: stateError } = await client.rpc("reaction_test_get_state", { p_room_code: syncRoomCode, p_player_id: syncPlayerId });
+    if (stateError) { setSyncError(stateError.message); return; }
+    const { data: readiness, error: readinessError } = await client.rpc("reaction_test_get_readiness", { p_room_code: syncRoomCode, p_player_id: syncPlayerId });
+    if (readinessError) { setSyncError(readinessError.message); return; }
+    const readyMap = new Map<string, boolean>(((readiness as { players?: Array<{ id: string; is_ready: boolean }> })?.players ?? []).map(p => [p.id, p.is_ready]));
+    setSyncPlayers((((state as { players?: SyncPlayer[] }).players) ?? []).map(p => ({ ...p, is_ready: readyMap.get(p.id) ?? true })));
+  };
+
+  const kickSyncPlayer = async (targetPlayerId: string, targetName: string) => {
     const client = getSupabaseBrowserClient();
     if (!client || !syncIsHost || !syncRoomCode || !syncPlayerId || targetPlayerId === syncPlayerId) return;
     if (!window.confirm(`確定要將「${targetName}」移出房間嗎？`)) return;
@@ -283,7 +296,10 @@ export default function ReactionTestGame() {
           my_response?: { is_correct: boolean; reaction_ms: number } | null;
           signal_deadline_at?: string | null;
         };
-        const { data: readinessData, error: readinessError } = await client.rpc("reaction_test_get_readiness", { p_room_code: syncRoomCode, p_player_id: syncPlayerId });\n        if (readinessError) throw readinessError;\n        const readyMap = new Map<string, boolean>(((readinessData as { players?: Array<{ id: string; is_ready: boolean }> })?.players ?? []).map(p => [p.id, p.is_ready]));\n        setSyncPlayers((state.players ?? []).map(p => ({ ...p, is_ready: readyMap.get(p.id) ?? true })));
+        const { data: readinessData, error: readinessError } = await client.rpc("reaction_test_get_readiness", { p_room_code: syncRoomCode, p_player_id: syncPlayerId });
+        if (readinessError) throw readinessError;
+        const readyMap = new Map<string, boolean>(((readinessData as { players?: Array<{ id: string; is_ready: boolean }> })?.players ?? []).map(p => [p.id, p.is_ready]));
+        setSyncPlayers((state.players ?? []).map(p => ({ ...p, is_ready: readyMap.get(p.id) ?? true })));
         const currentStage = stageRef.current;
         if (state.status === "finished") setStage("syncFinal");
         else if (state.status === "playing") {
