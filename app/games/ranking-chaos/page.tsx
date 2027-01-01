@@ -90,7 +90,7 @@ function RankingChaosContent(){
     return next;
   }
   async function start(){
-    if(!room.isHost||!room.snapshot)return;
+    if(!room.isHost||!room.snapshot||!room.confirmStart())return;
     const joined=room.snapshot.players.map(player=>player.name);
     if(joined.length<3||joined.length>12){setNotice("請加入 3～12 位玩家。");return;}
     if(!g.modes.length||!g.cats.length){setNotice("至少選擇一種玩法及一個題庫主題。");return;}
