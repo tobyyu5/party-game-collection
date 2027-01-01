@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
-import RoomPlayerList from "@/components/room-player-list";
+import RoomLobbyPanel from "@/components/room-lobby-panel";
 import RoomLobbyPanel from "@/components/room-lobby-panel";
 import { clearRoomInviteParam } from "@/lib/room-invite";
 import type { RealtimeChannel } from "@supabase/supabase-js";
