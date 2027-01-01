@@ -130,4 +130,25 @@ describe("Reaction Test Durable Object flow", () => {
     }, "ABCD2345");
     expect((finished.body.data as { completed_question_index: number }).completed_question_index).toBe(0);
   });
+
+  it("enforces the 30-participant limit for team draw", async () => {
+    const room = makeRoomObject();
+    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 40 }, "FATE30");
+    const host = created.body.data as { player_id: string };
+    const assignments = Array.from({ length: 31 }, (_, index) => ({ name: `P${index + 1}`, team: (index % 2) + 1 }));
+    const rejected = await rpc(room, "reset_fate_wheel_room", {
+      p_room_code: "FATE30", p_player_id: host.player_id, p_mode: "draw",
+      p_items: ["Team A", "Team B"], p_assignments: assignments,
+    }, "FATE30");
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.error?.message).toContain("30 participants");
+
+    const accepted = await rpc(room, "reset_fate_wheel_room", {
+      p_room_code: "FATE30", p_player_id: host.player_id, p_mode: "draw",
+      p_items: ["Team A", "Team B"],
+      p_assignments: assignments.slice(0, 30),
+    }, "FATE30");
+    expect(accepted.status).toBe(200);
+  });
+
 });
