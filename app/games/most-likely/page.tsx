@@ -235,6 +235,23 @@ export default function MostLikelyGame() {
     }
   }
 
+  async function leaveRoom() {
+    if (!roomCode || !playerId) return;
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabase().rpc("leave_party_game_room", {
+        p_room_code: roomCode, p_game_slug: "most-likely", p_player_id: playerId,
+      });
+      if (error) throw error;
+      if (data !== true) throw new Error("房間已結束或離房操作未獲伺服器確認。");
+      window.localStorage.removeItem("most-likely-player-session");
+      setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
+      setNotice("已離開房間。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "離開房間失敗，請重試。");
+    } finally { setBusy(false); }
+  }
+
   async function runAction(fn: string, args: Record<string, unknown>, success: string) {
     if (!roomCode || !playerId) return;
     setBusy(true);
@@ -293,6 +310,7 @@ export default function MostLikelyGame() {
             <div className="room-code"><small>ROOM CODE</small><strong>{room.room_code}</strong><span>分享給朋友加入</span></div>
             <div className="player-heading"><strong>玩家名單</strong><span>{room.players.length} / {room.max_players} 人</span></div>
             <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}</div>)}</div>
+            <button className="game-secondary" disabled={busy} onClick={() => void leaveRoom()}>離開房間</button>
             {room.phase === "setup" && room.is_host && <button className="game-primary" disabled={busy || room.players.length < 2} onClick={() => runAction("start_party_game", {}, "遊戲開始！")}>開始遊戲 <span>↗</span></button>}
             {room.phase === "setup" && !room.is_host && <p>等待房主開始遊戲…</p>}
             {room.phase === "vote" && <>
