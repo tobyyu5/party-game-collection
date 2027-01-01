@@ -85,9 +85,10 @@ A read-only inventory of project `uphzzljxxoljlhurkqgt` found:
 
 - Source inventory: completed for all 11 game routes.
 - Existing baseline `main` already avoids the extra readiness, kick, and synchronized-pause layer added on the separate `feature/unified-room-lifecycle-v1` branch. The clean branch intentionally starts from `main` rather than inheriting those 69 commits.
-- GitHub Actions build and lint passed on the docs-only plan commits (runs #367 and #368); no application code changes have been made on this clean branch yet.
+- GitHub Actions build and lint passed on the baseline/docs commits (#367–#370) and on the three heartbeat code commits (#371–#373).
 - Clean implementation branch: created from main.
-- Application code simplified: not yet.
+- Application code simplified: kept the existing minimal shared room baseline from main; did not carry over the separate branch's readiness, kick, or synchronized-pause additions.
+- Added the small 15-second room-liveness heartbeat to Undercover, Most Likely, and Fate Wheel. This is required by the deployed 10-minute room cleanup behavior and is not a visible online-presence feature. Reaction Test already refreshes presence through its state RPC; shared-provider games already had the heartbeat.
 - Database migration history reconciled: not yet.
 - Free test database: blocked by the account's current two active Free projects (Party Game Collection and the separate TIME BOMB Party project). Supabase Free allows two active projects per owner/admin across organizations; do not pause or alter either existing project just to free a slot.
 - Two-device multiplayer tests: not yet run.
