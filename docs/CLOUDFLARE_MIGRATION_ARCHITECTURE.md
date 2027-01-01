@@ -45,7 +45,7 @@ The implementation must preserve the live RPC contracts and response shapes used
 - Private state is returned only to its owner until the exact game/phase reveal rule permits otherwise. Whodunit runoff exposes only vote fields; Broken Telephone reveals the prior step only to the player whose turn it is.
 - Stale revisions are rejected; state mutation and revision increment are atomic.
 - Expired/ended rooms reject all reads and writes. Alarms remove expired room data.
-- Host departure ends and invalidates the room in every phase. A transient disconnect is distinct from explicit leave and is governed by a documented grace period.
+- Explicit leave marks the player disconnected but preserves room membership and the existing host identity, matching the live backend. Host transfer is not automatic; a host can reconnect with their player credential until room expiry. If the host permanently leaves, the room may remain without an active host and must be abandoned after expiry unless a separately approved host-transfer feature is added.
 - No client-supplied timestamp, player count, host flag, or phase transition is trusted without server validation.
 - API errors are structured and actionable; never swallow the original backend error behind a generic message.
 
