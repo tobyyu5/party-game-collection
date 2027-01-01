@@ -803,7 +803,8 @@ export class RoomDurableObject {
       for (const item of assignments) {
         if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Invalid player assignment.");
         const assignment = item as JsonObject;
-        if (typeof assignment.name !== "string" || !Number.isInteger(Number(assignment.team)) || Number(assignment.team) < 1 || Number(assignment.team) > items.length) {
+        if (typeof assignment.name !== "string" || !assignment.name.trim() || assignment.name.trim().length > 20
+          || !Number.isInteger(Number(assignment.team)) || Number(assignment.team) < 1 || Number(assignment.team) > items.length) {
           throw new Error("Invalid player assignment.");
         }
       }
