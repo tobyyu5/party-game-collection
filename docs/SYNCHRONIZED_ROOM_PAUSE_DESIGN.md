@@ -79,3 +79,20 @@ The pause migration must not be considered complete until the full frontend RPC 
 ## Current architectural finding
 
 The shared session reader exposes `rooms.status` and game phase but currently has no pause field. The shared write RPC locks the room row, which provides a suitable serialization point. The custom games use separate write RPCs and Reaction Test has its own room/player tables; therefore implementing only the shared provider would create inconsistent behavior. This design intentionally blocks a partial “UI-only” pause feature.
+
+## Frontend RPC call-site inventory
+
+The branch's four custom-room pages were scanned for direct Supabase RPC calls. The write paths that need server-side pause guards include:
+
+| Game family | Frontend write RPCs to guard |
+|---|---|
+| Undercover | `configure_undercover_room`, `start_undercover_game`, `undercover_submit_vote`, `undercover_begin_vote`, `undercover_start_next_round` |
+| Fate Wheel | `configure_fate_wheel_room`, `reset_fate_wheel_room`, `spin_fate_wheel` |
+| Most Likely | `set_most_likely_deck`, `submit_party_vote` |
+| Reaction Test | `reaction_test_start_signal`, `reaction_test_submit_response`, `reaction_test_prepare_mode`, `reaction_test_finalize_signal`, `reaction_test_finish_question` |
+
+Read/presence/readiness/lifecycle calls are intentionally not blocked: `get_undercover_room_state`, `get_fate_wheel_room_state`, `get_party_room_state`, `reaction_test_get_state`, `touch_party_game_player`, readiness readers/writers as appropriate, `leave_party_game_room`, `reaction_test_leave_room`, and kick RPCs. Their exact authorization and whether readiness mutation is allowed during pause must be specified per operation before implementation.
+
+The shared provider pages use `save_party_game_session` and `set_party_game_private_states` for game mutations; both require a paused-room guard. Start/reset RPCs must also reject while paused, except the explicit resume RPC.
+
+This inventory is based on direct frontend call sites. Before writing the migration, compare it against the complete database function catalog and inspect each function body to find indirect or legacy mutation paths.
