@@ -84,7 +84,7 @@ describe("Undercover Durable Object flow", () => {
 describe("Fate Wheel Durable Object flow", () => {
   it("configures and spins a shared wheel with a server-selected result", async () => {
     const room = makeRoomObject();
-    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 40 }, "FATE30");
+    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 30 }, "FATE30");
     const host = created.body.data as { player_id: string };
     const items = ["A","B","C","D","E","F","G","H","I","J"];
     const configured = await rpc(room, "configure_fate_wheel_room", {
@@ -102,7 +102,7 @@ describe("Fate Wheel Durable Object flow", () => {
 
   it("enforces the agreed 30-person and 10-team draw limits", async () => {
     const room = makeRoomObject();
-    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 40 }, "DRAW30");
+    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 30 }, "DRAW30");
     const host = created.body.data as { player_id: string };
     const tooMany = Array.from({ length: 31 }, (_, index) => ({ name: `P${index + 1}`, team: index % 2 + 1 }));
     const rejected = await rpc(room, "reset_fate_wheel_room", {
@@ -161,7 +161,7 @@ describe("Reaction Test Durable Object flow", () => {
 
   it("enforces the 30-participant limit for team draw", async () => {
     const room = makeRoomObject();
-    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 40 }, "FATE30");
+    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 30 }, "FATE30");
     const host = created.body.data as { player_id: string };
     const assignments = Array.from({ length: 31 }, (_, index) => ({ name: `P${index + 1}`, team: (index % 2) + 1 }));
     const rejected = await rpc(room, "reset_fate_wheel_room", {
