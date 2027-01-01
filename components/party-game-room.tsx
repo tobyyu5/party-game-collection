@@ -2,9 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
-import RoomPlayerList from "@/components/room-player-list";
+import RoomLobbyPanel from "@/components/room-lobby-panel";
 import { clearRoomInviteParam } from "@/lib/room-invite";
 
 export type PartyPlayer = { id: string; name: string; is_host: boolean; is_connected: boolean; joined_at: string };
@@ -201,8 +200,8 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   };
 
   return <RoomContext.Provider value={value}>
-    <section className={snapshot ? "game-panel" : "room-entry-shell"} style={{ marginBottom: 20 }}>
-      {!snapshot ? <RoomEntryPanel
+    {!snapshot ? <section className="room-entry-shell" style={{ marginBottom: 20 }}>
+      <RoomEntryPanel
         name={name}
         onNameChange={setName}
         roomCode={joinCode}
@@ -213,18 +212,18 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
         onJoin={() => void enter("join")}
         notice={notice}
         description="每位玩家使用自己的裝置加入同一個房間，遊戲進度會同步更新。"
-      /> : <>
-        <div className="step-label">ROOM · 房間資訊</div>
-        <RoomInviteActions roomCode={snapshot.room.code} onNotice={setNotice} />
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
-          <h2 style={{ margin: 0 }}>{snapshot.players.length} / {snapshot.room.max_players} 位玩家</h2>
-          <span>{isHost ? "你是房主" : "已加入房間"}</span>
-        </div>
-        <RoomPlayerList players={snapshot.players.map(player => ({ id: player.id, name: player.name, isHost: player.is_host, isConnected: player.is_connected }))} maxPlayers={snapshot.room.max_players} />
-        <p className="game-notice">{notice || "房間已連線，玩家名單會自動更新。"}</p>
-        <button className="game-secondary" onClick={leaveRoom}>離開房間</button>
-      </>}
-    </section>
+      />
+    </section> : <RoomLobbyPanel
+      roomCode={snapshot.room.code}
+      players={snapshot.players.map(player => ({ id: player.id, name: player.name, isHost: player.is_host, isConnected: player.is_connected }))}
+      maxPlayers={snapshot.room.max_players}
+      isHost={isHost}
+      status="房間已連線，等待房主設定並開始"
+      notice={notice || "玩家名單會自動更新。"}
+      onNotice={setNotice}
+    >
+      <button className="game-secondary" onClick={leaveRoom}>離開房間</button>
+    </RoomLobbyPanel>}
     {snapshot && children}
   </RoomContext.Provider>;
 }
