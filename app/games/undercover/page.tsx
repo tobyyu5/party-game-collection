@@ -79,6 +79,7 @@ export default function UndercoverGame() {
   }, []);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("room")) return;
     const saved = window.localStorage.getItem("undercover-player-session");
     if (!saved) return;
     try {
