@@ -1077,7 +1077,13 @@ export class RoomDurableObject {
   private broadcast(message: unknown): void {
     const payload = JSON.stringify(message);
     for (const socket of this.ctx.getWebSockets()) {
-      try { socket.send(payload); } catch { /* closed socket */ }
+      try {
+        const attachment = socket.deserializeAttachment() as { playerId?: string | null } | null;
+        if (!attachment?.playerId || !this.findPlayer(attachment.playerId)) continue;
+        socket.send(payload);
+      } catch {
+        // Unauthenticated or closed sockets are never sent room data.
+      }
     }
   }
 }
