@@ -47,19 +47,19 @@ The standard unifies the player journey and room UI, not the gameplay rules. Eac
 - Game settings are synchronized to all room members.
 - Once a round starts, settings that would invalidate the active round are locked until reset/replay.
 - Optimistic revision checks or equivalent server-side concurrency protection must be retained.
-- Do not weaken existing privacy/RLS/RPC protections to make the UI migration easier.
+- Preserve existing privacy, membership, host authorization, and phase-transition protections in the Cloudflare Worker; browser UI state is never authoritative.
 
 ## Migration notes
 
-- GAME 01–10 now use the same `RoomEntryPanel` entry form and `RoomLobbyPanel` lobby shell. The shared lobby owns the room code/invitation actions, player count, player list, host badge, and waiting/status hierarchy.
-- The room backends remain intentionally separate:
-  - GAME 01 and GAME 02 use legacy game-specific RPC/state models.
-  - GAME 03 uses its own Fate Wheel RPC/state model.
-  - GAME 04, GAME 05, GAME 07, and GAME 08 use `PartyGameRoomProvider`.
-  - GAME 06 uses a dedicated reaction-test room and Realtime flow, alongside a separate in-person host-observation mode.
+- GAME 01–10 use the same `RoomEntryPanel` entry form and `RoomLobbyPanel` lobby shell. The shared lobby owns the room code/invitation actions, player count, player list, host badge, and waiting/status hierarchy.
+- The target multiplayer backend is a room-scoped Cloudflare Durable Object:
+  - GAME 01, GAME 04, GAME 05, GAME 07, and GAME 08 use shared room/session/private-state operations.
+  - GAME 02 uses the same room object with Undercover-specific role, turn, and voting transitions plus the versioned word-pair catalogue.
+  - GAME 03 uses the same room object with Fate Wheel configuration, draw and spin transitions.
+  - GAME 06 uses the same room object with its dedicated Reaction Test signal/response flow and authenticated WebSocket updates, alongside its separate in-person host-observation mode.
   - GAME 09 and GAME 10 remain route/specification placeholders; their gameplay rules and multiplayer requirements are not yet defined. They use the shared entry/lobby shell only and must not imply that gameplay is ready.
-- Backend consolidation is a separate migration. Do not break existing rooms or private-state guarantees to force all games onto one RPC model.
-- GAME 11 is excluded.
+- The migration branch currently contains a first-pass Worker implementation and client adapter; backend parity and automated acceptance are not yet complete. The live production backend remains unchanged until a separately approved cutover.
+- GAME 11 is excluded and remains standalone.
 
 ## Acceptance checklist
 
