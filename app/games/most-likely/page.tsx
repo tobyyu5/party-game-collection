@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
+import RoomPlayerList from "@/components/room-player-list";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Player = { id: string; name: string; is_host: boolean; is_connected?: boolean };
@@ -294,8 +295,7 @@ export default function MostLikelyGame() {
             <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "vote" ? "匿名投票" : "本題結果"} · ROUND {room.round_number}</div>
             <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "vote" ? "選出你心中的人。" : "投票結果揭曉。"}</h2>
             <RoomInviteActions roomCode={room.room_code} onNotice={setNotice} />
-            <div className="player-heading"><strong>玩家名單</strong><span>{room.players.length} / {room.max_players} 人</span></div>
-            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{typeof p.is_connected === "boolean" && <small>{p.is_connected ? "在線" : "離線"}</small>}</div>)}</div>
+            <RoomPlayerList players={room.players.map(p => ({ id: p.id, name: p.name, isHost: p.is_host, isConnected: p.is_connected }))} maxPlayers={room.max_players} />
             {room.phase === "setup" && room.is_host && <>
               <label htmlFor="question-deck">本局題庫設定</label>
               <select id="question-deck" value={selectedDeck} onChange={e => setSelectedDeck(e.target.value as "light" | "spicy")}>
