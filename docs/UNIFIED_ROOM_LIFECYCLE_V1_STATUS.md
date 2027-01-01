@@ -38,3 +38,11 @@ Status: frontend integration and SQL draft in progress; no production database c
 4. Deploy the migration and frontend together to the isolated Cloudflare test environment.
 5. Complete real multi-device tests.
 6. Only then propose a production rollout; do not merge to main or deploy production automatically.
+
+## Follow-up verification on 2027-01-01
+
+- Confirmed live table columns (read-only) for `rooms`, `room_players`, `reaction_test_rooms`, `reaction_test_players`, and `reaction_test_events`. The draft's referenced `expires_at`, `host_player_id`, `is_host`, `is_connected`, and `last_seen_at` columns exist in the current catalog.
+- Confirmed Reaction Test has its own room/player/event graph; the draft correctly deletes the room root for host departure (the host-player FK is NO ACTION) and deletes only the guest player for guest departure.
+- Found and fixed a Most Likely session lifecycle gap: it previously did not persist/restore its room credential, and its leave handler attempted to remove a key that was never written. It now writes `most-likely-player-session` after successful room entry and restores/validates the session on page load; server-confirmed leave clears that same key.
+- Latest CI before the Most Likely persistence fix: runs #305–#308 all succeeded. Run #309 was queued for commit `e22b7e9f72fe9269f2b61e4e0d266305d48bc3a9` at the time of this update.
+- Production database remains unchanged. The catalog checks above were read-only; the SQL remains an unexecuted draft.
