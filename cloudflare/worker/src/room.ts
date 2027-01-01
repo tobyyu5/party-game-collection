@@ -357,7 +357,9 @@ export class RoomDurableObject {
     const roundNumber = Number(args.p_round_number);
     const state = objectValue(args.p_state);
     const privateState = objectValue(args.p_private_state);
-    if (!phase || !Number.isInteger(roundNumber) || roundNumber < 1 || args.p_state === null || !args.p_state || args.p_private_state === null) {
+    if (!phase || !Number.isInteger(roundNumber) || roundNumber < 1
+      || !args.p_state || typeof args.p_state !== "object" || Array.isArray(args.p_state)
+      || (args.p_private_state !== undefined && (!args.p_private_state || typeof args.p_private_state !== "object" || Array.isArray(args.p_private_state)))) {
       throw new Error("Invalid game session payload.");
     }
     if (room.session.revision !== expectedRevision) throw new Error("Game state changed. Refresh and try again.");
@@ -403,6 +405,9 @@ export class RoomDurableObject {
     const room = this.requireMember(args.p_player_id, text(args.p_game_slug));
     const me = this.findPlayer(text(args.p_player_id))!;
     if (!me.is_host) throw new Error("Only the room host can initialize private player states.");
+    if (!args.p_private_states || typeof args.p_private_states !== "object" || Array.isArray(args.p_private_states)) {
+      throw new Error("Private player states must be an object.");
+    }
     const states = objectValue(args.p_private_states);
     const entries = Object.entries(states);
     for (const [playerId, value] of entries) {
