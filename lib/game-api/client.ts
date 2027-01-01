@@ -37,8 +37,8 @@ export class GameApiChannel {
           const message = JSON.parse(String(event.data)) as { type?: string; event?: string; payload?: unknown };
           if (message.type === "broadcast" && message.event) {
             for (const handler of this.handlers) if (handler.event === message.event) handler.callback({ payload: message.payload });
-          } else if (message.type === "room_update" || message.type === "snapshot") {
-            for (const handler of this.handlers) handler.callback({ payload: message });
+          } else if ((message.type === "room_update" || message.type === "snapshot") && this.handlers[0]) {
+            this.handlers[0].callback({ payload: message });
           }
         } catch {
           // Ignore malformed event frames; the authoritative RPC poll remains the recovery path.
