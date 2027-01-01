@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
+import RoomPlayerList from "@/components/room-player-list";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -472,7 +473,7 @@ export default function ReactionTestGame() {
           <div className="sync-room-code"><span>{syncConnected ? "連線已建立" : "正在連線…"}</span></div>
           <h2>{syncIsHost ? "等待玩家加入" : "已成功加入房間"}</h2>
           <p>請所有玩家確認自己的暱稱出現在名單中。最多 20 人參賽。</p>
-          <div className="sync-player-list">{syncPlayers.map((p, i) => <div className="sync-player" key={p.id}><span>{String(i + 1).padStart(2, "0")}　{p.name}</span>{p.is_host && <b>HOST</b>}{typeof p.is_connected === "boolean" && <b>{p.is_connected ? "在線" : "離線"}</b>}</div>)}</div>
+          <RoomPlayerList players={syncPlayers.map(p => ({ id: p.id, name: p.name, isHost: p.is_host, isConnected: p.is_connected }))} maxPlayers={20} />
           <div className="mode-banner mint"><small>MODE 01</small><h2>眼明手快</h2><p>紅色拍手、藍色舉手、綠色蹲下、黃色摸頭；灰色保持不動。</p></div>
           <button className="sound-toggle" onClick={() => tone(420, 0.1)}>測試提示音／啟用音樂</button>
           <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
