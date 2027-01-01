@@ -36,7 +36,7 @@ This is the source of truth for the game collection and implementation status.
 
 ## Notes
 - Games 01–08 have implementation work beyond their initial route scaffolds; consult each game specification and the current branch before describing their tested status.
-- Game 08 currently uses same-device pass-and-play and browser local storage. It does not yet provide cross-device realtime play.
+- Game 08 now uses the shared room provider and server-synchronized game sessions; cross-device acceptance testing is still pending.
 - Game 11 preserves the recovered `index2.html` implementation from `tobyyu5/Time-bomb` as a standalone static app embedded at `/games/time-bomb`. It includes six modes, a large display view, a blind controller view, Web Audio effects, and Firebase Realtime Database REST/SSE synchronization. This is an integration of the legacy implementation, not a rewrite into the shared platform. Production behavior still requires browser/device testing.
 - Game 01 has an interactive prototype; verify its current multiplayer integration and database behavior before making claims.
 - For voting games, the current default is one vote per player per question, self-voting allowed, hidden choices until all players finish, then display counts and percentages. Highest vote wins; ties are shared. Individual games may specify different rules.
