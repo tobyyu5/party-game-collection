@@ -149,6 +149,7 @@ export class RoomDurableObject extends DurableObject {
           player.is_connected = false;
           player.last_seen_at = nowIso();
           await this.save();
+          this.broadcastEvent("lobby_update", { players_changed: true });
         }
       }
     } catch {
