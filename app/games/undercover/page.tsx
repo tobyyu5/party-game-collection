@@ -8,7 +8,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 type Player = { id: string; name: string; is_host: boolean; is_ready: boolean };
 function definitiveUndercoverRoomEnd(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  return /Undercover room not found or expired\\.|Player access denied\\./i.test(message);
+  return /Undercover room not found or expired\.|Player access denied\./i.test(message);
 }
 
 type UndercoverRoom = {
@@ -81,9 +81,14 @@ export default function UndercoverGame() {
       const session = JSON.parse(saved) as { roomCode: string; playerId: string; name: string };
       if (!session.roomCode || !session.playerId) return;
       setRoomCode(session.roomCode); setPlayerId(session.playerId); setName(session.name ?? ""); setStage("room");
-      void refresh(session.roomCode, session.playerId).catch(() => {
-        window.localStorage.removeItem("undercover-player-session");
-        setStage("setup"); setNotice("上次的房間已失效，請重新建立或加入。");
+      void refresh(session.roomCode, session.playerId).catch(error => {
+        if (definitiveUndercoverRoomEnd(error)) {
+          window.localStorage.removeItem("undercover-player-session");
+          setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
+          setNotice("上次的房間已結束或你的連線資格已失效，請重新加入。");
+        } else {
+          setNotice("連線暫時中斷，已保留房間資料；重新連線後會自動恢復。");
+        }
       });
     } catch {
       window.localStorage.removeItem("undercover-player-session");
