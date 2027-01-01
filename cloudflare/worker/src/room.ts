@@ -74,11 +74,16 @@ function countKeys(value: unknown): number {
   return Object.keys(objectValue(value)).length;
 }
 
-export class RoomDurableObject extends DurableObject {
+interface RoomEnv {
+  APP_ORIGIN?: string;
+  ALLOWED_ORIGINS?: string;
+}
+
+export class RoomDurableObject extends DurableObject<RoomEnv> {
   private room: RoomState | null = null;
   private readonly ready: Promise<void>;
 
-  constructor(ctx: DurableObjectState, env: unknown) {
+  constructor(ctx: DurableObjectState, env: RoomEnv) {
     super(ctx, env);
     this.ready = this.ctx.blockConcurrencyWhile(async () => {
       this.room = await this.ctx.storage.get<RoomState>("room") ?? null;
