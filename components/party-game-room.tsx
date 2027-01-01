@@ -64,7 +64,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     if (error) throw error;
     setSnapshot(data as PartyGameSnapshot);
     return data as PartyGameSnapshot;
-  }, [gameSlug, playerId, snapshot?.room.code, storageKey]);
+  }, [gameSlug, playerId, snapshot?.room.code]);
 
   useEffect(() => {
     const raw = window.localStorage.getItem(storageKey);
@@ -143,7 +143,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       window.clearInterval(pollTimer);
       window.clearInterval(heartbeatTimer);
     };
-  }, [gameSlug, playerId, snapshot?.room.code]);
+  }, [gameSlug, playerId, snapshot?.room.code, storageKey]);
 
   async function enter(kind: "create" | "join") {
     if (!name.trim()) { setNotice("請先輸入暱稱。"); return; }
