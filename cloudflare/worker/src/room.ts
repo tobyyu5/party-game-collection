@@ -42,7 +42,7 @@ type RoomState = {
     signal_started_at: string | null;
     signal_deadline_at: string | null;
     signal_finalized_at: string | null;
-    responses: Record<string, { is_correct: boolean; reaction_ms: number | null; action: string | null }>;
+    responses: Record<string, Record<string, { is_correct: boolean; reaction_ms: number | null; action: string | null }>>;
   };
 };
 
@@ -860,9 +860,9 @@ export class RoomDurableObject {
       max_players: room.room.max_players,
       is_host: player.is_host,
       player_id: playerId,
-      my_response: reaction.responses[responseKey] ? {
-        is_correct: reaction.responses[responseKey].is_correct,
-        reaction_ms: reaction.responses[responseKey].reaction_ms,
+      my_response: reaction.responses[responseKey]?.[playerId] ? {
+        is_correct: reaction.responses[responseKey][playerId].is_correct,
+        reaction_ms: reaction.responses[responseKey][playerId].reaction_ms,
       } : null,
       players: room.players.map(item => ({ id: item.id, name: item.name, is_host: item.is_host, total_errors: item.total_errors ?? 0 })),
     };
@@ -938,11 +938,12 @@ export class RoomDurableObject {
     if (!["拍手", "舉手", "蹲下", "摸頭"].includes(action)) throw new Error("反應動作無效。");
     if (Date.now() > new Date(reaction.signal_deadline_at).getTime()) throw new Error("反應時間已結束。");
     const responseKey = [reaction.mode_index, reaction.question_index, reaction.signal_index].join(":");
-    if (reaction.responses[responseKey]?.[playerId]) throw new Error("這個訊號已經記錄過你的反應。");
+    const responses = reaction.responses[responseKey] ?? (reaction.responses[responseKey] = {});
+    if (responses[playerId]) throw new Error("這個訊號已經記錄過你的反應。");
     const elapsed = Math.max(0, Date.now() - new Date(reaction.signal_started_at ?? nowIso()).getTime());
     const correct = action === reaction.signal.expected_action;
     const response = { is_correct: correct, reaction_ms: elapsed, action };
-    (reaction.responses[responseKey] as unknown as Record<string, unknown>)[playerId] = response;
+    responses[playerId] = response;
     if (!correct) {
       const player = this.findPlayer(playerId)!;
       player.total_errors = (player.total_errors ?? 0) + 1;
