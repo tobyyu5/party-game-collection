@@ -18,7 +18,7 @@ function db(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.e
 
 function definitiveFateWheelRoomEnd(error: unknown) {
  const message = error instanceof Error ? error.message : String(error ?? "");
- return /Fate Wheel room not found\\.|Player is not in this room\\./i.test(message);
+ return /Fate Wheel room not found\.|Player is not in this room\./i.test(message);
 }
 
 export default function FateWheelPage(){
