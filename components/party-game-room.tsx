@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import RoomInviteActions from "@/components/room-invite-actions";
 
 export type PartyPlayer = { id: string; name: string; is_host: boolean; is_connected: boolean; joined_at: string };
 export type PartyGameSnapshot = {
@@ -48,7 +49,6 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   const [playerId, setPlayerId] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("建立房間後，把房號分享給朋友；其他玩家可用自己的裝置加入。");
-  const [shareBusy, setShareBusy] = useState(false);
   const storageKey = "party-game-room:" + gameSlug;
   const isHost = Boolean(snapshot?.players.find(player => player.id === playerId)?.is_host);
 
@@ -181,42 +181,6 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     return await refresh();
   }, [gameSlug, isHost, playerId, refresh, snapshot]);
 
-  const getInviteUrl = useCallback(() => {
-    if (!snapshot) return "";
-    const url = new URL(window.location.href);
-    url.searchParams.set("room", snapshot.room.code);
-    return url.toString();
-  }, [snapshot]);
-
-  async function copyText(value: string, successMessage: string) {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error("此瀏覽器不支援剪貼簿，請手動複製。");
-      await navigator.clipboard.writeText(value);
-      setNotice(successMessage);
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "複製失敗，請稍後再試。");
-    }
-  }
-
-  async function shareInvite() {
-    if (!snapshot || shareBusy) return;
-    setShareBusy(true);
-    const url = getInviteUrl();
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "加入 PARTY GAME CLUB 房間", text: `使用房間代碼 ${snapshot.room.code} 加入遊戲。`, url });
-        setNotice("邀請連結已開啟分享。");
-      } else {
-        await copyText(url, "此裝置不支援原生分享，已複製邀請連結。");
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
-      setNotice(error instanceof Error ? error.message : "分享失敗，請改用複製連結。");
-    } finally {
-      setShareBusy(false);
-    }
-  }
-
   const leaveRoom = useCallback(() => {
     window.localStorage.removeItem(storageKey);
     setPlayerId("");
@@ -245,22 +209,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
         {notice && <p className="game-notice">{notice}</p>}
       </> : <>
         <div className="step-label">ROOM · 房間資訊</div>
-        <div className="room-invite-card">
-          <div className="room-invite-code">
-            <div>
-              <small>ROOM CODE · 房間代碼</small>
-              <strong>{snapshot.room.code}</strong>
-            </div>
-            <button className="game-secondary room-copy-button" onClick={() => void copyText(snapshot.room.code, "房間代碼已複製。")}>複製代碼</button>
-          </div>
-          <div className="room-invite-link">
-            <span>邀請朋友加入</span>
-            <div className="room-invite-actions">
-              <button className="game-secondary" onClick={() => void copyText(getInviteUrl(), "邀請連結已複製。")}>複製連結</button>
-              <button className="game-primary" disabled={shareBusy} onClick={() => void shareInvite()}>{shareBusy ? "準備分享…" : "分享給朋友"}</button>
-            </div>
-          </div>
-        </div>
+        <RoomInviteActions roomCode={snapshot.room.code} onNotice={setNotice} />
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
           <h2 style={{ margin: 0 }}>{snapshot.players.length} / {snapshot.room.max_players} 位玩家</h2>
           <span>{isHost ? "你是房主" : "已加入房間"}</span>
