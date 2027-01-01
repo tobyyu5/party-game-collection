@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 function definitiveMostLikelyRoomEnd(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  return /Room not found or expired\\.|Player access denied\\./i.test(message);
+  return /Room not found or expired\.|Player access denied\./i.test(message);
 }
 
 type Player = { id: string; name: string; is_host: boolean };
@@ -201,9 +201,13 @@ export default function MostLikelyGame() {
       setPlayerId(saved.playerId);
       setStage("room");
       void refresh(saved.roomCode, saved.playerId).catch(error => {
-        window.localStorage.removeItem("most-likely-player-session");
-        setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
-        setNotice(error instanceof Error ? error.message : "上次的房間已失效，請重新加入。");
+        if (definitiveMostLikelyRoomEnd(error)) {
+          window.localStorage.removeItem("most-likely-player-session");
+          setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
+          setNotice("上次的房間已結束或你的連線資格已失效，請重新加入。");
+        } else {
+          setNotice("連線暫時中斷，已保留房間資料；重新連線後會自動恢復。");
+        }
       });
     } catch {
       window.localStorage.removeItem("most-likely-player-session");
