@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
-export type PartyPlayer = { id: string; name: string; is_host: boolean; is_connected: boolean; joined_at: string };
+export type PartyPlayer = { id: string; name: string; is_host: boolean; is_connected: boolean; is_ready: boolean; joined_at: string };
 export type PartyGameSnapshot = {
   room: { id: string; code: string; game_slug: string; status: string; max_players: number };
   players: PartyPlayer[];
@@ -37,6 +37,8 @@ type RoomContextValue = {
   initializePrivateStates: (states: Record<string, Record<string, unknown>>) => Promise<PartyGameSnapshot | null>;
   leaveRoom: () => Promise<void>;
   kickPlayer: (targetPlayerId: string) => Promise<void>;
+  toggleReady: () => Promise<void>;
+  confirmStart: () => boolean;
 };
 
 const RoomContext = createContext<RoomContextValue | null>(null);
@@ -68,8 +70,21 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       p_room_code: activeCode, p_game_slug: gameSlug, p_player_id: activeId
     });
     if (error) throw error;
-    setSnapshot(data as PartyGameSnapshot);
-    return data as PartyGameSnapshot;
+    const base = data as PartyGameSnapshot;
+    const { data: readinessData, error: readinessError } = await client.rpc("get_party_game_readiness", {
+      p_room_code: activeCode, p_game_slug: gameSlug, p_player_id: activeId
+    });
+    if (readinessError) throw readinessError;
+    const readiness = new Map<string, boolean>(
+      ((readinessData as { players?: Array<{ id: string; is_ready: boolean }> })?.players ?? [])
+        .map(player => [player.id, player.is_ready])
+    );
+    const enriched = {
+      ...base,
+      players: base.players.map(player => ({ ...player, is_ready: readiness.get(player.id) ?? true }))
+    };
+    setSnapshot(enriched);
+    return enriched;
   }, [gameSlug, playerId, snapshot?.room.code]);
 
   useEffect(() => {
@@ -224,6 +239,27 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     return await refresh();
   }, [gameSlug, isHost, playerId, refresh, snapshot]);
 
+  const toggleReady = useCallback(async () => {
+    if (!snapshot || !playerId || snapshot.session.phase !== "setup") return;
+    const current = snapshot.players.find(player => player.id === playerId)?.is_ready ?? true;
+    const client = getSupabaseBrowserClient();
+    if (!client) throw new Error("多人連線設定尚未完成。");
+    const { data, error } = await client.rpc("set_party_game_player_ready", {
+      p_room_code: snapshot.room.code, p_game_slug: gameSlug,
+      p_player_id: playerId, p_is_ready: !current
+    });
+    if (error) throw error;
+    if (data !== true) throw new Error("準備狀態更新失敗，請確認房間仍在等待開始。");
+    await refresh();
+  }, [gameSlug, playerId, refresh, snapshot]);
+
+  const confirmStart = useCallback(() => {
+    if (!isHost || !snapshot) return false;
+    const unready = snapshot.players.filter(player => !player.is_ready);
+    if (unready.length === 0) return true;
+    return window.confirm(`還有 ${unready.length} 位玩家尚未準備。仍要開始遊戲嗎？`);
+  }, [isHost, snapshot]);
+
   const leaveRoom = useCallback(async () => {
     if (!snapshot?.room.code || !playerId) return;
     const client = getSupabaseBrowserClient();
@@ -262,7 +298,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   const value: RoomContextValue = {
     gameSlug, name, setName, joinCode, setJoinCode, snapshot, playerId, busy, notice, setNotice,
     isHost, createRoom: () => enter("create"), joinRoom: () => enter("join"),
-    refresh: () => refresh(), saveSession, initializePrivateStates, leaveRoom, kickPlayer
+    refresh: () => refresh(), saveSession, initializePrivateStates, leaveRoom, kickPlayer, toggleReady, confirmStart
   };
 
   return <RoomContext.Provider value={value}>
@@ -285,13 +321,19 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "14px 0" }}>
           {snapshot.players.map(player => <span key={player.id} className="player-chip" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            {player.name}{player.is_host ? " · 房主" : ""}
+            {player.name}{player.is_host ? " · 房主" : ""}{player.is_ready ? " · 已準備" : " · 未準備"}
             {isHost && !player.is_host && <button type="button" className="game-secondary" style={{ padding: "3px 8px", fontSize: 12 }} onClick={() => {
               if (window.confirm(`確定要將「${player.name}」移出房間嗎？`)) void kickPlayer(player.id).catch(error => setNotice(error instanceof Error ? error.message : "移除玩家失敗，請重試。"));
             }}>移除</button>}
           </span>)}
         </div>
-        <p className="game-notice">{notice || "房間已連線，玩家名單會自動更新。"}</p>
+        <div className="game-notice" style={{ margin: "10px 0" }}>
+          <strong>準備狀態：{snapshot.players.filter(player => player.is_ready).length} / {snapshot.players.length} 人已準備</strong>
+          <p style={{ margin: "4px 0 0" }}>{notice || "每位玩家可自行切換準備狀態；房主可在未全員準備時選擇繼續開始。"}</p>
+        </div>
+        {snapshot.session.phase === "setup" && <button className="game-secondary" disabled={busy} onClick={() => void toggleReady().catch(error => setNotice(error instanceof Error ? error.message : "準備狀態更新失敗。"))}>
+          {snapshot.players.find(player => player.id === playerId)?.is_ready ? "取消準備" : "我準備好了"}
+        </button>}
         <button className="game-secondary" onClick={() => void leaveRoom().catch(error => setNotice(error instanceof Error ? error.message : "離開房間失敗，請重試。"))}>離開房間</button>
       </>}
     </section>
