@@ -40,8 +40,8 @@ The browser uses `lib/game-api/client.ts` for JSON RPC and WebSocket channel cal
 | 06 Reaction Test | `/games/reaction-test` | Room Durable Object + WebSocket |
 | 07 Whodunit | `/games/whodunit` | Room Durable Object |
 | 08 Ranking Chaos | `/games/ranking-chaos` | Room Durable Object |
-| 09 Music Quiz | `/games/music-quiz` | Existing local/client-side behavior until its multiplayer scope is specified |
-| 10 Secret Mission | `/games/secret-mission` | Existing local/client-side behavior until its multiplayer scope is specified |
+| 09 Music Quiz | `/games/music-quiz` | Shared room/lobby shell only; gameplay specification pending |
+| 10 Secret Mission | `/games/secret-mission` | Shared room/lobby shell only; gameplay specification pending |
 | 11 Time Bomb | `/games/time-bomb` | Preserve standalone embedded implementation |
 
 ## Security and integrity requirements
