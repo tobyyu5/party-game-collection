@@ -82,3 +82,19 @@ These UI checks still require a real browser session and at least two independen
 - KICK-12: Kicked player's rejoin attempt follows normal room status/capacity rules and cannot reuse the deleted player ID.
 
 The SQL functions in this document are drafts only and have not been applied to the production database.
+
+## Shared-room readiness checks
+
+- READY-01: New room host defaults to ready.
+- READY-02: Newly joined player defaults to ready.
+- READY-03: Each player can toggle only their own ready state while the room is in lobby.
+- READY-04: Non-member, expired-room, or non-lobby toggle is rejected.
+- READY-05: All clients receive the same readiness roster through the readiness reader.
+- READY-06: Host start with everyone ready proceeds without an extra warning.
+- READY-07: Host start with one or more unready players displays the exact unready count and requires confirmation.
+- READY-08: Cancelling the warning leaves the room in lobby and does not mutate game session.
+- READY-09: Host may confirm and start even while some players are unready.
+- READY-10: Returning to setup for a new round resets all room members to ready.
+- READY-11: A player removed from the room cannot toggle readiness or reappear in the readiness roster.
+- READY-12: Concurrent readiness toggles for different players do not overwrite each other's state.
+- READY-13: Existing room rows receive the default ready value when the additive column migration is applied.
