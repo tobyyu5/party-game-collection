@@ -212,3 +212,54 @@ $function$;
 
 revoke all on function public.kick_party_game_player(text,text,uuid,uuid) from public;
 grant execute on function public.kick_party_game_player(text,text,uuid,uuid) to anon, authenticated;
+
+-- 5) Host-only player removal for the dedicated Reaction Test room family.
+-- Deleting a guest player cascades that player's reaction_test_events.
+-- Never delete the host player row: reaction_test_rooms.host_player_id is NO ACTION.
+create or replace function public.reaction_test_kick_player(
+  p_room_code text,
+  p_host_player_id uuid,
+  p_target_player_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room public.reaction_test_rooms%rowtype;
+  v_host public.reaction_test_players%rowtype;
+  v_target public.reaction_test_players%rowtype;
+begin
+  select r.* into v_room
+  from public.reaction_test_rooms r
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+    and r.expires_at > pg_catalog.now()
+  for update;
+
+  if not found then return false; end if;
+
+  select p.* into v_host
+  from public.reaction_test_players p
+  where p.room_id = v_room.id and p.id = p_host_player_id
+  for update;
+
+  if not found or not v_host.is_host then return false; end if;
+  if p_target_player_id = p_host_player_id then return false; end if;
+
+  select p.* into v_target
+  from public.reaction_test_players p
+  where p.room_id = v_room.id and p.id = p_target_player_id
+  for update;
+
+  if not found or v_target.is_host then return false; end if;
+
+  delete from public.reaction_test_players p
+  where p.room_id = v_room.id and p.id = p_target_player_id;
+
+  return found;
+end;
+$function$;
+
+revoke all on function public.reaction_test_kick_player(text,uuid,uuid) from public;
+grant execute on function public.reaction_test_kick_player(text,uuid,uuid) to anon;
