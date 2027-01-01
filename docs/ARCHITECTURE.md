@@ -52,7 +52,7 @@ The browser uses `lib/game-api/client.ts` for JSON RPC and WebSocket channel cal
 - Private state is returned only to its owner until each game's documented reveal phase.
 - Whodunit runoff must reveal only vote fields; Broken Telephone must redact the prior step except for the current player.
 - State transitions are serialized per room; stale revisions are rejected.
-- Host departure ends the room; transient disconnect is handled separately.
+- Explicit leave marks the player disconnected but preserves the room and host identity, matching the live backend. Host transfer is not automatic; reconnection uses the original player credential until room expiry.
 - API input, room capacity, game phase, vote eligibility, and action sequence are validated server-side.
 - Secrets stay in Cloudflare/GitHub secret storage and never enter browser bundles or committed source.
 
