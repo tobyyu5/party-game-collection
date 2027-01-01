@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
-import RoomPlayerList from "@/components/room-player-list";
+import RoomLobbyPanel from "@/components/room-lobby-panel";
 import { clearRoomInviteParam } from "@/lib/room-invite";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -335,11 +334,15 @@ export default function MostLikelyGame() {
         <section className="how-to-panel"><h2>遊戲怎麼玩？</h2><p>每回合會出現一個「誰最有可能……？」的題目，所有玩家各自選出一位最符合的人。投票期間彼此看不到選擇，房主公布結果後，就能一起看誰拿到最多票。</p><div className="how-to-grid"><div><strong>👥 遊玩人數</strong><span>2–20 人；建議 4–8 人</span></div><div><strong>🗳️ 遊戲方式</strong><span>每人每題投 1 票，可投給自己</span></div><div><strong>🏁 回合結算</strong><span>最高票者成為本題主角；同票並列</span></div><div><strong>🎮 遊戲流程</strong><span>加入房間 → 看題目 → 匿名投票 → 公布結果 → 下一題</span></div></div></section>
         <div className={stage === "setup" ? "room-entry-shell" : "game-panel"}>
           {stage === "setup" && <RoomEntryPanel name={host} onNameChange={setHost} roomCode={joinCode} onRoomCodeChange={setJoinCode} roomCodeLength={6} busy={busy} onCreate={() => void enterRoom("create")} onJoin={() => void enterRoom("join")} notice={notice} description="先建立房間或輸入朋友的邀請代碼，遊戲題庫會在房間內由房主設定。" />}
-          {stage === "room" && room && <>
-            <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "vote" ? "匿名投票" : "本題結果"} · ROUND {room.round_number}</div>
-            <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "vote" ? "選出你心中的人。" : "投票結果揭曉。"}</h2>
-            <RoomInviteActions roomCode={room.room_code} onNotice={setNotice} />
-            <RoomPlayerList players={room.players.map(p => ({ id: p.id, name: p.name, isHost: p.is_host, isConnected: p.is_connected }))} maxPlayers={room.max_players} />
+          {stage === "room" && room && <RoomLobbyPanel
+            roomCode={room.room_code}
+            players={room.players.map(p => ({ id: p.id, name: p.name, isHost: p.is_host, isConnected: p.is_connected }))}
+            maxPlayers={room.max_players}
+            isHost={room.is_host}
+            status={room.phase === "setup" ? "等待玩家加入與房主設定" : room.phase === "vote" ? "投票進行中" : "本題結果"}
+            notice={notice}
+            onNotice={setNotice}
+          />
             {room.phase === "setup" && !room.is_host && <div className="room-settings-summary"><strong>本局題庫</strong><p>{(room.state.question_deck ?? "light") === "light" ? "題庫一｜荒謬派對" : "題庫二｜微醺戀愛"}</p><span>等待房主開始遊戲…</span></div>}
             {room.phase === "setup" && room.is_host && <>
               <label htmlFor="question-deck">本局題庫設定</label>
@@ -367,8 +370,7 @@ export default function MostLikelyGame() {
               {room.is_host && <button className="game-primary" disabled={busy} onClick={() => runAction("next_party_question", {p_total_questions: prompts.length}, "下一題開始！")}>下一題 <span>↗</span></button>}
               {!room.is_host && <p>等待房主進入下一題…</p>}
             </>}
-          </>}
-          {stage === "room" && <div className="game-notice">{notice}</div>}
+          </RoomLobbyPanel>}
         </div>
         <p className="rules-note">每人每題一票・允許自投・投票期間隱藏選擇・最高票並列</p>
       </section>
