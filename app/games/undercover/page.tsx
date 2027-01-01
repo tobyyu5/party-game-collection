@@ -4,6 +4,7 @@ import GameHowTo from "@/components/game-how-to";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
+import RoomEntryPanel from "@/components/room-entry-panel";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Player = { id: string; name: string; is_host: boolean; is_ready: boolean; is_connected?: boolean };
@@ -253,18 +254,8 @@ export default function UndercoverGame() {
           <div className="undercover-third-party"><span>音樂臥底</span> 由外部服務提供：<a href="https://musicimpostor.com/" target="_blank" rel="noreferrer">Music Impostor ↗</a> <small>第三方網站，非 PARTY GAME CLUB 製作或營運。</small></div>
         </section>}
 
-        <div className="game-panel">
-          {stage === "setup" && <>
-            <div className="step-label">01 — 建立或加入遊戲</div>
-            <h2>先取個暱稱吧。</h2><p>建立房間後，把六位數代碼分享給朋友。</p>
-            <label htmlFor="undercover-name">你的暱稱</label>
-            <input id="undercover-name" value={name} onChange={e => setName(e.target.value)} placeholder="例如：阿明" maxLength={20}/>
-            <button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
-            <div className="or-line"><span>或</span></div>
-            <label htmlFor="undercover-code">輸入朋友的房間代碼</label>
-            <div className="join-row"><input id="undercover-code" value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="六位數代碼" maxLength={6}/><button className="game-secondary" disabled={busy} onClick={() => enterRoom("join")}>加入</button></div>
-          </>}
-
+        <div className={stage === "setup" ? "room-entry-shell" : "game-panel"}>
+          {stage === "setup" && <RoomEntryPanel name={name} onNameChange={setName} roomCode={joinCode} onRoomCodeChange={setJoinCode} roomCodeLength={6} busy={busy} onCreate={() => void enterRoom("create")} onJoin={() => void enterRoom("join")} notice={notice} description="先建立房間或輸入朋友分享的邀請代碼；玩法、總人數及角色配置會在房間內由房主設定。" />}
           {stage === "room" && room && <>
             <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "reveal" ? "確認個人身分" : room.phase === "expression" ? "描述／表演階段" : room.phase === "vote" ? "投票階段" : room.phase === "tie_vote" ? "平票加賽" : room.phase === "round_complete" ? "本輪結算" : room.phase === "finished" ? "遊戲結束" : "本輪表演完成"} · ROUND {room.round_number}</div>
             <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "reveal" ? "只看自己的身分。" : room.phase === "expression" ? "輪到玩家出場。" : room.phase === "vote" ? "請投下你的一票。" : room.phase === "tie_vote" ? "最高票平手，再投一次。" : room.phase === "round_complete" ? "本輪投票已結束。" : room.phase === "finished" ? "勝負已揭曉。" : "所有人都完成了。"}</h2>
