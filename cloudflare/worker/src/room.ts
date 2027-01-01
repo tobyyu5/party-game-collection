@@ -399,23 +399,40 @@ export class RoomDurableObject extends DurableObject {
 
   private assertPlayerRevealAllowed(room: RoomState, playerId: string, phase: string, state: JsonObject, privateState: JsonObject): void {
     const slug = room.room.game_slug;
-    const all = room.players.every(player => {
-      const own = player.id === playerId ? privateState : room.private_states[player.id] ?? {};
-      if (phase === "reveal" && slug === "broken-telephone") return own.step !== undefined;
-      if (phase === "reveal" && slug === "know-me") return own.answer !== undefined || own.guess !== undefined;
-      if (phase === "result" && slug === "ranking-chaos") {
-        const index = String(state.index ?? "");
-        return objectValue(own.answers)[index] !== undefined;
-      }
-      if (phase === "result" && slug === "whodunit") {
-        const candidates = Array.isArray(state.runoffCandidates) ? state.runoffCandidates.map(Number) : [];
+    const players = this.orderedPlayers(room);
+    const ownState = (player: RoomPlayer) => player.id === playerId ? privateState : room.private_states[player.id] ?? {};
+
+    if (phase === "reveal" && slug === "broken-telephone") {
+      const complete = players.every(player => ownState(player).step !== undefined);
+      if (!complete) throw new Error("Cannot reveal before every player has submitted a turn.");
+      return;
+    }
+    if (phase === "reveal" && slug === "know-me") {
+      const complete = players.every(player => {
+        const own = ownState(player);
+        return own.answer !== undefined || own.guess !== undefined;
+      });
+      if (!complete) throw new Error("Cannot reveal before every player has submitted an answer.");
+      return;
+    }
+    if (phase === "result" && slug === "ranking-chaos") {
+      if (state.index === undefined || state.index === null) throw new Error("Missing active round index.");
+      const roundKey = String(state.index);
+      const complete = players.every(player => objectValue(ownState(player).answers)[roundKey] !== undefined);
+      if (!complete) throw new Error("Cannot reveal before every player has submitted this round.");
+      return;
+    }
+    if (phase === "result" && slug === "whodunit") {
+      const candidates = Array.isArray(state.runoffCandidates) ? state.runoffCandidates.map(Number) : [];
+      const complete = players.every((player, index) => {
+        const own = ownState(player);
         if (candidates.length === 0) return own.vote !== undefined;
-        const index = room.players.findIndex(item => item.id === player.id);
         return candidates.includes(index) || own.runoffVote !== undefined;
-      }
-      return false;
-    });
-    if (!all) throw new Error("Cannot reveal before every player has submitted the required response.");
+      });
+      if (!complete) throw new Error("Cannot reveal before all eligible players have voted.");
+      return;
+    }
+    throw new Error("Only the room host can advance this game phase.");
   }
 
   private setPrivateStates(args: JsonObject): number {
