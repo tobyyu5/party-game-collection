@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-type Player = { id: string; name: string; is_host: boolean; is_ready: boolean };
+type Player = { id: string; name: string; is_host: boolean; is_ready: boolean; is_connected?: boolean };
 type UndercoverRoom = {
   room_code: string; status: "lobby" | "playing" | "finished"; phase: "setup" | "reveal" | "expression" | "expression_complete" | string;
   round_number: number; players: Player[]; is_host: boolean; player_id: string; max_players: number;
@@ -276,7 +276,7 @@ export default function UndercoverGame() {
               </div>
             </section>}
             <div className="player-heading"><strong>玩家名單</strong><span>{playerCount} / {room.max_players} 人</span></div>
-            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認</small>}</div>)}</div>
+            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認</small>}{typeof p.is_connected === "boolean" && <small>{p.is_connected ? "在線" : "離線"}</small>}</div>)}</div>
 
             {room.phase === "setup" && <>
               {room.is_host ? <>
