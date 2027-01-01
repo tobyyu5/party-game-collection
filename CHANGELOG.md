@@ -2,6 +2,16 @@
 
 Notable project changes are recorded here.
 
+## 2027-01-01
+- Added the shared room-flow standard for GAME 01–10; GAME 11 Time Bomb Party remains a standalone legacy integration and is excluded.
+- Added reusable room entry, room invitation, and room player-list components, and applied them across the first ten game routes.
+- Added visible room code and invitation URL, one-tap copy actions, native share with clipboard fallback, and invite-code prefill on the matching game route.
+- Made incoming invite links take priority over saved sessions, then clear the consumed query after a successful join so normal reconnect/resume continues to work.
+- Added host setup synchronization and read-only lobby summaries for games with configurable modes or settings.
+- GAME 09 and GAME 10 now use the shared room lobby shell only; gameplay rules remain unconfirmed and no start action is exposed.
+- Added docs/UNIFIED_ROOM_STANDARD.md as the reusable room-flow specification for future games.
+- No Supabase schema or RLS changes were made. Production deployment and cross-device manual acceptance remain pending.
+
 ## 2026-12-31
 - Began GAME 08 “排名大亂鬥” on the isolated `feature/game-08-ranking-chaos` branch.
 - Replaced the Game 08 placeholder with a playable same-device pass-and-play flow.
