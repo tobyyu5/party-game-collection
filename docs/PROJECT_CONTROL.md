@@ -42,8 +42,8 @@ For games that use player voting, the agreed default is:
 4. [x] Document target Cloudflare architecture and release gates.
 5. [x] Add initial Worker/DO room foundation and port first-pass handlers for shared room, Undercover, Fate Wheel and Reaction Test.
 6. [x] Replace Supabase browser SDK calls in the migrated client pages with the Cloudflare API adapter.
-7. [ ] Complete all backend behavior parity and tests.
-8. [ ] Complete static build, lint, Worker typecheck and full automated tests.
+7. [ ] Complete remaining backend behavior parity and browser-level tests.
+8. [x] Static export, 11 route-file checks, Worker typecheck, 13 unit tests, and Wrangler dry-run pass in GitHub Actions.
 9. [ ] Deploy only to an isolated Cloudflare preview and run multi-client acceptance.
 10. [ ] Stop at pre-release gate; request explicit approval before production cutover or Supabase deletion.
 
