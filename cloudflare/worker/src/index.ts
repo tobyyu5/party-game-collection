@@ -17,13 +17,12 @@ function makeRoomCode(length: number): string {
 function corsHeaders(request: Request, env: Env): Headers {
   const origin = request.headers.get("Origin") ?? "";
   const allowed = new Set([
-  const isPagesPreview = /^https:\/\/[a-z0-9-]*party-game-collection[a-z0-9-]*\.pages\.dev$/i.test(origin);
+    env.APP_ORIGIN ?? "",
     ...(env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).filter(Boolean),
     "http://localhost:3000",
     "http://127.0.0.1:3000",
   ]);
-  const isPagesPreview = /^https:\/\/[a-z0-9-]+\.party-game-collection-test\.pages\.dev$/i.test(origin)
-    || /^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin);
+  const isPagesPreview = /^https:\/\/[a-z0-9-]*party-game-collection[a-z0-9-]*\.pages\.dev$/i.test(origin);
   const headers = new Headers({
     "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
