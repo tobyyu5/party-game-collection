@@ -195,6 +195,29 @@ export default function MostLikelyGame() {
   }, []);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("room")) return;
+    const saved = window.localStorage.getItem("most-likely-player-session");
+    if (!saved) return;
+    try {
+      const session = JSON.parse(saved) as { roomCode?: string; playerId?: string; name?: string };
+      if (!session.roomCode || !session.playerId) return;
+      setRoomCode(session.roomCode);
+      setPlayerId(session.playerId);
+      setHost(session.name ?? "");
+      setStage("room");
+      void refresh(session.roomCode, session.playerId).catch(() => {
+        window.localStorage.removeItem("most-likely-player-session");
+        setRoomCode("");
+        setPlayerId("");
+        setStage("setup");
+        setNotice("上次的房間已失效，請重新建立或加入。");
+      });
+    } catch {
+      window.localStorage.removeItem("most-likely-player-session");
+    }
+  }, [refresh]);
+
+  useEffect(() => {
     if (!roomCode || !playerId) return;
     let active = true;
     const poll = async () => {
@@ -235,6 +258,7 @@ export default function MostLikelyGame() {
       }
       setRoomCode(result.room_code);
       setPlayerId(result.player_id);
+      window.localStorage.setItem("most-likely-player-session", JSON.stringify({ roomCode: result.room_code, playerId: result.player_id, name }));
       setStage("room");
       setNotice(mode === "create" ? "房間已建立，等待朋友加入。" : "成功加入房間！");
       await refresh(result.room_code, result.player_id);
