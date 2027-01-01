@@ -66,7 +66,7 @@ function BrokenTelephoneContent() {
   }, [phase, turn, currentKind]);
 
   async function startGame() {
-    if (!room.isHost) return;
+    if (!room.isHost || !room.confirmStart()) return;
     if (players.length < 4 || players.length > 8) { setNotice("崩壞傳聲筒需要 4～8 位玩家。"); return; }
     if (mode === "alternate" && players.length % 2 === 0) { setNotice("圖文交替模式需要奇數位玩家。"); return; }
     const pool = filteredPrompts;
