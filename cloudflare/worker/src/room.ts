@@ -7,6 +7,7 @@ type RoomPlayer = {
   is_connected: boolean;
   joined_at: string;
   last_seen_at: string;
+  total_errors?: number;
 };
 type GameSession = {
   id: string;
@@ -33,6 +34,16 @@ type RoomState = {
   undercover_assignments: Record<string, { role: "civilian" | "undercover" | "blank"; secret_word: string | null }>;
   undercover_ready: string[];
   undercover_votes: Record<string, Record<string, string>>;
+  reaction: {
+    mode_index: number;
+    question_index: number;
+    signal_index: number;
+    signal: JsonObject;
+    signal_started_at: string | null;
+    signal_deadline_at: string | null;
+    signal_finalized_at: string | null;
+    responses: Record<string, { is_correct: boolean; reaction_ms: number | null; action: string | null }>;
+  };
 };
 
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
@@ -142,8 +153,9 @@ export class RoomDurableObject {
 
     switch (name) {
       case "join_party_room":
-      case "reaction_test_join_room":
         return this.joinRoom(args);
+      case "reaction_test_join_room":
+        return this.joinReactionTestRoom(args);
       case "get_party_game_session":
         return this.getPartyGameSession(args);
       case "get_party_room_state":
@@ -194,6 +206,18 @@ export class RoomDurableObject {
         return this.resetFateWheelRoom(args);
       case "spin_fate_wheel":
         return this.spinFateWheel(args);
+      case "reaction_test_get_state":
+        return this.reactionTestGetState(args);
+      case "reaction_test_prepare_mode":
+        return this.reactionTestPrepareMode(args);
+      case "reaction_test_start_signal":
+        return this.reactionTestStartSignal(args);
+      case "reaction_test_submit_response":
+        return this.reactionTestSubmitResponse(args);
+      case "reaction_test_finalize_signal":
+        return this.reactionTestFinalizeSignal(args);
+      case "reaction_test_finish_question":
+        return this.reactionTestFinishQuestion(args);
       default:
         throw new Error("This game operation has not been migrated yet: " + name);
     }
@@ -209,7 +233,7 @@ export class RoomDurableObject {
     const playerId = crypto.randomUUID();
     const roomId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + ROOM_TTL_MS).toISOString();
-    const player: RoomPlayer = { id: playerId, name: displayName, is_host: true, is_connected: true, joined_at: createdAt, last_seen_at: createdAt };
+    const player: RoomPlayer = { id: playerId, name: displayName, is_host: true, is_connected: true, joined_at: createdAt, last_seen_at: createdAt, total_errors: 0 };
     this.room = {
       room: { id: roomId, code: roomCode, game_slug: gameSlug, status: "lobby", max_players: maxPlayers, host_player_id: playerId, created_at: createdAt, expires_at: expiresAt },
       players: [player],
@@ -218,6 +242,7 @@ export class RoomDurableObject {
       undercover_assignments: {},
       undercover_ready: [],
       undercover_votes: {},
+      reaction: { mode_index: 0, question_index: 0, signal_index: 0, signal: {}, signal_started_at: null, signal_deadline_at: null, signal_finalized_at: null, responses: {} },
     };
     void this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
     if (name === "reaction_test_create_room") {
@@ -798,6 +823,203 @@ export class RoomDurableObject {
     return { result, round, revision: room.session.revision };
   }
 
+
+  private joinReactionTestRoom(args: JsonObject): unknown {
+    const room = this.requireRoom();
+    if (room.room.game_slug !== "reaction-test" || room.room.status !== "lobby") throw new Error("找不到房間，或房間已開始／過期。");
+    const displayName = validName(args.p_display_name);
+    if (room.players.length >= room.room.max_players) throw new Error("房間人數已滿。");
+    if (room.players.some(player => player.name.toLocaleLowerCase() === displayName.toLocaleLowerCase())) {
+      throw new Error("這個房間已有人使用相同名稱。");
+    }
+    const playerId = crypto.randomUUID();
+    room.players.push({ id: playerId, name: displayName, is_host: false, is_connected: true, joined_at: nowIso(), last_seen_at: nowIso(), total_errors: 0 });
+    this.broadcastEvent("lobby_update", { players_changed: true });
+    return { room_code: room.room.code, room_id: room.room.id, player_id: playerId, is_host: false, status: room.room.status, max_players: room.room.max_players };
+  }
+
+  private reactionTestGetState(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "reaction-test");
+    const playerId = text(args.p_player_id);
+    const player = this.findPlayer(playerId)!;
+    player.last_seen_at = nowIso();
+    player.is_connected = true;
+    const reaction = room.reaction;
+    const responseKey = [reaction.mode_index, reaction.question_index, reaction.signal_index].join(":");
+    const signal = { ...reaction.signal };
+    delete signal.expected_action;
+    return {
+      room_code: room.room.code,
+      status: room.room.status,
+      mode_index: reaction.mode_index,
+      question_index: reaction.question_index,
+      signal_index: reaction.signal_index,
+      signal,
+      signal_started_at: reaction.signal_started_at,
+      signal_deadline_at: reaction.signal_deadline_at,
+      max_players: room.room.max_players,
+      is_host: player.is_host,
+      player_id: playerId,
+      my_response: reaction.responses[responseKey] ? {
+        is_correct: reaction.responses[responseKey].is_correct,
+        reaction_ms: reaction.responses[responseKey].reaction_ms,
+      } : null,
+      players: room.players.map(item => ({ id: item.id, name: item.name, is_host: item.is_host, total_errors: item.total_errors ?? 0 })),
+    };
+  }
+
+  private reactionTestPrepareMode(args: JsonObject): boolean {
+    const room = this.requireMember(args.p_player_id, "reaction-test");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    const modeIndex = Number(args.p_mode_index);
+    if (!me.is_host) throw new Error("只有房主可以準備下一模式。");
+    if (room.room.status !== "playing" || room.reaction.mode_index !== modeIndex || room.reaction.question_index !== 0) {
+      throw new Error("目前房間狀態不允許切換模式。");
+    }
+    room.reaction.signal = { phase: "rules" };
+    room.reaction.signal_index = 0;
+    room.reaction.signal_started_at = null;
+    room.reaction.signal_deadline_at = null;
+    room.reaction.signal_finalized_at = null;
+    this.broadcastEvent("mode_rules", { mode_index: modeIndex });
+    return true;
+  }
+
+  private reactionTestStartSignal(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "reaction-test");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("只有房主可以發送訊號。");
+    const modeIndex = Number(args.p_mode_index);
+    const questionIndex = Number(args.p_question_index);
+    const signalIndex = Number(args.p_signal_index);
+    const duration = Number(args.p_duration_ms);
+    const signal = objectValue(args.p_signal);
+    if (!["lobby", "playing"].includes(room.room.status)) throw new Error("房間目前不能開始訊號。");
+    if (room.room.status === "lobby") {
+      if (modeIndex !== 0 || questionIndex !== 0 || signalIndex !== 0) throw new Error("新房間必須從第一模式第一題第一個訊號開始。");
+    } else if (room.reaction.signal.expected_action !== undefined) {
+      if (room.reaction.signal_finalized_at === null) throw new Error("上一個訊號尚未結算，不能開始下一個訊號。");
+      if (modeIndex !== room.reaction.mode_index || questionIndex !== room.reaction.question_index || signalIndex !== room.reaction.signal_index + 1) {
+        throw new Error("訊號順序無效，必須依序完成本題所有訊號。");
+      }
+    } else if (modeIndex !== room.reaction.mode_index || questionIndex !== room.reaction.question_index || signalIndex !== 0) {
+      throw new Error("新題目必須從目前題目的第一個訊號開始。");
+    }
+    if (!Number.isInteger(modeIndex) || modeIndex < 0 || modeIndex > 2 || !Number.isInteger(questionIndex) || questionIndex < 0 || questionIndex > 9 || !Number.isInteger(signalIndex) || signalIndex < 0 || signalIndex > 5) {
+      throw new Error("題目參數無效。");
+    }
+    if (!Number.isInteger(duration) || duration < 400 || duration > 6000) throw new Error("訊號時間無效。");
+    const expected = text(signal.expected_action);
+    if (!["拍手", "舉手", "蹲下", "摸頭", "保持不動"].includes(expected)) throw new Error("訊號規則無效。");
+    const started = nowIso();
+    const publicSignal = { ...signal };
+    delete publicSignal.expected_action;
+    room.room.status = "playing";
+    room.reaction.mode_index = modeIndex;
+    room.reaction.question_index = questionIndex;
+    room.reaction.signal_index = signalIndex;
+    room.reaction.signal = { ...signal, expected_action: expected };
+    room.reaction.signal_started_at = started;
+    room.reaction.signal_deadline_at = new Date(Date.now() + duration).toISOString();
+    room.reaction.signal_finalized_at = null;
+    this.broadcastEvent("signal", { mode_index: modeIndex, question_index: questionIndex, signal_index: signalIndex, signal: publicSignal, signal_started_at: started, duration_ms: duration });
+    return { signal_started_at: started, signal: publicSignal };
+  }
+
+  private reactionTestSubmitResponse(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "reaction-test");
+    const playerId = text(args.p_player_id);
+    const action = text(args.p_action);
+    const reaction = room.reaction;
+    if (room.room.status !== "playing") throw new Error("目前沒有進行中的訊號。");
+    if (reaction.signal.expected_action === undefined || !reaction.signal_deadline_at || reaction.signal_finalized_at !== null) {
+      throw new Error("目前沒有可回應的有效訊號。");
+    }
+    if (!["拍手", "舉手", "蹲下", "摸頭"].includes(action)) throw new Error("反應動作無效。");
+    if (Date.now() > new Date(reaction.signal_deadline_at).getTime()) throw new Error("反應時間已結束。");
+    const responseKey = [reaction.mode_index, reaction.question_index, reaction.signal_index].join(":");
+    if (reaction.responses[responseKey]?.[playerId]) throw new Error("這個訊號已經記錄過你的反應。");
+    const elapsed = Math.max(0, Date.now() - new Date(reaction.signal_started_at ?? nowIso()).getTime());
+    const correct = action === reaction.signal.expected_action;
+    const response = { is_correct: correct, reaction_ms: elapsed, action };
+    (reaction.responses[responseKey] as unknown as Record<string, unknown>)[playerId] = response;
+    if (!correct) {
+      const player = this.findPlayer(playerId)!;
+      player.total_errors = (player.total_errors ?? 0) + 1;
+    }
+    return { is_correct: correct, reaction_ms: elapsed };
+  }
+
+  private reactionTestFinalizeSignal(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "reaction-test");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("只有房主可以結束訊號。");
+    const reaction = room.reaction;
+    if (room.room.status !== "playing" || !reaction.signal.expected_action || !reaction.signal_deadline_at) {
+      throw new Error("目前沒有可結算的有效訊號。");
+    }
+    if (reaction.signal_finalized_at !== null) throw new Error("這個訊號已經結算。");
+    if (Date.now() < new Date(reaction.signal_deadline_at).getTime()) throw new Error("訊號尚未結束，不能提前結算。");
+    const responseKey = [reaction.mode_index, reaction.question_index, reaction.signal_index].join(":");
+    let missed = 0;
+    if (reaction.signal.expected_action !== "保持不動") {
+      const responses = reaction.responses[responseKey] ?? (reaction.responses[responseKey] = {});
+      for (const player of room.players) {
+        if (!responses[player.id]) {
+          responses[player.id] = { is_correct: false, reaction_ms: null, action: null };
+          player.total_errors = (player.total_errors ?? 0) + 1;
+          missed += 1;
+        }
+      }
+    }
+    reaction.signal_finalized_at = nowIso();
+    this.broadcastEvent("signal_finalized", { signal_index: reaction.signal_index, missed_count: missed });
+    return { missed_count: missed };
+  }
+
+  private reactionTestFinishQuestion(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "reaction-test");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("只有房主可以結束題目。");
+    const final = args.p_is_final;
+    if (typeof final !== "boolean") throw new Error("結束遊戲參數無效。");
+    const reaction = room.reaction;
+    if (room.room.status !== "playing" || reaction.signal.expected_action === undefined || reaction.signal_finalized_at === null) {
+      throw new Error("最後一個訊號尚未完成結算。");
+    }
+    const expectedLast = [0, 0, 0, 0, 0, 1, 2, 3, 4, 5][reaction.question_index] ?? -1;
+    if (reaction.signal_index !== expectedLast) throw new Error("本題還有訊號尚未完成，不能結束題目。");
+    const completedMode = reaction.mode_index;
+    const completedQuestion = reaction.question_index;
+    if (final) {
+      if (completedMode !== 2 || completedQuestion !== 9) throw new Error("只有完成第三模式最後一題才能結束遊戲。");
+      room.room.status = "finished";
+    } else {
+      const nextMode = Number(args.p_next_mode_index);
+      const nextQuestion = Number(args.p_next_question_index);
+      if (!Number.isInteger(nextMode) || !Number.isInteger(nextQuestion)) throw new Error("下一題參數無效。");
+      if (completedQuestion < 9) {
+        if (nextMode !== completedMode || nextQuestion !== completedQuestion + 1) throw new Error("下一題順序無效。");
+      } else if (completedMode < 2) {
+        if (nextMode !== completedMode + 1 || nextQuestion !== 0) throw new Error("下一模式順序無效。");
+      } else {
+        throw new Error("第三模式最後一題必須結束遊戲。");
+      }
+      reaction.mode_index = nextMode;
+      reaction.question_index = nextQuestion;
+      reaction.signal_index = 0;
+    }
+    reaction.signal = {};
+    reaction.signal_started_at = null;
+    reaction.signal_deadline_at = null;
+    reaction.signal_finalized_at = null;
+    const players = room.players.map(player => ({ id: player.id, name: player.name, is_host: player.is_host, total_errors: player.total_errors ?? 0 }));
+    const payload = { is_final: final, completed_mode_index: completedMode, completed_question_index: completedQuestion, next_mode_index: args.p_next_mode_index ?? null, next_question_index: args.p_next_question_index ?? null, players };
+    this.broadcastEvent("question_finished", payload);
+    if (final) this.broadcastEvent("room_finished", payload);
+    return { is_final: final, completed_mode_index: completedMode, completed_question_index: completedQuestion, players };
+  }
+
   private snapshotFor(playerId: string): unknown {
     const room = this.requireMember(playerId);
     return this.getPartyGameSession({ p_player_id: playerId, p_game_slug: room.room.game_slug });
@@ -832,6 +1054,9 @@ export class RoomDurableObject {
   }
   private async save(): Promise<void> {
     if (this.room) await this.ctx.storage.put("room", this.room);
+  }
+  private broadcastEvent(event: string, payload: unknown): void {
+    this.broadcast({ type: "broadcast", event, payload });
   }
   private broadcast(message: unknown): void {
     const payload = JSON.stringify(message);
