@@ -26,7 +26,7 @@ export default function RoomPlayerList({
         {players.map(player => (
           <div className="room-player-chip" key={player.id}>
             <span>{player.name}</span>
-            <small>{player.isHost ? "房主" : player.meta ?? (typeof player.isConnected === "boolean" ? (player.isConnected ? "在線" : "離線") : "玩家")}</small>
+            <small>{player.isHost ? "房主" : "玩家"}{player.meta ? ` · ${player.meta}` : ""}{typeof player.isConnected === "boolean" ? ` · ${player.isConnected ? "在線" : "離線"}` : ""}</small>
           </div>
         ))}
       </div>
