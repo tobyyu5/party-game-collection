@@ -4,8 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import RoomEntryPanel from "@/components/room-entry-panel";
 import RoomLobbyPanel from "@/components/room-lobby-panel";
 import { clearRoomInviteParam } from "@/lib/room-invite";
-import type { RealtimeChannel } from "@supabase/supabase-js";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getGameApiClient, type GameApiChannel } from "@/lib/game-api/client";
 
 type ModeId = "color" | "command" | "chaos";
 type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final" | "syncSetup" | "syncLobby" | "syncRules" | "syncCountdown" | "syncPlaying" | "syncReview" | "syncModeResult" | "syncFinal";
@@ -80,7 +79,7 @@ export default function ReactionTestGame() {
   const [syncConnected, setSyncConnected] = useState(false);
   const [syncError, setSyncError] = useState("");
   const [syncNotice, setSyncNotice] = useState("");
-  const syncChannelRef = useRef<RealtimeChannel | null>(null);
+  const syncChannelRef = useRef<GameApiChannel | null>(null);
   const syncRefreshInFlightRef = useRef(false);
   const lastSyncRefreshRef = useRef(0);
   const [modeIndex, setModeIndex] = useState(0);
@@ -146,7 +145,7 @@ export default function ReactionTestGame() {
   }, []);
 
   const createSyncRoom = async () => {
-    const client = getSupabaseBrowserClient();
+    const client = getGameApiClient();
     if (!client) { setSyncError("尚未設定多人連線服務，請確認環境變數。"); return; }
     setSyncError("");
     const { data, error } = await client.rpc("reaction_test_create_room", {
@@ -162,7 +161,7 @@ export default function ReactionTestGame() {
   };
 
   const joinSyncRoom = async () => {
-    const client = getSupabaseBrowserClient();
+    const client = getGameApiClient();
     if (!client) { setSyncError("尚未設定多人連線服務，請確認環境變數。"); return; }
     setSyncError("");
     const { data, error } = await client.rpc("reaction_test_join_room", {
@@ -177,7 +176,7 @@ export default function ReactionTestGame() {
   };
 
   const startSyncSignal = useCallback(async (targetMode: number, targetQuestion: number, targetSignal: number) => {
-    const client = getSupabaseBrowserClient();
+    const client = getGameApiClient();
     if (!client || !syncRoomCode || !syncPlayerId) return;
     const next = buildSignal(MODES[targetMode].id, targetQuestion);
     const base = LIMITS[targetQuestion];
@@ -195,7 +194,7 @@ export default function ReactionTestGame() {
   }, [syncRoomCode, syncPlayerId]);
 
   const submitSyncResponse = async (action: string) => {
-    const client = getSupabaseBrowserClient();
+    const client = getGameApiClient();
     if (!client || !syncRoomCode || !syncPlayerId || syncResponse) return;
     setSyncResponse("送出中…");
     const { data, error } = await client.rpc("reaction_test_submit_response", {
@@ -212,7 +211,7 @@ export default function ReactionTestGame() {
   };
 
   const prepareSyncMode = async () => {
-    const client = getSupabaseBrowserClient();
+    const client = getGameApiClient();
     if (!client || !syncRoomCode || !syncPlayerId) return;
     const { error } = await client.rpc("reaction_test_prepare_mode", {
       p_room_code: syncRoomCode, p_player_id: syncPlayerId, p_mode_index: syncNextModeIndex,
@@ -222,10 +221,10 @@ export default function ReactionTestGame() {
   };
 
   useEffect(() => {
-    const client = getSupabaseBrowserClient();
+    const client = getGameApiClient();
     if (!client || !syncRoomCode || !syncPlayerId) return;
     let active = true;
-    const channel = client.channel("reaction:" + syncRoomCode);
+    const channel = client.channel("reaction:" + syncRoomCode, { playerId: syncPlayerId });
     const refresh = async () => {
       if (!active || syncRefreshInFlightRef.current || Date.now() - lastSyncRefreshRef.current < 250) return;
       syncRefreshInFlightRef.current = true;
@@ -312,7 +311,7 @@ export default function ReactionTestGame() {
   useEffect(() => {
     if (stage !== "syncPlaying" || !syncIsHost || !syncSignal) return;
     const timer = window.setTimeout(async () => {
-      const client = getSupabaseBrowserClient();
+      const client = getGameApiClient();
       if (!client || !syncRoomCode || !syncPlayerId) return;
       const { error } = await client.rpc("reaction_test_finalize_signal", {
         p_room_code: syncRoomCode, p_player_id: syncPlayerId,
