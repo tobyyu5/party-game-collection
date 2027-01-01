@@ -91,6 +91,26 @@ describe("Fate Wheel Durable Object flow", () => {
   });
 });
 
+
+  it("enforces the agreed 30-person and 10-team draw limits", async () => {
+    const room = makeRoomObject();
+    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 40 }, "DRAW30");
+    const host = created.body.data as { player_id: string };
+    const tooMany = Array.from({ length: 31 }, (_, index) => ({ name: `P${index + 1}`, team: index % 2 + 1 }));
+    const rejected = await rpc(room, "reset_fate_wheel_room", {
+      p_room_code: "DRAW30", p_player_id: host.player_id, p_mode: "draw",
+      p_items: ["Team A", "Team B"], p_assignments: tooMany,
+    }, "DRAW30");
+    expect(rejected.status).toBe(400);
+
+    const tooManyTeams = await rpc(room, "reset_fate_wheel_room", {
+      p_room_code: "DRAW30", p_player_id: host.player_id, p_mode: "draw",
+      p_items: Array.from({ length: 11 }, (_, index) => `Team ${index + 1}`),
+      p_assignments: [{ name: "Host", team: 1 }],
+    }, "DRAW30");
+    expect(tooManyTeams.status).toBe(400);
+  });
+
 describe("Reaction Test Durable Object flow", () => {
   it("records responses, finalizes missed actions, and advances the question", async () => {
     const room = makeRoomObject();
