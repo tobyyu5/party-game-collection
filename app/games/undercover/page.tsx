@@ -108,8 +108,15 @@ export default function UndercoverGame() {
         if (active) setNotice(error instanceof Error ? error.message : "同步失敗，請重新整理。");
       }
     };
+    const heartbeat = () => {
+      void getSupabase().rpc("touch_party_game_player", {
+        p_room_code: roomCode, p_game_slug: "undercover", p_player_id: playerId,
+      });
+    };
+    heartbeat();
     const timer = window.setInterval(() => void poll(), 1800);
-    return () => { active = false; window.clearInterval(timer); };
+    const heartbeatTimer = window.setInterval(heartbeat, 15000);
+    return () => { active = false; window.clearInterval(timer); window.clearInterval(heartbeatTimer); };
   }, [roomCode, playerId]);
 
   useEffect(() => {
