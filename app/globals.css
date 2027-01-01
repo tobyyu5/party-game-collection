@@ -451,7 +451,7 @@ h1 em{font-style:normal;color:var(--orange)}
 
 /* Game 06 — phone-sync mode */
 .play-mode-choice{display:grid;gap:10px;margin-top:22px}.sync-choice{width:100%;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-size:13px}.sync-choice span{font-size:10px;color:#766f65}
-.sync-room-actions{margin-top:20px}.sync-room-actions .game-primary{margin-top:0}.sync-room-actions label{margin-top:16px}.sync-room-actions .game-secondary{width:100%;margin-top:9px}
+.sync-notice{margin:10px 0 0;color:#526c4d;font-size:12px;line-height:1.5}.sync-room-actions{margin-top:20px}.sync-room-actions .game-primary{margin-top:0}.sync-room-actions label{margin-top:16px}.sync-room-actions .game-secondary{width:100%;margin-top:9px}
 .text-back{display:block;border:0;background:transparent;color:#77746d;font:inherit;font-size:11px;margin:18px auto 0;cursor:pointer}
 .sync-room-code{background:#f1d6c9;border-radius:8px;padding:20px;text-align:center;margin:5px 0 22px;display:grid;gap:6px}.sync-room-code small{font-size:9px;letter-spacing:.16em;font-weight:900}.sync-room-code strong{font-size:42px;letter-spacing:.14em}.sync-room-code span{font-size:10px;color:#6c625a}
 .sync-player-list{display:grid;gap:7px;margin:18px 0 22px}.sync-player{display:flex;justify-content:space-between;align-items:center;padding:11px 13px;background:#f5f1ea;border-radius:5px;font-size:12px;font-weight:700}.sync-player b{font-size:9px;color:#f06a45;letter-spacing:.12em}
