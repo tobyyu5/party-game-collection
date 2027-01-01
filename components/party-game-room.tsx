@@ -74,6 +74,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   }, []);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("room")) return;
     const raw = window.localStorage.getItem(storageKey);
     if (!raw) return;
     try {
