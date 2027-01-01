@@ -1,0 +1,81 @@
+# Synchronized room pause/resume — technical design
+
+Status: design and compatibility audit only. No schema, RPC, or production data changes have been made.
+
+## Product contract
+
+- Only the room host can pause or resume.
+- Pause is room-wide and server-authoritative; every connected client must show the paused state.
+- While paused, non-host players cannot submit game actions or advance the game.
+- The host may resume; resume returns clients to the exact pre-pause game phase and state.
+- A pause is not a game phase, round reset, settlement, or room end. It must not increment the game-session revision or clear private player state.
+- A room ending or expiring while paused still follows the normal authoritative room-end handling.
+
+## Schema direction
+
+Use additive room-level fields on `public.rooms`:
+- `is_paused boolean NOT NULL DEFAULT false`
+- `paused_at timestamptz NULL`
+- Optionally `paused_by uuid NULL` only if useful for audit; host identity is already validated against `room_players`.
+
+Do not overload `rooms.status` or `game_sessions.phase`: those currently describe room lifecycle and game-specific phases. The existing session reader already returns a room JSON object, so it can add pause metadata without changing the meaning of phase.
+
+## RPC contract
+
+Add a single generic `set_party_game_pause_state(p_room_code text, p_game_slug text, p_player_id uuid, p_is_paused boolean)` RPC.
+
+Within one transaction:
+1. Lock the matching `rooms` row using normalized room code and game slug.
+2. Validate expiry and that `p_player_id` is a current member and host (`room_players.is_host`).
+3. Permit pause only while the room is actively playing; reject lobby, finished, expired, or ended rooms.
+4. Set `is_paused` and `paused_at` consistently; return the authoritative pause state.
+5. Idempotent same-state requests should return success without emitting duplicate transitions.
+
+The room row lock serializes host pause/resume against session writes and other room lifecycle operations. The implementation must establish a consistent lock order (room first, then player/session) to avoid deadlocks.
+
+## Mandatory write-side enforcement
+
+A UI overlay alone is not sufficient. Every RPC that mutates game state must check `rooms.is_paused = false` after acquiring the room lock, before mutating anything. The audit found these public write RPC families in the current project catalog:
+
+- Shared provider: `save_party_game_session`, `set_party_game_private_states`, `start_party_game`.
+- Undercover: `configure_undercover_room`, `start_undercover_game`, `undercover_confirm_role`, `undercover_complete_turn`, `undercover_begin_vote`, `undercover_submit_vote`, `undercover_start_next_round`.
+- Fate Wheel: `configure_fate_wheel_room`, `reset_fate_wheel_room`, `spin_fate_wheel`.
+- Most Likely: `set_most_likely_deck` plus any vote/answer RPCs found in the page's actual calls.
+- Reaction Test is a dedicated room family and needs a separate pause state and host-only pause RPC, or an explicit common room abstraction. Its write RPCs include `reaction_test_prepare_mode`, `reaction_test_start_signal`, `reaction_test_submit_response`, `reaction_test_finalize_signal`, and `reaction_test_finish_question`.
+
+The pause migration must not be considered complete until the full frontend RPC call-site inventory and SQL function definitions are checked. Read-only state and heartbeat RPCs remain available while paused so clients can learn the paused state and reconnect. Leave/kick/host-end must remain available so a paused room can still be exited or terminated.
+
+## Read-side and client behavior
+
+- Extend `get_party_game_session` room JSON with `is_paused` and `paused_at`.
+- Extend custom room state readers (Undercover, Fate Wheel, Most Likely) with the same pause fields.
+- Extend `reaction_test_get_state` independently.
+- Polling clients render a prominent “房主已暫停遊戲” state and disable all game action controls for non-hosts and host alike; only host sees/enables “繼續遊戲”.
+- The client must also handle a pause transition arriving while an action is in flight. The server-side write guard is authoritative and returns a stable paused error; the UI refreshes state and presents the paused notice.
+- On resume, clients re-render the current authoritative game state. Do not locally reconstruct or replay missed actions.
+
+## Race and failure cases
+
+- Pause racing a game action: whichever transaction locks the room first wins. If pause wins, action is rejected. If action wins, it completes before pause takes effect.
+- Two pause/resume requests: row lock serializes; final state matches the last accepted host request.
+- Non-host pause/resume: denied server-side even if a client calls RPC manually.
+- Non-member, wrong game slug, expired room: denied.
+- Host leaves while paused: existing host-end flow deletes/ends the room; all clients clear the local session.
+- Transient network error: do not assume pause or resume succeeded; retain room credentials, refresh authoritative state, show retry notice.
+- Player reconnects during pause: state reader returns paused flag; player remains unable to act until host resumes.
+- A paused room must not be kept alive indefinitely solely because pause is active; existing room expiry and presence cleanup rules continue to apply.
+
+## Test gates
+
+- Host pause is visible on every client within one polling interval.
+- Every game-specific write RPC is rejected while paused, including direct RPC calls bypassing the UI.
+- Non-host pause and resume are rejected.
+- Host resume restores the same phase, round, timer/state, private roles/answers, and player roster.
+- Pause during each major game phase is tested.
+- Pause/resume racing with a submitted answer, vote, spin, or reaction is deterministic.
+- Reconnect during pause and host departure during pause behave correctly.
+- At least two independent devices/browsers are required for end-to-end confirmation.
+
+## Current architectural finding
+
+The shared session reader exposes `rooms.status` and game phase but currently has no pause field. The shared write RPC locks the room row, which provides a suitable serialization point. The custom games use separate write RPCs and Reaction Test has its own room/player tables; therefore implementing only the shared provider would create inconsistent behavior. This design intentionally blocks a partial “UI-only” pause feature.
