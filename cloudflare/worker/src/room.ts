@@ -247,7 +247,7 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
     }
   }
 
-  private createRoom(name: string, args: JsonObject, roomCode: string): unknown {
+  private async createRoom(name: string, args: JsonObject, roomCode: string): Promise<unknown> {
     if (this.room) throw new Error("Room code already exists.");
     const displayName = validName(args.p_display_name);
     const gameSlug = name === "reaction_test_create_room" ? "reaction-test" : text(args.p_game_slug);
@@ -268,7 +268,7 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
       undercover_votes: {},
       reaction: { mode_index: 0, question_index: 0, signal_index: 0, signal: {}, signal_started_at: null, signal_deadline_at: null, signal_finalized_at: null, responses: {} },
     };
-    void this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
+    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
     if (name === "reaction_test_create_room") {
       return { room_code: roomCode, room_id: roomId, player_id: playerId, is_host: true, status: "lobby", max_players: maxPlayers, players: [{ id: playerId, name: displayName, is_host: true, total_errors: 0 }] };
     }
