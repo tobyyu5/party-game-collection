@@ -49,10 +49,10 @@ function success(data: unknown): Response {
 function nowIso(): string {
   return new Date().toISOString();
 }
+import { validateDisplayName, validateRoomCapacity, nextQuestionIndex } from "./validation";
+
 function validName(value: unknown): string {
-  const name = text(value);
-  if (name.length < 1 || name.length > 20) throw new Error("Display name must be 1 to 20 characters.");
-  return name;
+  return validateDisplayName(value);
 }
 function countKeys(value: unknown): number {
   return Object.keys(objectValue(value)).length;
@@ -170,8 +170,7 @@ export class RoomDurableObject {
     const displayName = validName(args.p_display_name);
     const gameSlug = name === "reaction_test_create_room" ? "reaction-test" : text(args.p_game_slug);
     if (!gameSlug) throw new Error("Game is required.");
-    const maxPlayers = name === "reaction_test_create_room" ? Number(args.p_max_players ?? 20) : Number(args.p_max_players ?? 12);
-    if (!Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 40) throw new Error("Room capacity must be between 2 and 40.");
+    const maxPlayers = validateRoomCapacity(args.p_max_players, name === "reaction_test_create_room" ? 20 : 12);
     const createdAt = nowIso();
     const playerId = crypto.randomUUID();
     const roomId = crypto.randomUUID();
@@ -401,7 +400,7 @@ export class RoomDurableObject {
     room.session.round_number += 1;
     room.session.phase = "vote";
     room.session.state = {
-      question_index: (Number(room.session.state.question_index ?? 0) + 1) % total,
+      question_index: nextQuestionIndex(Number(room.session.state.question_index ?? 0) - 1, total),
       votes: {},
       question_deck: text(room.session.state.question_deck) || "light",
     };
