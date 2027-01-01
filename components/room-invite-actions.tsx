@@ -13,8 +13,20 @@ export default function RoomInviteActions({ roomCode, onNotice }: { roomCode: st
 
   async function copy(value: string, message: string) {
     try {
-      if (!navigator.clipboard?.writeText) throw new Error("此瀏覽器不支援剪貼簿，請手動複製。");
-      await navigator.clipboard.writeText(value);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const field = document.createElement("textarea");
+        field.value = value;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.opacity = "0";
+        document.body.appendChild(field);
+        field.select();
+        const copied = document.execCommand("copy");
+        field.remove();
+        if (!copied) throw new Error("複製失敗，請手動複製邀請資訊。");
+      }
       onNotice?.(message);
     } catch (error) {
       onNotice?.(error instanceof Error ? error.message : "複製失敗，請稍後再試。");
@@ -24,8 +36,8 @@ export default function RoomInviteActions({ roomCode, onNotice }: { roomCode: st
   async function share() {
     if (shareBusy) return;
     setShareBusy(true);
+    const url = inviteUrl();
     try {
-      const url = inviteUrl();
       if (navigator.share) {
         await navigator.share({ title: "加入 PARTY GAME CLUB 房間", text: `使用房間代碼 ${roomCode} 加入遊戲。`, url });
         onNotice?.("邀請連結已開啟分享。");
@@ -34,7 +46,7 @@ export default function RoomInviteActions({ roomCode, onNotice }: { roomCode: st
       }
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
-      onNotice?.(error instanceof Error ? error.message : "分享失敗，請改用複製連結。");
+      await copy(url, "分享未能開啟，已改為複製邀請連結。");
     } finally {
       setShareBusy(false);
     }
