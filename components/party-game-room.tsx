@@ -198,7 +198,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   };
 
   return <RoomContext.Provider value={value}>
-    <section className="game-panel" style={{ marginBottom: 20 }}>
+    <section className={snapshot ? "game-panel" : "room-entry-shell"} style={{ marginBottom: 20 }}>
       {!snapshot ? <RoomEntryPanel
         name={name}
         onNameChange={setName}
