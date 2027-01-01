@@ -5,56 +5,52 @@ This is the handoff document for continuing work across sessions. Read this file
 ## Repository
 - Repository: `tobyyu5/party-game-collection`
 - Default branch: `main`
-- Visibility: Public
 - GitHub is the source of truth for project files.
+- Active migration branch: `cloudflare/migration-pre-release` (isolated; not production).
 
 ## Product requirements
-1. Mobile-first responsive web experience.
-2. Multiplayer support with synchronized player/game state where the game format requires it.
-3. Persist data needed to resume or complete a game.
-4. Maintainable architecture and documented decisions.
-5. Source code and data model should be portable; avoid unnecessary vendor lock-in.
-6. Each game has its own rules and can configure shared platform behavior.
+1. Mobile-first responsive experience, Traditional Chinese first.
+2. Multiplayer support with synchronized player/game state where the format requires it.
+3. Persist state needed to resume or complete a game.
+4. Keep game-specific rules separate from shared room infrastructure.
+5. Preserve portability and avoid unnecessary vendor lock-in.
+6. Do not claim a feature or deployment works until it has been tested.
 
 ## Unified room standard
-- The agreed room journey and acceptance checklist for GAME 01–10 are documented in `docs/UNIFIED_ROOM_STANDARD.md`.
-- GAME 11 (Time Bomb Party) is excluded and must remain a standalone legacy app.
-- GAME 09 and GAME 10 are still gameplay placeholders; their room shell must not imply that their rules or playability are complete.
+- GAME 01–08 use multiplayer room state where documented.
+- GAME 09 and GAME 10 remain local/client-side until their gameplay scope is confirmed.
+- GAME 11 (Time Bomb) remains a standalone embedded implementation; do not merge it with the separate TIME BOMB Party project.
 
-## Agreed technology direction
-- Next.js
-- Vercel
-- Supabase
-- GitHub
-
-These are the agreed direction, not proof that every game uses every service.
-
-## Game collection
-The original game routes and specification documents are maintained in `docs/GAME_BACKLOG.md`. Game 11, Time Bomb Party, is kept isolated as a legacy standalone app at `/games/time-bomb`, preserving its original Firebase-based implementation. Games 01–08 have received implementation work; their tested status and multiplayer scope must be read from their individual specifications. Game 08 now uses the shared room provider and server-synchronized game sessions; cross-device acceptance testing is still pending.
+## Technology direction
+- **Current live production:** Vercel + Supabase. Keep unchanged for rollback until explicit cutover approval.
+- **Target:** Cloudflare Pages + Workers + SQLite-backed Durable Objects + WebSocket; D1 only for content/catalogue data if needed.
+- **GitHub:** source of truth and isolated pre-release migration branch.
+- Do not delete or pause the live Supabase project until the Cloudflare release gates pass and the owner explicitly authorizes deletion.
 
 ## Voting behavior already discussed
 For games that use player voting, the agreed default is:
-- Each player gets one vote per question.
-- A player may vote for themselves.
+- Each player gets one vote per question unless the game's rules explicitly permit a change.
 - Individual choices remain hidden while voting is in progress.
-- Reveal results after everyone has voted.
-- Show vote counts and percentages.
-- The highest-voted player is the featured result; ties are shared.
-- A specific game's documented rules may override these defaults.
+- Reveal results only when the documented completion conditions are met.
+- Show vote counts and percentages where the game's specification requires them.
+- Game-specific rules override platform defaults.
 
 ## Current milestone sequence
-1. [x] Commit and maintain the project control documents.
-2. [x] Scaffold the Next.js application.
-3. [x] Establish the shared home page and original game entry routes.
-4. [x] Integrate the recovered Time Bomb Party legacy app as Game 11.
-5. [x] Create individual specification records for the original games.
-6. [ ] Complete and acceptance-test game implementations.
-7. [ ] Connect or extend Supabase for games that need cross-device realtime state.
-8. [ ] Deploy through Vercel and verify the public URL.
+1. [x] Maintain project control and game specification documents.
+2. [x] Build the original game collection and standalone Game 11 integration.
+3. [x] Create isolated Cloudflare migration branch from the pinned source snapshot.
+4. [x] Document target Cloudflare architecture and release gates.
+5. [x] Add initial Worker/DO room foundation and port first-pass handlers for shared room, Undercover, Fate Wheel and Reaction Test.
+6. [x] Replace Supabase browser SDK calls in the migrated client pages with the Cloudflare API adapter.
+7. [ ] Complete all backend behavior parity and tests.
+8. [ ] Complete static build, lint, Worker typecheck and full automated tests.
+9. [ ] Deploy only to an isolated Cloudflare preview and run multi-client acceptance.
+10. [ ] Stop at pre-release gate; request explicit approval before production cutover or Supabase deletion.
 
 ## Guardrails
-- Do not claim a feature, deployment, database, or integration works until it has been tested.
+- Do not modify the production `main` branch or Vercel Production during migration.
+- Do not trigger public release or merge the Cloudflare test PR if it triggers deployment.
 - Do not overwrite existing user work without inspecting it first.
-- Keep changes small and commit them with descriptive messages.
-- Update CHANGELOG.md when meaningful project changes are made.
-- Record unresolved decisions as unresolved; do not invent user approval.
+- Keep changes isolated and commit them with descriptive messages.
+- Update CHANGELOG and QA log when meaningful changes are made.
+- Record unresolved behavior as unresolved; do not invent user approval.
