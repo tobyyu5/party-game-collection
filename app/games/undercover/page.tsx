@@ -263,6 +263,24 @@ export default function UndercoverGame() {
     } finally { setBusy(false); }
   }
 
+  async function kickPlayer(targetPlayerId: string, targetName: string) {
+    if (!room?.is_host || !roomCode || !playerId || busy) return;
+    if (!window.confirm(`確定要將「${targetName}」移出房間嗎？`)) return;
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabase().rpc("kick_party_game_player", {
+        p_room_code: roomCode, p_game_slug: "undercover",
+        p_host_player_id: playerId, p_target_player_id: targetPlayerId,
+      });
+      if (error) throw error;
+      if (data !== true) throw new Error("移除玩家失敗，請重新整理房間名單。");
+      await refresh(roomCode, playerId);
+      setNotice("已將玩家移出房間。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "移除玩家失敗，請重試。");
+    } finally { setBusy(false); }
+  }
+
   async function leaveRoom() {
     if (!roomCode || !playerId) return;
     setBusy(true);
@@ -326,7 +344,7 @@ export default function UndercoverGame() {
               </div>
             </section>}
             <div className="player-heading"><strong>玩家名單</strong><span>{playerCount} / {room.max_players} 人</span></div>
-            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認</small>}</div>)}</div>
+            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認</small>}{room.is_host && !p.is_host && <button type="button" className="game-text-button" disabled={busy} onClick={() => void kickPlayer(p.id, p.name)}>移除</button>}</div>)}</div>
 
             {room.phase === "setup" && <>
               {room.is_host ? <>
