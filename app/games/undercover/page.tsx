@@ -60,7 +60,7 @@ export default function UndercoverGame() {
     if (state.phase === "finished") {
       const { data: result, error: resultError } = await getGameApiClient().rpc("undercover_game_result", { p_room_code: code, p_player_id: id });
       if (resultError) throw resultError;
-      state.game_result = result;
+      state.game_result = result as UndercoverRoom["game_result"];
     }
     if (["vote", "tie_vote", "round_complete"].includes(state.phase)) {
       const { data: voteData, error: voteError } = await getGameApiClient().rpc("undercover_vote_state", { p_room_code: code, p_player_id: id });
