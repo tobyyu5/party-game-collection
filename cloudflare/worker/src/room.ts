@@ -108,20 +108,33 @@ export class RoomDurableObject {
       }
     }
     if (url.pathname === "/ws" && request.headers.get("Upgrade") === "websocket") {
-      const playerId = url.searchParams.get("player_id") ?? "";
-      if (!this.room || !this.isActive() || !this.findPlayer(playerId)) return fail("Player access denied.", 403);
       const pair = new WebSocketPair();
       const client = pair[0];
       const server = pair[1];
       this.ctx.acceptWebSocket(server);
-      server.serializeAttachment({ playerId });
-      server.send(JSON.stringify({ type: "snapshot", data: this.snapshotFor(playerId) }));
+      server.serializeAttachment({ playerId: null });
       return new Response(null, { status: 101, webSocket: client });
     }
     return fail("Not found.", 404);
   }
 
-  async webSocketMessage(_socket: WebSocket, _message: string | ArrayBuffer): Promise<void> {
+  async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const attachment = socket.deserializeAttachment() as { playerId?: string | null } | null;
+    if (!attachment?.playerId) {
+      try {
+        const payload = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message)) as { type?: string; player_id?: string };
+        const playerId = text(payload.player_id);
+        if (payload.type !== "auth" || !this.room || !this.isActive() || !this.findPlayer(playerId)) {
+          socket.close(1008, "Player access denied.");
+          return;
+        }
+        socket.serializeAttachment({ playerId });
+        socket.send(JSON.stringify({ type: "snapshot", data: this.snapshotFor(playerId) }));
+      } catch {
+        socket.close(1008, "Invalid authentication message.");
+      }
+      return;
+    }
     // Clients cannot mutate room state through raw WebSocket messages. All writes use validated RPCs.
   }
 
@@ -131,6 +144,7 @@ export class RoomDurableObject {
       if (attachment?.playerId) {
         const player = this.findPlayer(attachment.playerId);
         if (player) {
+          player.is_connected = false;
           player.last_seen_at = nowIso();
           await this.save();
         }
