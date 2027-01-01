@@ -123,7 +123,19 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
           p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
         });
         if (error) throw error;
-        if (active) setSnapshot(data as PartyGameSnapshot);
+        const { data: readinessData, error: readinessError } = await client.rpc("get_party_game_readiness", {
+          p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
+        });
+        if (readinessError) throw readinessError;
+        const readiness = new Map<string, boolean>(
+          ((readinessData as { players?: Array<{ id: string; is_ready: boolean }> })?.players ?? [])
+            .map(player => [player.id, player.is_ready])
+        );
+        const base = data as PartyGameSnapshot;
+        if (active) setSnapshot({
+          ...base,
+          players: base.players.map(player => ({ ...player, is_ready: readiness.get(player.id) ?? true }))
+        });
       } catch (error) {
         if (!active) return;
         if (definitiveRoomEnd(error)) {
