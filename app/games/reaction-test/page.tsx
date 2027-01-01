@@ -82,6 +82,7 @@ export default function ReactionTestGame() {
   const [syncResponse, setSyncResponse] = useState<string | null>(null);
   const [syncConnected, setSyncConnected] = useState(false);
   const [syncError, setSyncError] = useState("");
+  const [syncNotice, setSyncNotice] = useState("");
   const syncChannelRef = useRef<RealtimeChannel | null>(null);
   const syncRefreshInFlightRef = useRef(false);
   const lastSyncRefreshRef = useRef(0);
@@ -467,7 +468,7 @@ export default function ReactionTestGame() {
 
         {stage === "syncLobby" && <div className="game-panel">
           <div className="step-label">PHONE SYNC — LOBBY</div>
-          <RoomInviteActions roomCode={syncRoomCode} onNotice={setSyncError} />
+          <RoomInviteActions roomCode={syncRoomCode} onNotice={setSyncNotice} />
           <div className="sync-room-code"><span>{syncConnected ? "連線已建立" : "正在連線…"}</span></div>
           <h2>{syncIsHost ? "等待玩家加入" : "已成功加入房間"}</h2>
           <p>請所有玩家確認自己的暱稱出現在名單中。最多 20 人參賽。</p>
@@ -477,6 +478,7 @@ export default function ReactionTestGame() {
           <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
           {syncIsHost ? <button className="game-primary" disabled={syncPlayers.length < 2 || !syncConnected} onClick={startSyncCountdown}>玩家到齊，開始遊戲 <span>↗</span></button> : <div className="sync-waiting">等待房主開始遊戲…</div>}
           <button className="text-back" onClick={() => { window.localStorage.removeItem("reaction-test-session"); setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false); setStage("syncSetup"); }}>離開房間</button>
+          {syncNotice && <p className="sync-notice">{syncNotice}</p>}
           {syncError && <p className="sync-error">{syncError}</p>}
         </div>}
 
