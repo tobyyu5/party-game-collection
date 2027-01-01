@@ -75,9 +75,10 @@ function countKeys(value: unknown): number {
 
 export class RoomDurableObject {
   private room: RoomState | null = null;
+  private readonly ready: Promise<void>;
 
   constructor(private readonly ctx: DurableObjectState, private readonly env: unknown) {
-    void this.ctx.blockConcurrencyWhile(async () => {
+    this.ready = this.ctx.blockConcurrencyWhile(async () => {
       this.room = await this.ctx.storage.get<RoomState>("room") ?? null;
       if (this.room && this.room.room.expires_at) {
         const remaining = new Date(this.room.room.expires_at).getTime() - Date.now();
@@ -87,6 +88,7 @@ export class RoomDurableObject {
   }
 
   async fetch(request: Request): Promise<Response> {
+    await this.ready;
     const url = new URL(request.url);
     if (url.pathname === "/rpc" && request.method === "POST") {
       let payload: { name?: unknown; args?: unknown; roomCode?: unknown };
