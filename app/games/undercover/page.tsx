@@ -65,7 +65,7 @@ export default function UndercoverGame() {
     if (["vote", "tie_vote", "round_complete"].includes(state.phase)) {
       const { data: voteData, error: voteError } = await getGameApiClient().rpc("undercover_vote_state", { p_room_code: code, p_player_id: id });
       if (voteError) throw voteError;
-      state.vote_data = voteData;
+      state.vote_data = voteData as UndercoverRoom["vote_data"];
     }
     setRoom(state);
   }, []);
