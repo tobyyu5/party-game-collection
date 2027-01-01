@@ -263,3 +263,92 @@ $function$;
 
 revoke all on function public.reaction_test_kick_player(text,uuid,uuid) from public;
 grant execute on function public.reaction_test_kick_player(text,uuid,uuid) to anon;
+
+-- 6) Shared-room readiness state (additive; existing room readers remain compatible).
+-- New and existing players default to ready. A player may toggle only their own
+-- state while the room is still in lobby. The host can still start with unready
+-- players after the frontend displays an explicit confirmation.
+alter table public.room_players
+  add column if not exists is_ready boolean not null default true;
+
+create or replace function public.set_party_game_player_ready(
+  p_room_code text,
+  p_game_slug text,
+  p_player_id uuid,
+  p_is_ready boolean
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room public.rooms%rowtype;
+  v_player_id uuid;
+begin
+  select r.* into v_room
+  from public.rooms r
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+    and r.game_slug = p_game_slug
+    and r.expires_at > pg_catalog.now()
+    and r.status = 'lobby'
+  for update;
+
+  if not found then return false; end if;
+
+  select rp.id into v_player_id
+  from public.room_players rp
+  where rp.room_id = v_room.id and rp.id = p_player_id
+  for update;
+
+  if not found then return false; end if;
+
+  update public.room_players
+  set is_ready = p_is_ready
+  where room_id = v_room.id and id = p_player_id;
+
+  return found;
+end;
+$function$;
+
+create or replace function public.get_party_game_readiness(
+  p_room_code text,
+  p_game_slug text,
+  p_player_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room_id uuid;
+  v_players jsonb;
+begin
+  select r.id into v_room_id
+  from public.rooms r
+  join public.room_players me on me.room_id = r.id
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+    and r.game_slug = p_game_slug
+    and me.id = p_player_id
+    and r.expires_at > pg_catalog.now();
+
+  if not found then raise exception 'Room not found or player is not a member.'; end if;
+
+  select coalesce(
+    pg_catalog.jsonb_agg(
+      pg_catalog.jsonb_build_object('id', rp.id, 'is_ready', rp.is_ready)
+      order by rp.joined_at, rp.id
+    ), '[]'::jsonb
+  ) into v_players
+  from public.room_players rp
+  where rp.room_id = v_room_id;
+
+  return pg_catalog.jsonb_build_object('players', v_players);
+end;
+$function$;
+
+revoke all on function public.set_party_game_player_ready(text,text,uuid,boolean) from public;
+grant execute on function public.set_party_game_player_ready(text,text,uuid,boolean) to anon, authenticated;
+revoke all on function public.get_party_game_readiness(text,text,uuid) from public;
+grant execute on function public.get_party_game_readiness(text,text,uuid) to anon, authenticated;
