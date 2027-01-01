@@ -55,3 +55,13 @@ Status: frontend integration and SQL draft in progress; no production database c
 - Added UI-HOST / UI-NET / UI-RESTORE cases to the test plan. These are test requirements, not claims of completed multi-device tests.
 - Most Likely now persists the session credential, fixing its previously ineffective leave cleanup and missing reload recovery.
 - Latest CI runs #309 and #310 passed before the host-end polling commits. Runs #311–#314 were in progress at the last check; verify the newest run after the documentation update.
+
+## Host-only player removal
+
+- Added generic `kick_party_game_player(text,text,uuid,uuid)` draft RPC. It locks the room, validates the host membership and target membership in the same room, rejects host/self removal, then deletes only the target player row.
+- Added dedicated `reaction_test_kick_player(text,uuid,uuid)` draft RPC. It locks the Reaction Test room, validates host and target, and deletes only a non-host target; this respects the dedicated host-player FK (NO ACTION).
+- Added host-only removal controls to the shared-provider lobby and custom Undercover, Most Likely, Fate Wheel, and Reaction Test lobbies.
+- Generic player deletion cascades game-private state, Undercover assignment/ready/vote records, while event player references use SET NULL. Reaction Test player deletion cascades that player's event rows.
+- Removed players are rejected by the existing authoritative state readers and should return to entry. This behavior is covered by new KICK test cases, but still requires real multi-device verification.
+- Corrected room-end error matching and changed Undercover / Most Likely session restoration so transient network failures preserve stored credentials rather than deleting them.
+- No production SQL was applied. Both kick RPCs remain draft-only pending isolated database testing.
