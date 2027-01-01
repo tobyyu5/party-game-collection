@@ -79,8 +79,10 @@ export class RoomDurableObject {
       catch { return fail("Invalid JSON request.", 400); }
       if (typeof payload.name !== "string") return fail("RPC name is required.", 400);
       try {
+        const before = this.room ? JSON.stringify(this.room) : null;
         const data = await this.dispatch(payload.name, objectValue(payload.args), text(payload.roomCode));
-        await this.persistAndBroadcast();
+        const after = this.room ? JSON.stringify(this.room) : null;
+        if (after !== before) await this.persistAndBroadcast();
         return success(data);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Room operation failed.";
@@ -400,7 +402,7 @@ export class RoomDurableObject {
     room.session.round_number += 1;
     room.session.phase = "vote";
     room.session.state = {
-      question_index: nextQuestionIndex(Number(room.session.state.question_index ?? 0) - 1, total),
+      question_index: nextQuestionIndex(Number(room.session.state.question_index ?? 0), total),
       votes: {},
       question_deck: text(room.session.state.question_deck) || "light",
     };
