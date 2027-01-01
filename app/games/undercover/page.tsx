@@ -242,7 +242,7 @@ export default function UndercoverGame() {
         {stage === "setup" && <section className="how-to-panel">
           <h2>選擇你的玩法</h2>
           <div className="undercover-mode-grid">
-            <button className={mode === "classic" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("classic")}>
+            <button disabled={!room.is_host} className={mode === "classic" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("classic")}>
               <strong>經典臥底</strong><span>輪流用語言描述自己的詞語，不可以直接說出答案。</span>
             </button>
             <button className={mode === "action" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("action")}>
