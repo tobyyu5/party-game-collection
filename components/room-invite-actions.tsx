@@ -6,7 +6,11 @@ export default function RoomInviteActions({ roomCode, onNotice }: { roomCode: st
   const [shareBusy, setShareBusy] = useState(false);
   const [visibleInviteUrl, setVisibleInviteUrl] = useState("");
 
-  useEffect(() => { setVisibleInviteUrl(inviteUrl()); }, [roomCode]);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("room", roomCode);
+    setVisibleInviteUrl(url.toString());
+  }, [roomCode]);
 
   function inviteUrl() {
     const url = new URL(window.location.href);
