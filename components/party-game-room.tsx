@@ -14,7 +14,7 @@ export type PartyGameSnapshot = {
 
 function definitiveRoomEnd(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  return /Room not found or player is not a member\\.|Game session is not available\\./i.test(message);
+  return /Room not found or player is not a member\.|Game session is not available\./i.test(message);
 }
 
 type SaveInput = { phase: string; roundNumber?: number; state: Record<string, unknown>; privateState?: Record<string, unknown>; expectedRevision?: number };
@@ -36,6 +36,7 @@ type RoomContextValue = {
   saveSession: (input: SaveInput) => Promise<PartyGameSnapshot>;
   initializePrivateStates: (states: Record<string, Record<string, unknown>>) => Promise<PartyGameSnapshot | null>;
   leaveRoom: () => Promise<void>;
+  kickPlayer: (targetPlayerId: string) => Promise<void>;
 };
 
 const RoomContext = createContext<RoomContextValue | null>(null);
@@ -80,10 +81,14 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       setName(saved.name ?? "");
       setPlayerId(saved.playerId);
       void refresh(saved.code, saved.playerId).catch(error => {
-        window.localStorage.removeItem(storageKey);
-        setPlayerId("");
-        setSnapshot(null);
-        setNotice(error instanceof Error ? error.message : "無法恢復房間，請重新加入。");
+        if (definitiveRoomEnd(error)) {
+          window.localStorage.removeItem(storageKey);
+          setPlayerId("");
+          setSnapshot(null);
+          setNotice("上次的房間已結束或你的連線資格已失效，請重新加入。");
+        } else {
+          setNotice("連線暫時中斷，已保留房間資料；重新連線後會自動恢復。");
+        }
       });
     } catch {
       window.localStorage.removeItem(storageKey);
@@ -235,10 +240,27 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     setNotice(isHost ? "你已結束房間，所有玩家將離開。" : "已離開房間。");
   }, [gameSlug, isHost, playerId, snapshot?.room.code, storageKey]);
 
+  const kickPlayer = useCallback(async (targetPlayerId: string) => {
+    if (!snapshot || !playerId || !isHost) throw new Error("只有房主可以移除玩家。");
+    if (!targetPlayerId || targetPlayerId === playerId) throw new Error("不能移除房主本人。");
+    const client = getSupabaseBrowserClient();
+    if (!client) throw new Error("多人連線設定尚未完成。");
+    const { data, error } = await client.rpc("kick_party_game_player", {
+      p_room_code: snapshot.room.code,
+      p_game_slug: gameSlug,
+      p_host_player_id: playerId,
+      p_target_player_id: targetPlayerId,
+    });
+    if (error) throw error;
+    if (data !== true) throw new Error("移除玩家失敗，請重新整理房間名單。");
+    await refresh();
+    setNotice("已將玩家移出房間。");
+  }, [gameSlug, isHost, playerId, refresh, snapshot]);
+
   const value: RoomContextValue = {
     gameSlug, name, setName, joinCode, setJoinCode, snapshot, playerId, busy, notice, setNotice,
     isHost, createRoom: () => enter("create"), joinRoom: () => enter("join"),
-    refresh: () => refresh(), saveSession, initializePrivateStates, leaveRoom
+    refresh: () => refresh(), saveSession, initializePrivateStates, leaveRoom, kickPlayer
   };
 
   return <RoomContext.Provider value={value}>
@@ -260,7 +282,12 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
           <span>{isHost ? "你是房主" : "已加入房間"}</span>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "14px 0" }}>
-          {snapshot.players.map(player => <span key={player.id} className="player-chip">{player.name}{player.is_host ? " · 房主" : ""}</span>)}
+          {snapshot.players.map(player => <span key={player.id} className="player-chip" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {player.name}{player.is_host ? " · 房主" : ""}
+            {isHost && !player.is_host && <button type="button" className="game-secondary" style={{ padding: "3px 8px", fontSize: 12 }} onClick={() => {
+              if (window.confirm(`確定要將「${player.name}」移出房間嗎？`)) void kickPlayer(player.id).catch(error => setNotice(error instanceof Error ? error.message : "移除玩家失敗，請重試。"));
+            }}>移除</button>}
+          </span>)}
         </div>
         <p className="game-notice">{notice || "房間已連線，玩家名單會自動更新。"}</p>
         <button className="game-secondary" onClick={() => void leaveRoom().catch(error => setNotice(error instanceof Error ? error.message : "離開房間失敗，請重試。"))}>離開房間</button>
