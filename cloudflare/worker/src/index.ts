@@ -1,3 +1,5 @@
+import { RoomDurableObject } from "./room";
+export { RoomDurableObject };
 import { normalizeRoomCode } from "./validation";
 export interface Env {
   ROOMS: DurableObjectNamespace<RoomDurableObject>;
@@ -111,4 +113,3 @@ export default {
   },
 };
 
-export { RoomDurableObject } from "./room";
