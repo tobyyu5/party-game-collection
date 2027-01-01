@@ -154,11 +154,6 @@ function getSupabase() {
 }
 
 export default function MostLikelyGame() {
-  useEffect(() => {
-    const invitedCode = new URLSearchParams(window.location.search).get("room");
-    if (invitedCode) setJoinCode(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6));
-  }, []);
-
   const [stage, setStage] = useState<"setup" | "room">("setup");
   const [host, setHost] = useState("");
   const [roomCode, setRoomCode] = useState("");
@@ -169,6 +164,12 @@ export default function MostLikelyGame() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [notice, setNotice] = useState("建立房間後，分享代碼給朋友，就能從不同裝置加入。");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const invitedCode = new URLSearchParams(window.location.search).get("room");
+    if (invitedCode) setJoinCode(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6));
+  }, []);
+
+
 
   const questionIndex = room?.state.question_index ?? 0;
   const prompts = questionDecks[room?.state.question_deck ?? selectedDeck];
