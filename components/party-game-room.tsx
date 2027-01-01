@@ -30,7 +30,7 @@ type RoomContextValue = {
   refresh: () => Promise<PartyGameSnapshot | null>;
   saveSession: (input: SaveInput) => Promise<PartyGameSnapshot>;
   initializePrivateStates: (states: Record<string, Record<string, unknown>>) => Promise<PartyGameSnapshot | null>;
-  leaveRoom: () => void;
+  leaveRoom: () => Promise<void>;
 };
 
 const RoomContext = createContext<RoomContextValue | null>(null);
@@ -204,13 +204,23 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     return await refresh();
   }, [gameSlug, isHost, playerId, refresh, snapshot]);
 
-  const leaveRoom = useCallback(() => {
+  const leaveRoom = useCallback(async () => {
+    if (!snapshot?.room.code || !playerId) return;
+    const client = getSupabaseBrowserClient();
+    if (!client) throw new Error("多人連線設定尚未完成。");
+    const { data, error } = await client.rpc("leave_party_game_room", {
+      p_room_code: snapshot.room.code,
+      p_game_slug: gameSlug,
+      p_player_id: playerId,
+    });
+    if (error) throw error;
+    if (data !== true) throw new Error("房間已結束或離房操作未獲伺服器確認。");
     window.localStorage.removeItem(storageKey);
     setPlayerId("");
     setSnapshot(null);
     setJoinCode("");
-    setNotice("已離開房間。");
-  }, [storageKey]);
+    setNotice(isHost ? "你已結束房間，所有玩家將離開。" : "已離開房間。");
+  }, [gameSlug, isHost, playerId, snapshot?.room.code, storageKey]);
 
   const value: RoomContextValue = {
     gameSlug, name, setName, joinCode, setJoinCode, snapshot, playerId, busy, notice, setNotice,
@@ -240,7 +250,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
           {snapshot.players.map(player => <span key={player.id} className="player-chip">{player.name}{player.is_host ? " · 房主" : ""}</span>)}
         </div>
         <p className="game-notice">{notice || "房間已連線，玩家名單會自動更新。"}</p>
-        <button className="game-secondary" onClick={leaveRoom}>離開房間</button>
+        <button className="game-secondary" onClick={() => void leaveRoom().catch(error => setNotice(error instanceof Error ? error.message : "離開房間失敗，請重試。"))}>離開房間</button>
       </>}
     </section>
     {snapshot && children}
