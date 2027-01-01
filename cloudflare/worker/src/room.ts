@@ -1,3 +1,4 @@
+import { DurableObject } from "cloudflare:workers";
 import { UNDERCOVER_WORD_PAIRS } from "./undercover-word-pairs";
 type JsonObject = Record<string, unknown>;
 type RoomPlayer = {
@@ -73,11 +74,12 @@ function countKeys(value: unknown): number {
   return Object.keys(objectValue(value)).length;
 }
 
-export class RoomDurableObject {
+export class RoomDurableObject extends DurableObject {
   private room: RoomState | null = null;
   private readonly ready: Promise<void>;
 
-  constructor(private readonly ctx: DurableObjectState, private readonly env: unknown) {
+  constructor(ctx: DurableObjectState, env: unknown) {
+    super(ctx, env);
     this.ready = this.ctx.blockConcurrencyWhile(async () => {
       this.room = await this.ctx.storage.get<RoomState>("room") ?? null;
       if (this.room && this.room.room.expires_at) {
