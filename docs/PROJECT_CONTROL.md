@@ -16,6 +16,11 @@ This is the handoff document for continuing work across sessions. Read this file
 5. Source code and data model should be portable; avoid unnecessary vendor lock-in.
 6. Each game has its own rules and can configure shared platform behavior.
 
+## Unified room standard
+- The agreed room journey and acceptance checklist for GAME 01–10 are documented in `docs/UNIFIED_ROOM_STANDARD.md`.
+- GAME 11 (Time Bomb Party) is excluded and must remain a standalone legacy app.
+- GAME 09 and GAME 10 are still gameplay placeholders; their room shell must not imply that their rules or playability are complete.
+
 ## Agreed technology direction
 - Next.js
 - Vercel
