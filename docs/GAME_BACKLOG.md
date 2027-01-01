@@ -11,8 +11,9 @@ This is the source of truth for the game collection and implementation status.
 ## Shared platform work
 - [x] Next.js application scaffold
 - [x] Mobile-first home page / ten-game directory
-- [ ] Shared room creation and joining flow
-- [ ] Player identity and room membership
+- [ ] Shared room creation and joining flow across GAME 01–10
+- [x] Shared room invitation UI (copy code, copy link, native share, invite-code prefill)
+- [ ] Player identity and room membership acceptance across all multiplayer games
 - [ ] Realtime state synchronization
 - [ ] Persistent game state
 - [ ] Deployment and production verification
