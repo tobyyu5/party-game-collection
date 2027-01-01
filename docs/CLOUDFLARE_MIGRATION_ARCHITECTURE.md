@@ -93,6 +93,8 @@ The implementation must preserve the live RPC contracts and response shapes used
 - [ ] Supabase cutover/deletion remains blocked until explicit owner approval.
 
 ## Known source-history risk
+The pinned migration baseline `59873e965def2e8db24a5f67e9bb20d380b20e6f` is 99 commits ahead of the production `main` branch at `5f9aa6bc4afdad1971fea8d518faf1b4ef30929d`. Those commits contain the shared room/lobby rollout and related multiplayer updates. This migration branch is therefore a forward release candidate, not a direct mirror of the currently deployed Vercel Production commit. A final release PR would include those 99 commits plus the Cloudflare migration; review/reconcile that scope before merging.
+
 
 The live Supabase migration ledger has applied versions not all represented by same-version SQL files in the current production `main` tree. The Cloudflare port must be based on verified live RPC behavior and the pinned source snapshot, not on blindly replaying incomplete SQL migration history. Capture RPC contracts and regression tests before retiring Supabase.
 
