@@ -123,6 +123,16 @@ function KnowMeContent() {
     setNotice("");
   }, [room.snapshot?.session.revision]);
 
+  async function syncSetup() {
+    if (!room.isHost || !room.snapshot) return;
+    try {
+      await room.saveSession({ phase: "setup", state: { mode } });
+      setNotice("本局玩法已同步給所有玩家。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "設定同步失敗。");
+    }
+  }
+
   async function start() {
     if (!room.isHost || !room.snapshot) return;
     if (players.length < 3 || players.length > 8) { setNotice("需要 3～8 位玩家才能開始。"); return; }
@@ -208,11 +218,13 @@ function KnowMeContent() {
             <small>MODE {item.no}</small><strong>{item.title}</strong><span>{item.sub}</span><p>{item.detail}</p>
           </button>)}</div>
         </section>
+        <p className="room-settings-summary">目前本局玩法：{MODES.find(item => item.id === mode)?.title ?? "尚未設定"}{room.isHost ? " · 調整後請同步設定" : " · 房主設定"}</p>
         <section className="broken-panel">
           <div className="step-label">02 — 已加入玩家</div>
           <p className="know-help">至少 3 人，最多 8 人；每回合會隨機指定一位主角。</p>
           <div className="know-player-list">{players.map((name, i) => <label key={room.snapshot?.players[i]?.id ?? i}><span>PLAYER {String(i + 1).padStart(2, "0")}</span><strong>{name}{room.snapshot?.players[i]?.is_host ? " · 房主" : ""}</strong></label>)}</div>
         </section>
+        <button className="game-secondary" disabled={!room.isHost} onClick={() => void syncSetup()}>同步本局設定</button>
         <button className="game-primary" disabled={!room.isHost || players.length < 3} onClick={() => void start()}>開始遊戲 <span>↗</span></button>
       </>}
 
