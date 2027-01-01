@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
+import RoomEntryPanel from "@/components/room-entry-panel";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Player = { id: string; name: string; is_host: boolean; is_connected?: boolean };
@@ -158,7 +159,6 @@ export default function MostLikelyGame() {
   const [host, setHost] = useState("");
   const [roomCode, setRoomCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
-  const [maxPlayers, setMaxPlayers] = useState(8);
   const [selectedDeck, setSelectedDeck] = useState<"light" | "spicy">("light");
   const [playerId, setPlayerId] = useState("");
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -221,7 +221,7 @@ export default function MostLikelyGame() {
       const { data, error } = await getSupabase().rpc(
         mode === "create" ? "create_party_room" : "join_party_room",
         mode === "create"
-          ? { p_game_slug: "most-likely", p_display_name: name, p_max_players: maxPlayers }
+          ? { p_game_slug: "most-likely", p_display_name: name, p_max_players: 20 }
           : { p_room_code: joinCode.trim().toUpperCase(), p_display_name: name },
       );
       if (error) throw error;
@@ -289,17 +289,7 @@ export default function MostLikelyGame() {
         <p className="game-intro">丟出一個問題，選出你心中最符合的那個人。</p>
         <section className="how-to-panel"><h2>遊戲怎麼玩？</h2><p>每回合會出現一個「誰最有可能……？」的題目，所有玩家各自選出一位最符合的人。投票期間彼此看不到選擇，房主公布結果後，就能一起看誰拿到最多票。</p><div className="how-to-grid"><div><strong>👥 遊玩人數</strong><span>2–20 人；建議 4–8 人</span></div><div><strong>🗳️ 遊戲方式</strong><span>每人每題投 1 票，可投給自己</span></div><div><strong>🏁 回合結算</strong><span>最高票者成為本題主角；同票並列</span></div><div><strong>🎮 遊戲流程</strong><span>加入房間 → 看題目 → 匿名投票 → 公布結果 → 下一題</span></div></div></section>
         <div className="game-panel">
-          {stage === "setup" && <>
-            <div className="step-label">01 — 建立或加入遊戲</div>
-            <h2>先取個暱稱吧。</h2>
-            <p>建立房間後，把六位數代碼分享給朋友。</p>
-            <label htmlFor="host-name">你的暱稱</label>
-            <input id="host-name" value={host} onChange={e => setHost(e.target.value)} placeholder="例如：阿明" maxLength={20}/>
-            <label htmlFor="max-players">房間人數上限</label><select id="max-players" value={maxPlayers} onChange={e => setMaxPlayers(Number(e.target.value))}>{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n} value={n}>{n} 人</option>)}</select><small className="field-hint">你可以依照今晚的人數設定，最多 20 人。</small><button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
-            <div className="or-line"><span>或</span></div>
-            <label htmlFor="join-code">輸入朋友的房間代碼</label>
-            <div className="join-row"><input id="join-code" value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="六位數代碼" maxLength={6}/><button className="game-secondary" disabled={busy} onClick={() => enterRoom("join")}>加入</button></div>
-          </>}
+          {stage === "setup" && <RoomEntryPanel name={host} onNameChange={setHost} roomCode={joinCode} onRoomCodeChange={setJoinCode} roomCodeLength={6} busy={busy} onCreate={() => void enterRoom("create")} onJoin={() => void enterRoom("join")} notice={notice} description="先建立房間或輸入朋友的邀請代碼，遊戲題庫會在房間內由房主設定。" />}
           {stage === "room" && room && <>
             <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "vote" ? "匿名投票" : "本題結果"} · ROUND {room.round_number}</div>
             <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "vote" ? "選出你心中的人。" : "投票結果揭曉。"}</h2>
@@ -333,7 +323,7 @@ export default function MostLikelyGame() {
               {!room.is_host && <p>等待房主進入下一題…</p>}
             </>}
           </>}
-          <div className="game-notice">{notice}</div>
+          {stage === "room" && <div className="game-notice">{notice}</div>}
         </div>
         <p className="rules-note">每人每題一票・允許自投・投票期間隱藏選擇・最高票並列</p>
       </section>
