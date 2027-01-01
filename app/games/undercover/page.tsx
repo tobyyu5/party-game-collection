@@ -124,7 +124,7 @@ export default function UndercoverGame() {
   useEffect(() => {
     if (!room || room.phase !== "setup") return;
     if (room.civilians + room.undercover + room.blank > 0) {
-      setRoleCounts([room.civilians, room.undercover, room.blank]); setMode(room.mode);
+      setRoleCounts([room.civilians, room.undercover, room.blank]); setMode(room.mode); setSetupTotal(room.civilians + room.undercover + room.blank);
     } else {
       setRoleCounts(recommended(setupTotal));
     }
@@ -150,6 +150,24 @@ export default function UndercoverGame() {
       setNotice(kind === "create" ? "房間已建立，等朋友加入後設定角色。" : "成功加入房間，等待主持人設定角色。");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "操作失敗，請再試一次。");
+    } finally { setBusy(false); }
+  }
+
+  async function syncSetup() {
+    if (!room?.is_host || !roomCode || !playerId) return;
+    if (playerCount !== setupTotal) return setNotice(`目前加入 ${playerCount} 人，請先讓 ${setupTotal} 位玩家到齊。`);
+    if (totalRoles !== setupTotal) return setNotice("角色總數必須與本局預計人數一致。");
+    setBusy(true);
+    try {
+      const { error } = await getSupabase().rpc("configure_undercover_room", {
+        p_room_code: roomCode, p_player_id: playerId, p_mode: mode,
+        p_civilians: roleCounts[0], p_undercover: roleCounts[1], p_blank: roleCounts[2],
+      });
+      if (error) throw error;
+      await refresh(roomCode, playerId);
+      setNotice("本局玩法與角色配置已同步給所有玩家。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "設定同步失敗。");
     } finally { setBusy(false); }
   }
 
@@ -293,8 +311,9 @@ export default function UndercoverGame() {
                   <p className="undercover-recommend">目前已加入 {playerCount} / {setupTotal} 人。{playerCount < setupTotal ? "請等待其他玩家加入後再開始。" : playerCount > setupTotal ? "目前玩家已超過預計人數，請調整總人數。" : "人數已到齊，可以開始遊戲。"} 角色數量仍可手動調整。</p>
                   <div className="undercover-selected-mode">本局玩法：{mode === "classic" ? "經典臥底（語言描述）" : "動作臥底（無聲表演）"}</div>
                 </div>
+                <button className="game-secondary" disabled={busy || playerCount !== setupTotal || totalRoles !== setupTotal} onClick={() => void syncSetup()}>同步本局設定</button>
                 <button className="game-primary" disabled={busy} onClick={hostStart}>鎖定名單並開始 <span>↗</span></button>
-              </> : <p>等待主持人設定角色數量並開始遊戲……</p>}
+              </> : <div className="room-settings-summary"><strong>本局設定</strong><p>{mode === "classic" ? "經典臥底（語言描述）" : "動作臥底（無聲表演）"}</p><p>預計人數：{setupTotal} 人 · 已加入：{playerCount} 人</p><p>平民 {room.civilians} 人 · 臥底 {room.undercover} 人 · 白板 {room.blank} 人</p><span>等待房主同步設定並開始遊戲…</span></div>}
             </>}
 
             {room.phase === "reveal" && <>
