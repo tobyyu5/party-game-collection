@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
 import RoomPlayerList from "@/components/room-player-list";
+import { clearRoomInviteParam } from "@/lib/room-invite";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Player = { id: string; name: string; is_host: boolean; is_connected?: boolean };
@@ -227,6 +228,7 @@ export default function MostLikelyGame() {
       );
       if (error) throw error;
       const result = data as { room_code: string; player_id: string };
+      clearRoomInviteParam();
       if (mode === "create") {
         const { error: deckError } = await getSupabase().rpc("set_most_likely_deck", { p_room_code: result.room_code, p_player_id: result.player_id, p_deck_id: selectedDeck });
         if (deckError) throw deckError;
