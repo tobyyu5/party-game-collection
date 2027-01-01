@@ -30,7 +30,7 @@ This is the handoff document for continuing work across sessions. Read this file
 These are the agreed direction, not proof that every game uses every service.
 
 ## Game collection
-The original game routes and specification documents are maintained in `docs/GAME_BACKLOG.md`. Game 11, Time Bomb Party, is kept isolated as a legacy standalone app at `/games/time-bomb`, preserving its original Firebase-based implementation. Games 01–08 have received implementation work; their tested status and multiplayer scope must be read from their individual specifications. Game 08 currently uses same-device pass-and-play with local save/resume, not cross-device realtime sync.
+The original game routes and specification documents are maintained in `docs/GAME_BACKLOG.md`. Game 11, Time Bomb Party, is kept isolated as a legacy standalone app at `/games/time-bomb`, preserving its original Firebase-based implementation. Games 01–08 have received implementation work; their tested status and multiplayer scope must be read from their individual specifications. Game 08 now uses the shared room provider and server-synchronized game sessions; cross-device acceptance testing is still pending.
 
 ## Voting behavior already discussed
 For games that use player voting, the agreed default is:
