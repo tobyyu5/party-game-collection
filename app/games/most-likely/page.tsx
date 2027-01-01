@@ -201,8 +201,35 @@ export default function MostLikelyGame() {
       }
     };
     void poll();
+    let heartbeatInFlight = false;
+    const heartbeat = async () => {
+      if (heartbeatInFlight) return;
+      heartbeatInFlight = true;
+      try {
+        const { data, error } = await getSupabase().rpc("touch_party_game_player", {
+          p_room_code: roomCode, p_game_slug: "most-likely", p_player_id: playerId,
+        });
+        if (error) throw error;
+        if (data === false) {
+          try {
+            const { error: verifyError } = await getSupabase().rpc("get_party_room_state", {
+              p_room_code: roomCode, p_player_id: playerId,
+            });
+            if (verifyError) throw verifyError;
+          } catch {
+            if (active) {
+              setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
+              setNotice("房間已結束或你的連線資格已失效，請重新加入。");
+            }
+          }
+        }
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "連線更新失敗，正在重試。");
+      } finally { heartbeatInFlight = false; }
+    };
     const timer = window.setInterval(poll, 1800);
-    return () => { active = false; window.clearInterval(timer); };
+    const heartbeatTimer = window.setInterval(() => void heartbeat(), 15000);
+    return () => { active = false; window.clearInterval(timer); window.clearInterval(heartbeatTimer); };
   }, [roomCode, playerId]);
 
   async function enterRoom(mode: "create" | "join") {
