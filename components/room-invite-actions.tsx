@@ -1,0 +1,58 @@
+"use client";
+
+import { useState } from "react";
+
+export default function RoomInviteActions({ roomCode, onNotice }: { roomCode: string; onNotice?: (message: string) => void }) {
+  const [shareBusy, setShareBusy] = useState(false);
+
+  function inviteUrl() {
+    const url = new URL(window.location.href);
+    url.searchParams.set("room", roomCode);
+    return url.toString();
+  }
+
+  async function copy(value: string, message: string) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("此瀏覽器不支援剪貼簿，請手動複製。");
+      await navigator.clipboard.writeText(value);
+      onNotice?.(message);
+    } catch (error) {
+      onNotice?.(error instanceof Error ? error.message : "複製失敗，請稍後再試。");
+    }
+  }
+
+  async function share() {
+    if (shareBusy) return;
+    setShareBusy(true);
+    try {
+      const url = inviteUrl();
+      if (navigator.share) {
+        await navigator.share({ title: "加入 PARTY GAME CLUB 房間", text: `使用房間代碼 ${roomCode} 加入遊戲。`, url });
+        onNotice?.("邀請連結已開啟分享。");
+      } else {
+        await copy(url, "此裝置不支援原生分享，已複製邀請連結。");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      onNotice?.(error instanceof Error ? error.message : "分享失敗，請改用複製連結。");
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  return (
+    <section className="room-invite-card" aria-label="房間邀請資訊">
+      <div className="room-invite-code">
+        <div><small>ROOM CODE · 房間代碼</small><strong>{roomCode}</strong></div>
+        <button type="button" className="game-secondary room-copy-button" onClick={() => void copy(roomCode, "房間代碼已複製。")}>複製代碼</button>
+      </div>
+      <div className="room-invite-link">
+        <span>邀請朋友加入</span>
+        <div className="room-invite-actions">
+          <button type="button" className="game-secondary" onClick={() => void copy(inviteUrl(), "邀請連結已複製。")}>複製連結</button>
+          <button type="button" className="game-primary" disabled={shareBusy} onClick={() => void share()}>{shareBusy ? "準備分享…" : "分享給朋友"}</button>
+        </div>
+      </div>
+    </section>
+  );
+}
