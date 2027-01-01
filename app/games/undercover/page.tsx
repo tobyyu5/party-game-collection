@@ -6,6 +6,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Player = { id: string; name: string; is_host: boolean; is_ready: boolean };
+function definitiveUndercoverRoomEnd(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /Undercover room not found or expired\\.|Player access denied\\./i.test(message);
+}
+
 type UndercoverRoom = {
   room_code: string; status: "lobby" | "playing" | "finished"; phase: "setup" | "reveal" | "expression" | "expression_complete" | string;
   round_number: number; players: Player[]; is_host: boolean; player_id: string; max_players: number;
@@ -105,7 +110,14 @@ export default function UndercoverGame() {
         }
         if (active) setRoom(state);
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "同步失敗，請重新整理。");
+        if (!active) return;
+        if (definitiveUndercoverRoomEnd(error)) {
+          window.localStorage.removeItem("undercover-player-session");
+          setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
+          setNotice("房主已結束房間，已返回遊戲入口。");
+          return;
+        }
+        setNotice(error instanceof Error ? error.message : "同步失敗，請重新整理。");
       }
     };
     let heartbeatInFlight = false;
