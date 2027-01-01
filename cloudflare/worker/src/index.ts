@@ -45,6 +45,12 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     if (url.pathname === "/health") return jsonResponse(request, env, { ok: true, service: "party-game-api", version: "0.1.0" });
+    const wsMatch = url.pathname.match(/^\\/api\\/rooms\\/([A-Z0-9]{6}|[A-Z0-9]{8})\\/ws$/);
+    if (wsMatch && request.method === "GET" && request.headers.get("Upgrade") === "websocket") {
+      const code = wsMatch[1];
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+      return stub.fetch("https://room.internal/ws" + url.search, request);
+    }
     if (url.pathname !== "/api/rpc" || request.method !== "POST") {
       return jsonResponse(request, env, { data: null, error: { message: "Not found." } }, 404);
     }
