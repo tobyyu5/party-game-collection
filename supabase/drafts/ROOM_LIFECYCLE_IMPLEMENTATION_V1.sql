@@ -1,0 +1,160 @@
+-- Draft only. Do NOT apply to production.
+-- Target: Supabase project uphzzljxxoljlhurkqgt
+-- Purpose: atomic host/guest leave semantics and safer generic room cleanup.
+-- Preconditions:
+--   1) Validate against an isolated Supabase branch or disposable clone.
+--   2) Recheck FK cascade behavior and exact function grants immediately before apply.
+--   3) Coordinate frontend rollout; this migration preserves the existing generic
+--      leave_party_game_room(text,text,uuid) signature.
+--   4) Reaction Test uses its own room graph and dedicated leave RPC.
+--
+-- Intended semantics:
+--   - Guest leaves: mark generic room_players.is_connected=false.
+--   - Host leaves: delete the room root; verified room/player/session dependencies
+--     cascade, invalidating the room code and removing game state.
+--   - Reaction Test guest leaves: delete only their player row (their event rows
+--     cascade); host leaves: delete reaction_test_rooms root, not host player first.
+--   - Generic cleanup must NOT delete a room merely because its host heartbeat is
+--     stale while another player is still active.
+
+begin;
+
+create or replace function public.leave_party_game_room(
+  p_room_code text,
+  p_game_slug text,
+  p_player_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room public.rooms%rowtype;
+  v_player public.room_players%rowtype;
+begin
+  -- Lock order: room first, then player. All lifecycle writers must use this order.
+  select r.*
+    into v_room
+  from public.rooms r
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+    and r.game_slug = p_game_slug
+  for update;
+
+  if not found or v_room.expires_at <= pg_catalog.now() then
+    return false;
+  end if;
+
+  select rp.*
+    into v_player
+  from public.room_players rp
+  where rp.id = p_player_id
+    and rp.room_id = v_room.id
+  for update;
+
+  if not found then
+    return false;
+  end if;
+
+  if v_player.id = v_room.host_player_id or v_player.is_host then
+    -- Delete the root so the room code is immediately invalidated. Do not delete
+    -- host_player first: room_players may be referenced by host_player_id.
+    delete from public.rooms r where r.id = v_room.id;
+    return true;
+  end if;
+
+  update public.room_players rp
+  set is_connected = false
+  where rp.id = v_player.id and rp.room_id = v_room.id;
+
+  return found;
+end;
+$function$;
+
+create or replace function public.cleanup_expired_party_rooms()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_deleted integer;
+begin
+  delete from public.rooms r
+  where r.expires_at <= pg_catalog.now()
+     or not exists (
+       select 1
+       from public.room_players active_player
+       where active_player.room_id = r.id
+         and active_player.last_seen_at >= pg_catalog.now() - interval '10 minutes'
+     );
+
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end;
+$function$;
+
+create or replace function public.reaction_test_leave_room(
+  p_room_code text,
+  p_player_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room public.reaction_test_rooms%rowtype;
+  v_player public.reaction_test_players%rowtype;
+begin
+  -- Dedicated Reaction Test room graph; lock room before player.
+  select r.*
+    into v_room
+  from public.reaction_test_rooms r
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+  for update;
+
+  if not found or v_room.expires_at <= pg_catalog.now() then
+    return false;
+  end if;
+
+  select p.*
+    into v_player
+  from public.reaction_test_players p
+  where p.id = p_player_id
+    and p.room_id = v_room.id
+  for update;
+
+  if not found then
+    return false;
+  end if;
+
+  if v_player.id = v_room.host_player_id or v_player.is_host then
+    -- Delete the room root first; host_player_id has an ON DELETE NO ACTION FK.
+    delete from public.reaction_test_rooms r where r.id = v_room.id;
+    return true;
+  end if;
+
+  -- Player deletion cascades only that player's reaction events.
+  delete from public.reaction_test_players p
+  where p.id = v_player.id and p.room_id = v_room.id;
+
+  return found;
+end;
+$function$;
+
+-- New RPC is intentionally not PUBLIC. Existing Reaction Test room RPCs are
+-- exposed to anon; add authenticated only if the final caller/role audit requires it.
+revoke all on function public.reaction_test_leave_room(text, uuid) from public;
+grant execute on function public.reaction_test_leave_room(text, uuid) to anon;
+
+commit;
+
+-- Rollback guidance (run only after coordinated frontend rollback):
+-- 1) Restore the previous leave_party_game_room definition recorded in the
+--    production catalog audit (it only sets is_connected=false).
+-- 2) Restore the previous cleanup_expired_party_rooms definition recorded in
+--    the production catalog audit (including the host-stale predicate).
+-- 3) Drop function public.reaction_test_leave_room(text, uuid);
+-- No automatic down migration is provided because reverting cleanup semantics
+-- can reintroduce active-room deletion and must be an explicit operator decision.
