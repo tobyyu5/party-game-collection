@@ -146,15 +146,6 @@ const questionDecks = {
   ]
 } as const;
 
-let client: SupabaseClient | null = null;
-function getGameApiClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) throw new Error("多人連線設定尚未完成，請稍後再試。");
-  client ??= createClient(url, key);
-  return client;
-}
-
 export default function MostLikelyGame() {
   const [stage, setStage] = useState<"setup" | "room">("setup");
   const [host, setHost] = useState("");
