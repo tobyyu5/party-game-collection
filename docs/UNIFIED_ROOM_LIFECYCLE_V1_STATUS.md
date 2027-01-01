@@ -81,3 +81,13 @@ Status: frontend integration and SQL draft in progress; no production database c
 - Shared provider now merges readiness state into the roster, shows per-player status and ready count, and lets each player toggle their own status in setup.
 - Start buttons for Broken Telephone, Know Me, Ranking Chaos, and Whodunit ask the host to confirm when any player is unready. Host may proceed after confirmation; cancelling leaves the game untouched.
 - The SQL remains draft-only and is not applied to production. Frontend readiness depends on applying the draft migration in an isolated test database before end-to-end verification.
+
+## Readiness integration and pause design audit — 2027-01-01
+
+- Extended readiness UI and synchronized readiness reads to the custom-room game pages: Fate Wheel, Most Likely, Undercover, and Reaction Test. Undercover keeps lobby readiness in a separate `lobby_ready` field so it does not collide with its existing role-confirmation `is_ready` state.
+- Latest branch commit `850acb89930afddeb43c6297b5fff09806b79685` passed GitHub Actions build (run #356). Earlier intermediate commits failed due malformed escaped line breaks; those were corrected. Build success is not a database or multiplayer test.
+- Read-only Supabase catalog inspection confirmed `rooms`, `room_players`, `game_sessions`, `reaction_test_rooms`, `reaction_test_players`, and `reaction_test_events` structures. No SQL changes were executed.
+- Confirmed the shared `get_party_game_session` reader currently returns room status but not pause metadata. `save_party_game_session` already locks the room row, giving a possible serialization point for pause-vs-action races.
+- Identified distinct game-specific write RPCs for Undercover, Fate Wheel, and Reaction Test. Therefore pause must be enforced in every write RPC, not just hidden/disabled in the browser. Reaction Test has its own room/player graph and requires dedicated handling.
+- Added `docs/SYNCHRONIZED_ROOM_PAUSE_DESIGN.md` defining the server-authoritative pause contract, schema direction, RPC contract, write-side enforcement inventory, read-side UI behavior, race handling, and test gates.
+- Pause remains design-only. No migration, RPC, schema change, or production data was modified. Do not deploy a UI-only pause implementation.
