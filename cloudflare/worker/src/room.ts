@@ -785,7 +785,7 @@ export class RoomDurableObject {
     if (!["adventure", "truth", "custom", "draw"].includes(mode)) throw new Error("Invalid wheel mode.");
     if (mode === "draw") {
       if (items.length < 2 || items.length > 12) throw new Error("Choose 2 to 12 teams.");
-      if (assignments.length < 1) throw new Error("No player assignments provided.");
+      if (assignments.length < 1 || assignments.length > 30) throw new Error("Team draw supports 1 to 30 participants.");
       for (const item of assignments) {
         if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Invalid player assignment.");
         const assignment = item as JsonObject;
