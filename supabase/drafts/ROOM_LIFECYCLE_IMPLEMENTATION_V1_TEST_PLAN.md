@@ -50,3 +50,18 @@ This plan validates the proposed SQL in `ROOM_LIFECYCLE_IMPLEMENTATION_V1.sql` a
 2. The current Reaction Test client only clears local state. It must be wired to the new dedicated RPC in a coordinated frontend change; until then, do not deploy the SQL alone as a complete UX fix.
 3. Generic host leave should use the existing generic leave RPC signature so current clients can be upgraded without changing its parameters.
 4. The migration is not ready for production: syntax, grants, FK behavior, concurrency and full source build must all be verified in isolation.
+
+## Host-ended notification and recovery checks
+
+- UI-HOST-01: For each shared-provider game (Broken Telephone, Know Me, Ranking Chaos, Whodunit), host leaves while guests are in lobby; guests receive the authoritative room-not-found response, clear the matching local session, and return to game entry with the host-ended message.
+- UI-HOST-02: Repeat UI-HOST-01 for Undercover, Fate Wheel, and Most Likely custom room pages.
+- UI-HOST-03: Repeat UI-HOST-01 for Reaction Test's dedicated room RPC.
+- UI-NET-01: Simulate a transient network interruption while a room still exists; every client keeps its stored room credential and stays recoverable.
+- UI-NET-02: Restore network after UI-NET-01; polling reconnects and refreshes the room roster/state without forcing a new room.
+- UI-RESTORE-01: Reload each custom room page with a valid stored session; it restores membership and state.
+- UI-RESTORE-02: Reload during a transient network failure; preserve stored credentials and retry instead of silently deleting the session.
+- UI-RESTORE-03: Reload after host termination or room expiry; only the authoritative room-not-found/expired response clears the stored credential.
+- UI-GUEST-01: A guest leaves; remaining players see the roster/presence change and the room remains usable.
+- UI-HOST-04: Host leaves while a guest is in active gameplay or settlement; guest is returned to entry and must not continue using stale room state.
+
+These UI checks still require a real browser session and at least two independent player sessions. CI build/lint does not satisfy them.
