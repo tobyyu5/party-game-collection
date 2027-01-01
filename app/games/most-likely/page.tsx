@@ -245,6 +245,12 @@ export default function MostLikelyGame() {
     if (!roomCode || !playerId) return;
     setBusy(true);
     try {
+      if (fn === "start_party_game") {
+        const { error: deckError } = await getSupabase().rpc("set_most_likely_deck", {
+          p_room_code: roomCode, p_player_id: playerId, p_deck_id: selectedDeck,
+        });
+        if (deckError) throw deckError;
+      }
       const { error } = await getSupabase().rpc(fn, { p_room_code: roomCode, p_player_id: playerId, ...args });
       if (error) throw error;
       await refresh(roomCode, playerId);
@@ -288,7 +294,7 @@ export default function MostLikelyGame() {
             <p>建立房間後，把六位數代碼分享給朋友。</p>
             <label htmlFor="host-name">你的暱稱</label>
             <input id="host-name" value={host} onChange={e => setHost(e.target.value)} placeholder="例如：阿明" maxLength={20}/>
-            <label htmlFor="max-players">房間人數上限</label><select id="max-players" value={maxPlayers} onChange={e => setMaxPlayers(Number(e.target.value))}>{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n} value={n}>{n} 人</option>)}</select><small className="field-hint">你可以依照今晚的人數設定，最多 20 人。</small><label htmlFor="question-deck">選擇題庫</label><select id="question-deck" value={selectedDeck} onChange={e => setSelectedDeck(e.target.value as "light" | "spicy")}><option value="light">題庫一｜荒謬派對（A+B）</option><option value="spicy">題庫二｜微醺戀愛（B+C）</option></select><small className="field-hint">{selectedDeck === "light" ? "荒謬腦洞、脫序情境與朋友互相吐槽。" : "曖昧、心動、吃醋與戀愛日常，微甜不成人。"}</small><details className="question-preview"><summary>先看看這套題庫（{questionDecks[selectedDeck].length} 題）</summary><ol>{questionDecks[selectedDeck].map((q, i) => <li key={i}>{q}</li>)}</ol></details><button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
+            <label htmlFor="max-players">房間人數上限</label><select id="max-players" value={maxPlayers} onChange={e => setMaxPlayers(Number(e.target.value))}>{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n} value={n}>{n} 人</option>)}</select><small className="field-hint">你可以依照今晚的人數設定，最多 20 人。</small><button className="game-primary" disabled={busy} onClick={() => enterRoom("create")}>建立房間 <span>↗</span></button>
             <div className="or-line"><span>或</span></div>
             <label htmlFor="join-code">輸入朋友的房間代碼</label>
             <div className="join-row"><input id="join-code" value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="六位數代碼" maxLength={6}/><button className="game-secondary" disabled={busy} onClick={() => enterRoom("join")}>加入</button></div>
@@ -299,7 +305,16 @@ export default function MostLikelyGame() {
             <RoomInviteActions roomCode={room.room_code} onNotice={setNotice} />
             <div className="player-heading"><strong>玩家名單</strong><span>{room.players.length} / {room.max_players} 人</span></div>
             <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}</div>)}</div>
-            {room.phase === "setup" && room.is_host && <button className="game-primary" disabled={busy || room.players.length < 2} onClick={() => runAction("start_party_game", {}, "遊戲開始！")}>開始遊戲 <span>↗</span></button>}
+            {room.phase === "setup" && room.is_host && <>
+              <label htmlFor="question-deck">本局題庫設定</label>
+              <select id="question-deck" value={selectedDeck} onChange={e => setSelectedDeck(e.target.value as "light" | "spicy")}>
+                <option value="light">題庫一｜荒謬派對（A+B）</option>
+                <option value="spicy">題庫二｜微醺戀愛（B+C）</option>
+              </select>
+              <small className="field-hint">{selectedDeck === "light" ? "荒謬腦洞、脫序情境與朋友互相吐槽。" : "曖昧、心動、吃醋與戀愛日常，微甜不成人。"}</small>
+              <details className="question-preview"><summary>先看看這套題庫（{questionDecks[selectedDeck].length} 題）</summary><ol>{questionDecks[selectedDeck].map((q, i) => <li key={i}>{q}</li>)}</ol></details>
+              <button className="game-primary" disabled={busy || room.players.length < 2} onClick={() => runAction("start_party_game", {}, "遊戲開始！")}>開始遊戲 <span>↗</span></button>
+            </>}
             {room.phase === "setup" && !room.is_host && <p>等待房主開始遊戲…</p>}
             {room.phase === "vote" && <>
               <h2 className="question">{prompts[questionIndex]}</h2>
