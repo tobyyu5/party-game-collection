@@ -158,3 +158,57 @@ commit;
 -- 3) Drop function public.reaction_test_leave_room(text, uuid);
 -- No automatic down migration is provided because reverting cleanup semantics
 -- can reintroduce active-room deletion and must be an explicit operator decision.
+
+-- 4) Host-only player removal for generic party rooms.
+-- Deleting the room_players row cascades that player's private state,
+-- Undercover assignment/ready/vote records; game_events.player_id is SET NULL.
+-- The room itself and all other players remain intact.
+create or replace function public.kick_party_game_player(
+  p_room_code text,
+  p_game_slug text,
+  p_host_player_id uuid,
+  p_target_player_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room public.rooms%rowtype;
+  v_host public.room_players%rowtype;
+  v_target public.room_players%rowtype;
+begin
+  select r.* into v_room
+  from public.rooms r
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+    and r.game_slug = p_game_slug
+    and r.expires_at > pg_catalog.now()
+  for update;
+
+  if not found then return false; end if;
+
+  select rp.* into v_host
+  from public.room_players rp
+  where rp.room_id = v_room.id and rp.id = p_host_player_id
+  for update;
+
+  if not found or not v_host.is_host then return false; end if;
+  if p_target_player_id = p_host_player_id then return false; end if;
+
+  select rp.* into v_target
+  from public.room_players rp
+  where rp.room_id = v_room.id and rp.id = p_target_player_id
+  for update;
+
+  if not found or v_target.is_host then return false; end if;
+
+  delete from public.room_players rp
+  where rp.room_id = v_room.id and rp.id = p_target_player_id;
+
+  return found;
+end;
+$function$;
+
+revoke all on function public.kick_party_game_player(text,text,uuid,uuid) from public;
+grant execute on function public.kick_party_game_player(text,text,uuid,uuid) to anon, authenticated;
