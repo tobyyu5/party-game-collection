@@ -529,3 +529,13 @@ h1 em{font-style:normal;color:var(--orange)}
 .reaction-footer a{letter-spacing:0}
 @media(max-width:520px){.mode-preview{grid-template-columns:1fr}.mode-tile{min-height:88px}.signal-panel{min-height:390px}.signal-stage{min-height:240px}.reaction-footer{margin-top:40px;gap:10px;flex-direction:column}}
 
+
+/* Unified room lobby — shared by GAME 01–10 */
+.room-lobby-panel{display:flex;flex-direction:column;gap:14px;margin-bottom:20px}
+.room-lobby-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.room-lobby-heading h2{margin:5px 0 0;font-size:clamp(20px,4vw,27px)}
+.room-role{flex:none;padding:7px 11px;border-radius:999px;background:#f0eee8;color:#625d53;font-size:11px;font-weight:800}
+.room-role-host{background:#f2e5c9;color:#78551d}
+.room-lobby-count{font-size:12px;font-weight:800;color:#5d594f;margin-top:2px}
+.room-lobby-panel>.game-notice{margin:0}
+.room-lobby-panel>.room-entry-panel{margin:0}
