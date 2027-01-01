@@ -55,11 +55,11 @@ A read-only inventory of project `uphzzljxxoljlhurkqgt` found:
 - Shared tables `rooms`, `room_players`, `game_sessions`, `game_events`, `game_private_states`.
 - Dedicated Undercover and Reaction Test tables.
 - The project currently has no active room rows in the inspected tables.
-- Applied migration ledger contains two versions not present in the GitHub main `supabase/migrations` directory:
+- Applied migration ledger contains versions not present in the GitHub main `supabase/migrations` directory, including:
   - `20261230160122_expand_fate_wheel_modes_and_restart`
   - `20270101040758_fix_shared_room_presence`
   - `20270101041737_cleanup_inactive_party_rooms_after_ten_minutes`
-- The actual applied ledger also contains earlier room-access/capacity migration names whose matching SQL files are absent from main.
+- The applied ledger also contains earlier room-access/capacity migration names whose matching SQL files are absent from main.
 - Do not recreate missing migration SQL from assumptions. Recover exact source from a known repository branch or audit function definitions first.
 - This drift is a blocker for a clean reproducible database setup, not a reason to alter production.
 
