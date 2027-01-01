@@ -139,12 +139,14 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
             }).then(({ error: refreshError }) => {
               if (refreshError) throw refreshError;
             });
-          } catch {
-            if (active) {
+          } catch (verifyError) {
+            if (active && definitiveRoomEnd(verifyError)) {
               window.localStorage.removeItem(storageKey);
               setPlayerId("");
               setSnapshot(null);
               setNotice("房間已結束或你的連線資格已失效，請重新加入。");
+            } else if (active) {
+              setNotice("連線暫時中斷，保留房間資料並等待重新確認。");
             }
           }
         }
