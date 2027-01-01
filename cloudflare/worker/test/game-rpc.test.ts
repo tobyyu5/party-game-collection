@@ -7,6 +7,7 @@ vi.mock("cloudflare:workers", () => ({
     constructor(ctx: unknown, env: unknown) { this.ctx = ctx; this.env = env; }
   },
 }));
+
 import { RoomDurableObject } from "../src/room";
 
 class MemoryStorage {
@@ -54,7 +55,6 @@ describe("Undercover Durable Object flow", () => {
       p_civilians: 2, p_undercover: 1, p_blank: 1,
     }, "ABC234");
     expect(configured.body.data).toBe(true);
-
     const started = await rpc(room, "start_undercover_game", { p_room_code: "ABC234", p_player_id: host.player_id }, "ABC234");
     expect(started.body.data).toBe(true);
 
@@ -97,9 +97,33 @@ describe("Fate Wheel Durable Object flow", () => {
     expect(items).toContain(result.result);
     expect(result.round).toBe(1);
   });
+
+  it("enforces the agreed 30-person and 10-team draw limits", async () => {
+    const room = makeRoomObject();
+    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 30 }, "FATE30");
+    const host = created.body.data as { player_id: string };
+    const assignments = Array.from({ length: 31 }, (_, index) => ({ name: `P${index + 1}`, team: (index % 2) + 1 }));
+    const rejected = await rpc(room, "reset_fate_wheel_room", {
+      p_room_code: "FATE30", p_player_id: host.player_id, p_mode: "draw",
+      p_items: ["Team A", "Team B"], p_assignments: assignments,
+    }, "FATE30");
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.error?.message).toContain("30 participants");
+
+    const accepted = await rpc(room, "reset_fate_wheel_room", {
+      p_room_code: "FATE30", p_player_id: host.player_id, p_mode: "draw",
+      p_items: ["Team A", "Team B"], p_assignments: assignments.slice(0, 30),
+    }, "FATE30");
+    expect(accepted.status).toBe(200);
+
+    const tooManyTeams = await rpc(room, "reset_fate_wheel_room", {
+      p_room_code: "FATE30", p_player_id: host.player_id, p_mode: "draw",
+      p_items: Array.from({ length: 11 }, (_, index) => `Team ${index + 1}`),
+      p_assignments: [{ name: "Host", team: 1 }],
+    }, "FATE30");
+    expect(tooManyTeams.status).toBe(400);
+  });
 });
-
-
 
 describe("Reaction Test Durable Object flow", () => {
   it("records responses, finalizes missed actions, and advances the question", async () => {
@@ -140,34 +164,4 @@ describe("Reaction Test Durable Object flow", () => {
     }, "ABCD2345");
     expect((finished.body.data as { completed_question_index: number }).completed_question_index).toBe(0);
   });
-
-
 });
-
-  it("enforces the 30-participant limit for team draw", async () => {
-    const room = makeRoomObject();
-    const created = await rpc(room, "create_party_room", { p_game_slug: "fate-wheel", p_display_name: "Host", p_max_players: 30 }, "FATE30");
-    const host = created.body.data as { player_id: string };
-    const assignments = Array.from({ length: 31 }, (_, index) => ({ name: `P${index + 1}`, team: (index % 2) + 1 }));
-    const rejected = await rpc(room, "reset_fate_wheel_room", {
-      p_room_code: "FATE30", p_player_id: host.player_id, p_mode: "draw",
-      p_items: ["Team A", "Team B"], p_assignments: assignments,
-    }, "FATE30");
-    expect(rejected.status).toBe(400);
-    expect(rejected.body.error?.message).toContain("30 participants");
-
-    const accepted = await rpc(room, "reset_fate_wheel_room", {
-      p_room_code: "FATE30", p_player_id: host.player_id, p_mode: "draw",
-      p_items: ["Team A", "Team B"],
-      p_assignments: assignments.slice(0, 30),
-    }, "FATE30");
-    expect(accepted.status).toBe(200);
-
-    const tooManyTeams = await rpc(room, "reset_fate_wheel_room", {
-      p_room_code: "FATE30", p_player_id: host.player_id, p_mode: "draw",
-      p_items: Array.from({ length: 11 }, (_, index) => `Team ${index + 1}`),
-      p_assignments: [{ name: "Host", team: 1 }],
-    }, "FATE30");
-    expect(tooManyTeams.status).toBe(400);
-  });
-
