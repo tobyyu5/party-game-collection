@@ -352,3 +352,40 @@ revoke all on function public.set_party_game_player_ready(text,text,uuid,boolean
 grant execute on function public.set_party_game_player_ready(text,text,uuid,boolean) to anon, authenticated;
 revoke all on function public.get_party_game_readiness(text,text,uuid) from public;
 grant execute on function public.get_party_game_readiness(text,text,uuid) to anon, authenticated;
+
+create or replace function public.reset_party_game_readiness(
+  p_room_code text,
+  p_game_slug text,
+  p_host_player_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room public.rooms%rowtype;
+  v_is_host boolean;
+begin
+  select r.* into v_room
+  from public.rooms r
+  join public.room_players host_player on host_player.room_id = r.id
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+    and r.game_slug = p_game_slug
+    and host_player.id = p_host_player_id
+    and host_player.is_host
+    and r.expires_at > pg_catalog.now()
+  for update of r;
+
+  if not found then return false; end if;
+
+  update public.room_players
+  set is_ready = true
+  where room_id = v_room.id;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.reset_party_game_readiness(text,text,uuid) from public;
+grant execute on function public.reset_party_game_readiness(text,text,uuid) to anon, authenticated;
