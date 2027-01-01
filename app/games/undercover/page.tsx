@@ -36,11 +36,6 @@ function recommended(count: number, includeBlank = false): [number, number, numb
 const roleLabels = { civilian: "平民", undercover: "臥底", blank: "白板" };
 
 export default function UndercoverGame() {
-  useEffect(() => {
-    const invitedCode = new URLSearchParams(window.location.search).get("room");
-    if (invitedCode) setJoinCode(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6));
-  }, []);
-
   const [stage, setStage] = useState<"setup" | "room">("setup");
   const [name, setName] = useState("");
   const [roomCode, setRoomCode] = useState("");
@@ -52,6 +47,12 @@ export default function UndercoverGame() {
   const [roleCounts, setRoleCounts] = useState<[number, number, number]>([5, 2, 1]);
   const [notice, setNotice] = useState("建立房間後，分享六位數代碼，讓朋友從自己的裝置加入。");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const invitedCode = new URLSearchParams(window.location.search).get("room");
+    if (invitedCode) setJoinCode(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6));
+  }, []);
+
+
 
   const totalRoles = roleCounts.reduce((sum, value) => sum + value, 0);
   const playerCount = room?.players.length ?? 0;
