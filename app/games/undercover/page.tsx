@@ -275,7 +275,7 @@ export default function UndercoverGame() {
           <div className="undercover-third-party"><span>音樂臥底</span> 由外部服務提供：<a href="https://musicimpostor.com/" target="_blank" rel="noreferrer">Music Impostor ↗</a> <small>第三方網站，非 PARTY GAME CLUB 製作或營運。</small></div>
         </section>}
 
-        <div className={stage === "setup" ? "room-entry-shell" : "game-panel"}>
+        <div className={stage === "setup" ? "room-entry-shell" : ""}>
           {stage === "setup" && <RoomEntryPanel name={name} onNameChange={setName} roomCode={joinCode} onRoomCodeChange={setJoinCode} roomCodeLength={6} busy={busy} onCreate={() => void enterRoom("create")} onJoin={() => void enterRoom("join")} notice={notice} description="先建立房間或輸入朋友分享的邀請代碼；玩法、總人數及角色配置會在房間內由房主設定。" />}
           {stage === "room" && room && <RoomLobbyPanel
             roomCode={room.room_code}
