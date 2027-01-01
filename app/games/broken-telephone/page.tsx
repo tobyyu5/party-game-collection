@@ -65,6 +65,16 @@ function BrokenTelephoneContent() {
     ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = 5;
   }, [phase, turn, currentKind]);
 
+  async function syncSetup() {
+    if (!room.isHost || !room.snapshot) return;
+    try {
+      await room.saveSession({ phase: "setup", state: { mode, difficulty, phase: "setup", turn: 0, isFinalTurn: false, lastStep: null } });
+      setNotice("傳遞方式與題目難度已同步給所有玩家。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "設定同步失敗。");
+    }
+  }
+
   async function startGame() {
     if (!room.isHost) return;
     if (players.length < 4 || players.length > 8) { setNotice("崩壞傳聲筒需要 4～8 位玩家。"); return; }
@@ -152,12 +162,13 @@ function BrokenTelephoneContent() {
           <div className="broken-difficulty"><button className={difficulty === "easy" ? "selected" : ""} onClick={() => setDifficulty("easy")}><strong>簡單</strong><span>生活中看得到的物品或事物</span><small>100 題</small></button><button className={difficulty === "hell" ? "selected" : ""} onClick={() => setDifficulty("hell")}><strong>地獄</strong><span>一個主詞＋一個動作，加上情境修飾</span><small>100 題</small></button></div>
         </section>
         <p className="broken-player-hint">建議 4–8 人參與。每位玩家使用自己的裝置加入房間；第一位玩家只看原始題目，之後每一棒只能看上一棒的內容，最後一位負責文字描述。圖文交替模式需使用奇數人數。</p>
+        <button className="game-secondary" onClick={() => void syncSetup()}>同步本局設定</button>
         <button className="game-primary broken-start" disabled={!room.isHost} onClick={() => void startGame()}>抽出題目，開始傳遞 <span>↗</span></button>
         {notice && <p className="broken-notice">{notice}</p>}
       </>}
 
       {phase !== "setup" && phase !== "reveal" && !isMyTurn && <section className="broken-panel"><h2>等待輪到你</h2><p>目前由 {players[turn]?.name ?? "下一位玩家"} 操作。你會在自己的回合看到需要的內容。</p></section>}
-      {phase === "setup" && !room.isHost && <section className="broken-panel"><h2>等待房主開始</h2><p>房主正在設定傳遞方式與題目難度。</p></section>}
+      {phase === "setup" && !room.isHost && <section className="broken-panel"><h2>目前設定</h2><p>傳遞方式：{MODES.find(item => item.id === mode)?.title ?? "尚未設定"}</p><p>題目難度：{difficulty === "hell" ? "地獄" : "簡單"}</p><p>等待房主同步設定並開始遊戲。</p></section>}
       {phase === "source" && isMyTurn && <section className="broken-panel broken-handoff">
         <div className="step-label">ORIGINAL PROMPT · 僅限第一位玩家</div>
         <h2>請記住這個題目</h2>
