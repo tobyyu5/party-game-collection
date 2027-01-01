@@ -274,11 +274,12 @@ export default function UndercoverGame() {
             onNotice={setNotice}
           >
             {room.phase === "setup" && <section className="how-to-panel">
-              <h2>選擇本局玩法</h2>
-              <div className="undercover-mode-grid">
+              <h2>本局玩法</h2>
+              {room.is_host ? <div className="undercover-mode-grid">
                 <button className={mode === "classic" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("classic")}><strong>經典臥底</strong><span>輪流用語言描述自己的詞語，不可以直接說出答案。</span></button>
                 <button className={mode === "action" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("action")}><strong>動作臥底</strong><span>不能說話，用肢體動作表演自己的詞語。</span></button>
-              </div>
+              </div> : <div className="room-settings-summary"><strong>{room.mode === "classic" ? "經典臥底" : "動作臥底"}</strong><p>{room.mode === "classic" ? "輪流用語言描述自己的詞語，不可以直接說出答案。" : "不能說話，用肢體動作表演自己的詞語。"}</p><span>等待房主同步設定並開始遊戲…</span></div>}
+              <div className="undercover-third-party"><span>音樂臥底</span> 由外部服務提供：<a href="https://musicimpostor.com/" target="_blank" rel="noreferrer">Music Impostor ↗</a> <small>第三方網站，非 PARTY GAME CLUB 製作或營運。</small></div>
             </section>}
             {room.phase === "setup" && <>
               {room.is_host ? <>
