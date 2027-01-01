@@ -74,6 +74,28 @@ function countKeys(value: unknown): number {
   return Object.keys(objectValue(value)).length;
 }
 
+function secureRandomInt(maxExclusive: number): number {
+  if (!Number.isInteger(maxExclusive) || maxExclusive < 1) throw new Error("Random range is invalid.");
+  const range = 0x1_0000_0000;
+  const limit = range - (range % maxExclusive);
+  const sample = new Uint32Array(1);
+  let value = 0;
+  do {
+    crypto.getRandomValues(sample);
+    value = sample[0];
+  } while (value >= limit);
+  return value % maxExclusive;
+}
+
+function secureShuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = secureRandomInt(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 interface RoomEnv {
   APP_ORIGIN?: string;
   ALLOWED_ORIGINS?: string;
@@ -578,12 +600,8 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
     const mode = text(state.mode) || "classic";
     const pairs = UNDERCOVER_WORD_PAIRS.filter(pair => pair.mode === mode);
     if (!pairs.length) throw new Error("No word pairs are configured for this mode.");
-    const pair = pairs[Math.floor(Math.random() * pairs.length)];
-    const shuffled = [...room.players];
-    for (let i = shuffled.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
+    const pair = pairs[secureRandomInt(pairs.length)];
+    const shuffled = secureShuffle(room.players);
     room.undercover_assignments = {};
     room.undercover_ready = [];
     room.undercover_votes = {};
@@ -781,13 +799,10 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
     const eliminated = Array.isArray(room.session.state.eliminated_ids) ? room.session.state.eliminated_ids.map(String) : [];
     const active = room.players.filter(player => !eliminated.includes(player.id));
     if (active.length < 2) throw new Error("Not enough active players remain.");
-    for (let i = active.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [active[i], active[j]] = [active[j], active[i]];
-    }
+    const shuffledActive = secureShuffle(active);
     room.session.phase = "expression";
     room.session.round_number += 1;
-    room.session.state.current_player_ids = active.map(player => player.id);
+    room.session.state.current_player_ids = shuffledActive.map(player => player.id);
     room.session.state.current_turn_index = 0;
     room.session.state.vote_stage = 1;
     room.session.state.tied_candidate_ids = [];
@@ -870,7 +885,7 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
     const items = Array.isArray(room.session.state.items) ? room.session.state.items.map(text) : [];
     if (room.session.state.mode === "draw") throw new Error("Team draw is already complete.");
     if (items.length !== 10) throw new Error("Configure the wheel before spinning.");
-    const index = Math.floor(Math.random() * items.length);
+    const index = secureRandomInt(items.length);
     const result = items[index];
     const round = Number(room.session.state.round ?? 0) + 1;
     room.session.phase = "result";
