@@ -65,3 +65,20 @@ This plan validates the proposed SQL in `ROOM_LIFECYCLE_IMPLEMENTATION_V1.sql` a
 - UI-HOST-04: Host leaves while a guest is in active gameplay or settlement; guest is returned to entry and must not continue using stale room state.
 
 These UI checks still require a real browser session and at least two independent player sessions. CI build/lint does not satisfy them.
+
+## Host-only kick / player removal checks
+
+- KICK-01: Host removes a non-host player from a generic shared-provider room; the target is deleted from the roster and their private state is cascaded.
+- KICK-02: Host removes a non-host player from Undercover; assignment, ready, and vote rows for that player are cascaded, and other players remain in the room.
+- KICK-03: Host removes a non-host player from Most Likely; remaining room state and other players remain intact.
+- KICK-04: Host removes a non-host player from Fate Wheel; target loses membership and the room remains active.
+- KICK-05: Reaction Test host removes a guest; only the guest player and their event rows are deleted. The host row must not be deleted because the room's host-player FK is NO ACTION.
+- KICK-06: Non-host attempts generic or Reaction Test kick; RPC returns false and no rows change.
+- KICK-07: A player attempts to remove the host or self; RPC returns false.
+- KICK-08: A player ID from another room is supplied; RPC returns false and no cross-room deletion occurs.
+- KICK-09: Expired room kick attempt returns false.
+- KICK-10: Concurrent host kick and guest leave serialize safely on the room row.
+- KICK-11: Kicked client receives authoritative membership-denied state and returns to entry; a transient network error must not clear its stored credentials.
+- KICK-12: Kicked player's rejoin attempt follows normal room status/capacity rules and cannot reuse the deleted player ID.
+
+The SQL functions in this document are drafts only and have not been applied to the production database.
