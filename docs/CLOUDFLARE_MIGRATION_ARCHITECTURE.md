@@ -61,8 +61,8 @@ The implementation must preserve the live RPC contracts and response shapes used
 | 06 Reaction Test | `/games/reaction-test` | Dedicated tables/RPCs + Realtime broadcast | Room DO + WebSocket |
 | 07 Whodunit | `/games/whodunit` | Shared session/private states + runoff redaction | Room DO |
 | 08 Ranking Chaos | `/games/ranking-chaos` | Shared session/private states | Room DO |
-| 09 Music Quiz | `/games/music-quiz` | Local/client-side | Preserve and regression-test |
-| 10 Secret Mission | `/games/secret-mission` | Local/client-side | Preserve and regression-test |
+| 09 Music Quiz | `/games/music-quiz` | Shared room/lobby only; gameplay specification pending | Preserve room lifecycle; do not invent gameplay |
+| 10 Secret Mission | `/games/secret-mission` | Shared room/lobby only; gameplay specification pending | Preserve room lifecycle; do not invent gameplay |
 | 11 Time Bomb | `/games/time-bomb` | Static embedded game | Preserve and regression-test |
 
 ## Migration sequence
