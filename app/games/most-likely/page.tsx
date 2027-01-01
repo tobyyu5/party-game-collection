@@ -342,7 +342,7 @@ export default function MostLikelyGame() {
             status={room.phase === "setup" ? "等待玩家加入與房主設定" : room.phase === "vote" ? "投票進行中" : "本題結果"}
             notice={notice}
             onNotice={setNotice}
-          />
+          >
             {room.phase === "setup" && !room.is_host && <div className="room-settings-summary"><strong>本局題庫</strong><p>{(room.state.question_deck ?? "light") === "light" ? "題庫一｜荒謬派對" : "題庫二｜微醺戀愛"}</p><span>等待房主開始遊戲…</span></div>}
             {room.phase === "setup" && room.is_host && <>
               <label htmlFor="question-deck">本局題庫設定</label>
