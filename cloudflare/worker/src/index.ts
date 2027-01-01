@@ -48,7 +48,7 @@ export default {
     if (wsMatch && request.method === "GET" && request.headers.get("Upgrade") === "websocket") {
       const code = wsMatch[1];
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-      return stub.fetch(new Request("https://room.internal/ws" + url.search, { method: "GET", headers: request.headers }));
+      return stub.fetch(new Request("https://room.internal/ws", { method: "GET", headers: request.headers }));
     }
     if (url.pathname !== "/api/rpc" || request.method !== "POST") {
       return jsonResponse(request, env, { data: null, error: { message: "Not found." } }, 404);
