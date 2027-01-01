@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
+import RoomEntryPanel from "@/components/room-entry-panel";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -450,22 +451,20 @@ export default function ReactionTestGame() {
           <p className="reaction-footnote">現場觀察制由主持人登記失誤；手機同步制由各玩家手機接收訊號並自動計分。</p>
         </div>}
 
-        {stage === "syncSetup" && <div className="game-panel">
-          <div className="step-label">PHONE SYNC — ROOM SETUP</div>
-          <h2>建立或加入房間</h2>
-          <p>每位玩家使用自己的手機。房主建立房間後，其他玩家輸入房間代碼加入。</p>
-          <label htmlFor="sync-name">你的玩家暱稱</label>
-          <input id="sync-name" value={syncName} onChange={e => setSyncName(e.target.value)} maxLength={20} placeholder="輸入暱稱" />
-          <div className="sync-room-actions">
-            <button className="game-primary" disabled={!syncName.trim()} onClick={() => void createSyncRoom()}>建立新房間 <span>↗</span></button>
-            <div className="or-line"><span>或</span></div>
-            <label htmlFor="sync-room">輸入房間代碼</label>
-            <input id="sync-room" value={syncRoomInput} onChange={e => setSyncRoomInput(e.target.value.toUpperCase().slice(0, 8))} maxLength={8} placeholder="8 位房間代碼" />
-            <button className="game-secondary" disabled={!syncName.trim() || syncRoomInput.trim().length !== 8} onClick={() => void joinSyncRoom()}>加入房間</button>
-          </div>
-          {syncError && <p className="sync-error">{syncError}</p>}
+        {stage === "syncSetup" && <>
+          <RoomEntryPanel
+            name={syncName}
+            onNameChange={setSyncName}
+            roomCode={syncRoomInput}
+            onRoomCodeChange={setSyncRoomInput}
+            roomCodeLength={8}
+            onCreate={() => void createSyncRoom()}
+            onJoin={() => void joinSyncRoom()}
+            notice={syncError}
+            description="每位玩家使用自己的手機加入同一個房間；房主建立後，其他玩家可用邀請連結或 8 位代碼加入。"
+          />
           <button className="text-back" onClick={() => setStage("welcome")}>← 返回選擇玩法</button>
-        </div>}
+        </>}
 
         {stage === "syncLobby" && <div className="game-panel">
           <div className="step-label">PHONE SYNC — LOBBY</div>
