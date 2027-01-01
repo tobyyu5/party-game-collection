@@ -5,6 +5,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
 import RoomPlayerList from "@/components/room-player-list";
+import { clearRoomInviteParam } from "@/lib/room-invite";
 
 export type PartyPlayer = { id: string; name: string; is_host: boolean; is_connected: boolean; joined_at: string };
 export type PartyGameSnapshot = {
@@ -138,6 +139,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
           : { p_room_code: joinCode.trim().toUpperCase(), p_display_name: name.trim() });
       if (error) throw error;
       const result = data as { room_code: string; player_id: string };
+      clearRoomInviteParam();
       setPlayerId(result.player_id);
       window.localStorage.setItem(storageKey, JSON.stringify({ code: result.room_code, playerId: result.player_id, name: name.trim() }));
       await refresh(result.room_code, result.player_id);
