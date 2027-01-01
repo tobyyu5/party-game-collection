@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function RoomInviteActions({ roomCode, onNotice }: { roomCode: string; onNotice?: (message: string) => void }) {
   const [shareBusy, setShareBusy] = useState(false);
+  const [visibleInviteUrl, setVisibleInviteUrl] = useState("");
+
+  useEffect(() => { setVisibleInviteUrl(inviteUrl()); }, [roomCode]);
 
   function inviteUrl() {
     const url = new URL(window.location.href);
@@ -60,6 +63,7 @@ export default function RoomInviteActions({ roomCode, onNotice }: { roomCode: st
       </div>
       <div className="room-invite-link">
         <span>邀請朋友加入</span>
+        <code className="room-invite-url">{visibleInviteUrl || "正在產生邀請連結…"}</code>
         <div className="room-invite-actions">
           <button type="button" className="game-secondary" onClick={() => void copy(inviteUrl(), "邀請連結已複製。")}>複製連結</button>
           <button type="button" className="game-primary" disabled={shareBusy} onClick={() => void share()}>{shareBusy ? "準備分享…" : "分享給朋友"}</button>
