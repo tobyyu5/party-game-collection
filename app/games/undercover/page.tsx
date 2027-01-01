@@ -265,7 +265,15 @@ export default function UndercoverGame() {
     } finally { setBusy(false); }
   }
 
-  async function toggleLobbyReady() {\n    if (!room || !roomCode || !playerId || busy) return;\n    const me = room.players.find(p => p.id === playerId); if (!me) return;\n    setBusy(true);\n    try { const { data, error } = await getSupabase().rpc("set_party_game_player_ready", { p_room_code: roomCode, p_game_slug: "undercover", p_player_id: playerId, p_is_ready: !me.lobby_ready }); if (error) throw error; if (data !== true) throw new Error("準備狀態更新失敗，請重新整理。"); await refresh(roomCode, playerId); }\n    catch (error) { setNotice(error instanceof Error ? error.message : "準備狀態更新失敗。"); } finally { setBusy(false); }\n  }\n\n  async function kickPlayer(targetPlayerId: string, targetName: string) {
+  async function toggleLobbyReady() {
+    if (!room || !roomCode || !playerId || busy) return;
+    const me = room.players.find(p => p.id === playerId); if (!me) return;
+    setBusy(true);
+    try { const { data, error } = await getSupabase().rpc("set_party_game_player_ready", { p_room_code: roomCode, p_game_slug: "undercover", p_player_id: playerId, p_is_ready: !me.lobby_ready }); if (error) throw error; if (data !== true) throw new Error("準備狀態更新失敗，請重新整理。"); await refresh(roomCode, playerId); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "準備狀態更新失敗。"); } finally { setBusy(false); }
+  }
+
+  async function kickPlayer(targetPlayerId: string, targetName: string) {
     if (!room?.is_host || !roomCode || !playerId || busy) return;
     if (!window.confirm(`確定要將「${targetName}」移出房間嗎？`)) return;
     setBusy(true);
