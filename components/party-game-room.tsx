@@ -222,8 +222,8 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       notice={notice || "玩家名單會自動更新。"}
       onNotice={setNotice}
     >
+      {children}
       <button className="game-secondary" onClick={leaveRoom}>離開房間</button>
     </RoomLobbyPanel>}
-    {snapshot && children}
   </RoomContext.Provider>;
 }
