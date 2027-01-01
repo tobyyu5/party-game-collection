@@ -2,6 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import RoomEntryPanel from "@/components/room-entry-panel";
+import RoomLobbyPanel from "@/components/room-lobby-panel";
+import { clearRoomInviteParam } from "@/lib/room-invite";
 
 export type PartyPlayer = { id: string; name: string; is_host: boolean; is_connected: boolean; joined_at: string };
 export type PartyGameSnapshot = {
@@ -66,6 +69,12 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   }, [gameSlug, playerId, snapshot?.room.code]);
 
   useEffect(() => {
+    const invitedCode = new URLSearchParams(window.location.search).get("room");
+    if (invitedCode) setJoinCode(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8));
+  }, []);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("room")) return;
     const raw = window.localStorage.getItem(storageKey);
     if (!raw) return;
     try {
@@ -103,14 +112,26 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       }
     };
     const heartbeat = async () => {
-      await client.rpc("touch_party_game_player", {
-        p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
-      });
+      try {
+        await client.rpc("touch_party_game_player", {
+          p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
+        });
+      } catch {
+        // A later heartbeat retries; stale presence expires server-side after 45 seconds.
+      }
     };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") void heartbeat();
+    };
+    void heartbeat();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleVisibilityChange);
     const pollTimer = window.setInterval(() => void poll(), 1000);
     const heartbeatTimer = window.setInterval(() => void heartbeat(), 15000);
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleVisibilityChange);
       window.clearInterval(pollTimer);
       window.clearInterval(heartbeatTimer);
     };
@@ -129,6 +150,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
           : { p_room_code: joinCode.trim().toUpperCase(), p_display_name: name.trim() });
       if (error) throw error;
       const result = data as { room_code: string; player_id: string };
+      clearRoomInviteParam();
       setPlayerId(result.player_id);
       window.localStorage.setItem(storageKey, JSON.stringify({ code: result.room_code, playerId: result.player_id, name: name.trim() }));
       await refresh(result.room_code, result.player_id);
@@ -176,12 +198,28 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   }, [gameSlug, isHost, playerId, refresh, snapshot]);
 
   const leaveRoom = useCallback(() => {
+    if (snapshot && playerId) {
+      const client = getSupabaseBrowserClient();
+      if (client) {
+        void (async () => {
+          try {
+            await client.rpc("leave_party_game_room", {
+              p_room_code: snapshot.room.code,
+              p_game_slug: gameSlug,
+              p_player_id: playerId
+            });
+          } catch {
+            // The 45-second heartbeat timeout remains the fallback.
+          }
+        })();
+      }
+    }
     window.localStorage.removeItem(storageKey);
     setPlayerId("");
     setSnapshot(null);
     setJoinCode("");
     setNotice("已離開房間。");
-  }, [storageKey]);
+  }, [gameSlug, playerId, snapshot, storageKey]);
 
   const value: RoomContextValue = {
     gameSlug, name, setName, joinCode, setJoinCode, snapshot, playerId, busy, notice, setNotice,
@@ -190,30 +228,30 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
   };
 
   return <RoomContext.Provider value={value}>
-    <section className="game-panel" style={{ marginBottom: 20 }}>
-      {!snapshot ? <>
-        <div className="step-label">MULTIPLAYER ROOM · 多人房間</div>
-        <h2>建立或加入房間</h2>
-        <p>每位玩家使用自己的裝置加入同一個房間，遊戲進度會同步更新。</p>
-        <label>你的暱稱<input value={name} onChange={event => setName(event.target.value)} maxLength={20} placeholder="輸入暱稱" /></label>
-        <button className="game-primary" disabled={busy} onClick={() => void enter("create")}>建立房間 ↗</button>
-        <div className="or-line"><span>或</span></div>
-        <label>房間代碼<input value={joinCode} onChange={event => setJoinCode(event.target.value.toUpperCase().slice(0, 6))} maxLength={6} placeholder="輸入六位數房號" /></label>
-        <button className="game-secondary" disabled={busy || joinCode.trim().length < 4} onClick={() => void enter("join")}>加入房間</button>
-        {notice && <p className="game-notice">{notice}</p>}
-      </> : <>
-        <div className="step-label">ROOM {snapshot.room.code}</div>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0 }}>{snapshot.players.length} / {snapshot.room.max_players} 位玩家</h2>
-          <span>{isHost ? "你是房主" : "已加入房間"}</span>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "14px 0" }}>
-          {snapshot.players.map(player => <span key={player.id} className="player-chip">{player.name}{player.is_host ? " · 房主" : ""}</span>)}
-        </div>
-        <p className="game-notice">{notice || "房間已連線，玩家名單會自動更新。"}</p>
-        <button className="game-secondary" onClick={leaveRoom}>離開房間</button>
-      </>}
-    </section>
-    {snapshot && children}
+    {!snapshot ? <section className="room-entry-shell" style={{ marginBottom: 20 }}>
+      <RoomEntryPanel
+        name={name}
+        onNameChange={setName}
+        roomCode={joinCode}
+        onRoomCodeChange={setJoinCode}
+        roomCodeLength={6}
+        busy={busy}
+        onCreate={() => void enter("create")}
+        onJoin={() => void enter("join")}
+        notice={notice}
+        description="每位玩家使用自己的裝置加入同一個房間，遊戲進度會同步更新。"
+      />
+    </section> : <RoomLobbyPanel
+      roomCode={snapshot.room.code}
+      players={snapshot.players.map(player => ({ id: player.id, name: player.name, isHost: player.is_host, isConnected: player.is_connected }))}
+      maxPlayers={snapshot.room.max_players}
+      isHost={isHost}
+      status={snapshot.session.phase === "setup" ? "等待玩家加入與房主設定" : snapshot.session.phase === "finished" ? "本局已結束" : `遊戲進行中 · 第 ${snapshot.session.round_number} 回合`}
+      notice={notice || "玩家名單會自動更新。"}
+      onNotice={setNotice}
+    >
+      {children}
+      <button className="game-secondary" onClick={leaveRoom}>離開房間</button>
+    </RoomLobbyPanel>}
   </RoomContext.Provider>;
 }

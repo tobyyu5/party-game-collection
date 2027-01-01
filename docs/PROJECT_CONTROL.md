@@ -16,6 +16,11 @@ This is the handoff document for continuing work across sessions. Read this file
 5. Source code and data model should be portable; avoid unnecessary vendor lock-in.
 6. Each game has its own rules and can configure shared platform behavior.
 
+## Unified room standard
+- The agreed room journey and acceptance checklist for GAME 01–10 are documented in `docs/UNIFIED_ROOM_STANDARD.md`.
+- GAME 11 (Time Bomb Party) is excluded and must remain a standalone legacy app.
+- GAME 09 and GAME 10 are still gameplay placeholders; their room shell must not imply that their rules or playability are complete.
+
 ## Agreed technology direction
 - Next.js
 - Vercel
@@ -25,7 +30,7 @@ This is the handoff document for continuing work across sessions. Read this file
 These are the agreed direction, not proof that every game uses every service.
 
 ## Game collection
-The original game routes and specification documents are maintained in `docs/GAME_BACKLOG.md`. Game 11, Time Bomb Party, is kept isolated as a legacy standalone app at `/games/time-bomb`, preserving its original Firebase-based implementation. Games 01–08 have received implementation work; their tested status and multiplayer scope must be read from their individual specifications. Game 08 currently uses same-device pass-and-play with local save/resume, not cross-device realtime sync.
+The original game routes and specification documents are maintained in `docs/GAME_BACKLOG.md`. Game 11, Time Bomb Party, is kept isolated as a legacy standalone app at `/games/time-bomb`, preserving its original Firebase-based implementation. Games 01–08 have received implementation work; their tested status and multiplayer scope must be read from their individual specifications. Game 08 now uses the shared room provider and server-synchronized game sessions; cross-device acceptance testing is still pending.
 
 ## Voting behavior already discussed
 For games that use player voting, the agreed default is:

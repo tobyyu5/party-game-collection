@@ -22,7 +22,7 @@
 - `set_party_game_private_states`: host-only initialization of player-private payloads.
 - `touch_party_game_player`: heartbeat for reconnect and player presence.
 
-The shared-room client polls the session once per second and sends a heartbeat every 15 seconds. This is the current synchronization transport for GAME 04, 05, 07, and 08. GAME 06 retains its dedicated Realtime flow; GAME 01–03 retain their existing game-specific room flows.
+The shared-room client polls the session once per second and sends a heartbeat every 15 seconds. This is the current synchronization transport for GAME 04, 05, 07, and 08. GAME 01, 02, and 03 retain their existing game-specific RPC/state models; GAME 06 retains its dedicated Realtime flow and its separate in-person host-observation mode. The shared `RoomInviteActions` component provides copy-code, copy-link, and native-share controls across these room implementations. Invite URLs preserve the current game route and carry only the room code in the `room` query parameter; the matching game route pre-fills the join field. GAME 09 and GAME 10 use the shared room provider as a lobby shell while their gameplay rules remain unconfirmed and start controls are intentionally absent. GAME 11 remains isolated.
 
 ### Privacy and integrity
 

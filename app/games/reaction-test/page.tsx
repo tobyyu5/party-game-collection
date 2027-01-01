@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import RoomEntryPanel from "@/components/room-entry-panel";
+import RoomLobbyPanel from "@/components/room-lobby-panel";
+import { clearRoomInviteParam } from "@/lib/room-invite";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type ModeId = "color" | "command" | "chaos";
 type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final" | "syncSetup" | "syncLobby" | "syncRules" | "syncCountdown" | "syncPlaying" | "syncReview" | "syncModeResult" | "syncFinal";
-type SyncPlayer = { id: string; name: string; is_host: boolean; total_errors: number };
+type SyncPlayer = { id: string; name: string; is_host: boolean; total_errors: number; is_connected?: boolean };
 type Signal = { label: string; color: string; shape?: string; action: string; noAction?: boolean };
 
 const MODES: { id: ModeId; number: string; title: string; subtitle: string; tone: string; description: string; rules: string[] }[] = [
@@ -76,6 +79,7 @@ export default function ReactionTestGame() {
   const [syncResponse, setSyncResponse] = useState<string | null>(null);
   const [syncConnected, setSyncConnected] = useState(false);
   const [syncError, setSyncError] = useState("");
+  const [syncNotice, setSyncNotice] = useState("");
   const syncChannelRef = useRef<RealtimeChannel | null>(null);
   const syncRefreshInFlightRef = useRef(false);
   const lastSyncRefreshRef = useRef(0);
@@ -89,6 +93,12 @@ export default function ReactionTestGame() {
   const [totalErrors, setTotalErrors] = useState<Record<string, number>>({});
   const [soundOn, setSoundOn] = useState(true);
   const [countdown, setCountdown] = useState(3);
+  useEffect(() => {
+    const invitedCode = new URLSearchParams(window.location.search).get("room");
+    if (invitedCode) setSyncRoomInput(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8));
+  }, []);
+
+
   const audioRef = useRef<AudioContext | null>(null);
   const mode = MODES[modeIndex];
   const stageRef = useRef(stage);
@@ -122,6 +132,7 @@ export default function ReactionTestGame() {
   useEffect(() => { toneRef.current = tone; }, [tone]);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("room")) return;
     const saved = window.localStorage.getItem("reaction-test-session");
     if (!saved) return;
     try {
@@ -143,6 +154,7 @@ export default function ReactionTestGame() {
     });
     if (error) { setSyncError(error.message); return; }
     const room = data as { room_code: string; player_id: string; players?: SyncPlayer[] };
+    clearRoomInviteParam();
     setSyncRoomCode(room.room_code); setSyncPlayerId(room.player_id); setSyncIsHost(true);
     setSyncPlayers(room.players ?? []);
     window.localStorage.setItem("reaction-test-session", JSON.stringify({ roomCode: room.room_code, playerId: room.player_id, isHost: true }));
@@ -158,6 +170,7 @@ export default function ReactionTestGame() {
     });
     if (error) { setSyncError(error.message); return; }
     const room = data as { room_code: string; player_id: string };
+    clearRoomInviteParam();
     setSyncRoomCode(room.room_code); setSyncPlayerId(room.player_id); setSyncIsHost(false);
     window.localStorage.setItem("reaction-test-session", JSON.stringify({ roomCode: room.room_code, playerId: room.player_id, isHost: false }));
     setStage("syncLobby");
@@ -442,36 +455,38 @@ export default function ReactionTestGame() {
           <p className="reaction-footnote">現場觀察制由主持人登記失誤；手機同步制由各玩家手機接收訊號並自動計分。</p>
         </div>}
 
-        {stage === "syncSetup" && <div className="game-panel">
-          <div className="step-label">PHONE SYNC — ROOM SETUP</div>
-          <h2>建立或加入房間</h2>
-          <p>每位玩家使用自己的手機。房主建立房間後，其他玩家輸入房間代碼加入。</p>
-          <label htmlFor="sync-name">你的玩家暱稱</label>
-          <input id="sync-name" value={syncName} onChange={e => setSyncName(e.target.value)} maxLength={20} placeholder="輸入暱稱" />
-          <div className="sync-room-actions">
-            <button className="game-primary" disabled={!syncName.trim()} onClick={() => void createSyncRoom()}>建立新房間 <span>↗</span></button>
-            <div className="or-line"><span>或</span></div>
-            <label htmlFor="sync-room">輸入房間代碼</label>
-            <input id="sync-room" value={syncRoomInput} onChange={e => setSyncRoomInput(e.target.value.toUpperCase().slice(0, 8))} maxLength={8} placeholder="8 位房間代碼" />
-            <button className="game-secondary" disabled={!syncName.trim() || syncRoomInput.trim().length !== 8} onClick={() => void joinSyncRoom()}>加入房間</button>
-          </div>
-          {syncError && <p className="sync-error">{syncError}</p>}
+        {stage === "syncSetup" && <>
+          <RoomEntryPanel
+            name={syncName}
+            onNameChange={setSyncName}
+            roomCode={syncRoomInput}
+            onRoomCodeChange={setSyncRoomInput}
+            roomCodeLength={8}
+            onCreate={() => void createSyncRoom()}
+            onJoin={() => void joinSyncRoom()}
+            notice={syncError}
+            description="每位玩家使用自己的手機加入同一個房間；房主建立後，其他玩家可用邀請連結或 8 位代碼加入。"
+          />
           <button className="text-back" onClick={() => setStage("welcome")}>← 返回選擇玩法</button>
-        </div>}
+        </>}
 
-        {stage === "syncLobby" && <div className="game-panel">
-          <div className="step-label">PHONE SYNC — LOBBY</div>
-          <div className="sync-room-code"><small>ROOM CODE</small><strong>{syncRoomCode}</strong><span>{syncConnected ? "連線已建立" : "正在連線…"}</span></div>
-          <h2>{syncIsHost ? "等待玩家加入" : "已成功加入房間"}</h2>
-          <p>請所有玩家確認自己的暱稱出現在名單中。最多 20 人參賽。</p>
-          <div className="sync-player-list">{syncPlayers.map((p, i) => <div className="sync-player" key={p.id}><span>{String(i + 1).padStart(2, "0")}　{p.name}</span>{p.is_host && <b>HOST</b>}</div>)}</div>
+        {stage === "syncLobby" && <RoomLobbyPanel
+          roomCode={syncRoomCode}
+          players={syncPlayers.map(p => ({ id: p.id, name: p.name, isHost: p.is_host, isConnected: p.is_connected }))}
+          maxPlayers={20}
+          isHost={syncIsHost}
+          status={syncConnected ? (syncIsHost ? "等待玩家加入" : "已成功加入房間") : "正在連線房間"}
+          notice={syncNotice || syncError}
+          onNotice={setSyncNotice}
+        >
           <div className="mode-banner mint"><small>MODE 01</small><h2>眼明手快</h2><p>紅色拍手、藍色舉手、綠色蹲下、黃色摸頭；灰色保持不動。</p></div>
           <button className="sound-toggle" onClick={() => tone(420, 0.1)}>測試提示音／啟用音樂</button>
           <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
           {syncIsHost ? <button className="game-primary" disabled={syncPlayers.length < 2 || !syncConnected} onClick={startSyncCountdown}>玩家到齊，開始遊戲 <span>↗</span></button> : <div className="sync-waiting">等待房主開始遊戲…</div>}
           <button className="text-back" onClick={() => { window.localStorage.removeItem("reaction-test-session"); setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false); setStage("syncSetup"); }}>離開房間</button>
+          {syncNotice && <p className="sync-notice">{syncNotice}</p>}
           {syncError && <p className="sync-error">{syncError}</p>}
-        </div>}
+        </RoomLobbyPanel>}
 
         {stage === "syncRules" && <div className="game-panel">
           <div className="step-label">PHONE SYNC — MODE {mode.number}</div>

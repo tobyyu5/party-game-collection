@@ -123,6 +123,16 @@ function KnowMeContent() {
     setNotice("");
   }, [room.snapshot?.session.revision]);
 
+  async function syncSetup() {
+    if (!room.isHost || !room.snapshot) return;
+    try {
+      await room.saveSession({ phase: "setup", state: { mode } });
+      setNotice("本局玩法已同步給所有玩家。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "設定同步失敗。");
+    }
+  }
+
   async function start() {
     if (!room.isHost || !room.snapshot) return;
     if (players.length < 3 || players.length > 8) { setNotice("需要 3～8 位玩家才能開始。"); return; }
@@ -197,7 +207,7 @@ function KnowMeContent() {
         { label: "01 默契猜猜樂", value: "猜指定玩家會怎麼回答問題。" },
         { label: "02 誰最懂我", value: "主角與猜測者各自作答，揭曉後由大家判斷誰最接近。" },
         { label: "03 真心大考驗", value: "主角寫下一句陳述，其他人判斷真假。" },
-        { label: "遊玩方式", value: "現場共用一支手機，輪流操作。" },
+        { label: "遊玩方式", value: "每位玩家使用自己的裝置加入同一個房間，依序完成私人回合。" },
       ]} note="建議 3–8 人。主角答案與每位玩家的猜測會分開保存，揭曉前不會傳給其他玩家。" />
 
       {phase === "setup" && <>
@@ -208,11 +218,9 @@ function KnowMeContent() {
             <small>MODE {item.no}</small><strong>{item.title}</strong><span>{item.sub}</span><p>{item.detail}</p>
           </button>)}</div>
         </section>
-        <section className="broken-panel">
-          <div className="step-label">02 — 已加入玩家</div>
-          <p className="know-help">至少 3 人，最多 8 人；每回合會隨機指定一位主角。</p>
-          <div className="know-player-list">{players.map((name, i) => <label key={room.snapshot?.players[i]?.id ?? i}><span>PLAYER {String(i + 1).padStart(2, "0")}</span><strong>{name}{room.snapshot?.players[i]?.is_host ? " · 房主" : ""}</strong></label>)}</div>
-        </section>
+        <p className="room-settings-summary">目前本局玩法：{MODES.find(item => item.id === mode)?.title ?? "尚未設定"}{room.isHost ? " · 調整後請同步設定" : " · 房主設定"}</p>
+        <p className="know-help">至少 3 人，最多 8 人；玩家名單與連線狀態以上方共用房間大廳為準。</p>
+        <button className="game-secondary" disabled={!room.isHost} onClick={() => void syncSetup()}>同步本局設定</button>
         <button className="game-primary" disabled={!room.isHost || players.length < 3} onClick={() => void start()}>開始遊戲 <span>↗</span></button>
       </>}
 

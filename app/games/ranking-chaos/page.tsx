@@ -89,6 +89,14 @@ function RankingChaosContent(){
     setDraft(q.players?base.names.map((x,i)=>({x,i})).filter(x=>x.x.trim()&&x.i!==targetId).map(x=>x.x.trim()):[...q.options]);
     return next;
   }
+  async function syncSetup(){
+    if(!room.isHost||!room.snapshot)return;
+    try{
+      const next={...g,stage:"setup"};
+      await room.saveSession({phase:"setup",state:publicState(next)});
+      setNotice("本局玩法、題庫主題及回合數已同步給所有玩家。");
+    }catch(error){setNotice(error instanceof Error?error.message:"設定同步失敗。");}
+  }
   async function start(){
     if(!room.isHost||!room.snapshot)return;
     const joined=room.snapshot.players.map(player=>player.name);
@@ -170,10 +178,10 @@ return <main className="game-page ranking-page"><header className="game-nav"><a 
  <p className="game-eyebrow">RANK YOUR WORLD</p><h1>排名大亂鬥</h1><p className="game-intro">排出你的名次，猜透朋友的想法，讓每個排名都成為話題。</p>
  <section className="how-to-panel ranking-guide"><h2>三種玩法，想玩哪種都可以</h2><div className="ranking-guide-grid">{(Object.keys(modes) as Mode[]).map(m=><div key={m}><strong>{modes[m].title}</strong><span>{modes[m].detail}</span></div>)}</div><p className="ranking-note">固定選項與玩家排名都會出現在題庫中；每題的排名形式由系統決定。</p></section>
  {g.stage==="setup"&&<section className="game-panel ranking-panel"><div className="step-label">01 — SET UP YOUR BATTLE</div><h2>今晚有哪些玩家？</h2><p>先讓 3～12 位玩家使用自己的裝置加入上方房間，再由房主設定玩法。</p>
- <div className="ranking-names">{(room.snapshot?.players??[]).map((player,i)=><label key={player.id}><span>PLAYER {String(i+1).padStart(2,"0")}</span><strong>{player.name}{player.is_host?" · 房主":""}</strong></label>)}</div><div className="ranking-actions"><span>{room.snapshot?.players.length??0} 位玩家</span></div>
+ <p className="ranking-hint">玩家名單與在線狀態以上方共用房間大廳為準；至少 3 位玩家才能開始。</p>
   <h3>選擇玩法</h3><p className="ranking-hint">可同時勾選多種玩法；混合模式會在每回合隨機抽選。</p><div className="ranking-mode-grid">{(Object.keys(modes) as Mode[]).map(m=><button key={m} className={g.modes.includes(m)?"selected":""} disabled={!room.isHost} onClick={()=>toggleMode(m)}><small>{modes[m].en}</small><strong>{modes[m].title}</strong><span>{modes[m].detail}</span></button>)}</div>
  <h3>選擇題庫主題</h3><div className="ranking-category-grid">{cats.map(c=><button key={c.id} className={g.cats.includes(c.id)?"selected":""} disabled={!room.isHost} onClick={()=>toggleCat(c.id)}><small>{c.en}</small><strong>{c.title}</strong></button>)}</div>
- <label className="ranking-round-label">遊戲回合數<select disabled={!room.isHost} value={g.total} onChange={e=>update("total",Number(e.target.value))}><option value={3}>3 回合</option><option value={5}>5 回合</option><option value={8}>8 回合</option><option value={10}>10 回合</option></select></label><button className="game-primary" disabled={!room.isHost||(room.snapshot?.players.length??0)<3} onClick={()=>void start()}>開始排名大亂鬥 <span>↗</span></button>{notice&&<p className="ranking-notice">{notice}</p>}</section>}
+ <label className="ranking-round-label">遊戲回合數<select disabled={!room.isHost} value={g.total} onChange={e=>update("total",Number(e.target.value))}><option value={3}>3 回合</option><option value={5}>5 回合</option><option value={8}>8 回合</option><option value={10}>10 回合</option></select></label><button className="game-secondary" disabled={!room.isHost} onClick={()=>void syncSetup()}>同步本局設定</button><button className="game-primary" disabled={!room.isHost||(room.snapshot?.players.length??0)<3} onClick={()=>void start()}>開始排名大亂鬥 <span>↗</span></button>{notice&&<p className="ranking-notice">{notice}</p>}</section>}
  {r&&(g.stage==="handoff"||g.stage==="rank"||g.stage==="guess")&&<section className="game-panel ranking-panel"><div className="step-label">ROUND {String(g.index+1).padStart(2,"0")} / {g.total} · {modes[r.mode].en}</div>{!isMyTurn&&<div className="ranking-handoff"><h2>等待 {actor?.name??"玩家"} 完成排名</h2><p>其他玩家的個人排序會在本回合結束後一起揭曉。</p></div>}
  {g.stage==="handoff"&&isMyTurn&&<div className="ranking-handoff"><small>YOUR PRIVATE TURN</small><h2>請交給指定玩家</h2><strong>{target?.name}</strong><p>只有目前輪到的玩家可以看到並提交自己的排名。</p><button className="game-primary" onClick={()=>void beginRank()}>我是 {target?.name}，開始排名 <span>↗</span></button></div>}
  {g.stage==="rank"&&isMyTurn&&<><div className="ranking-turn"><small>{r.mode==="guess"?"TARGET PLAYER":"YOUR TURN"}</small><strong>{actor?.name}</strong><span>{r.mode==="guess"?"請依照自己真正的喜好排序，其他人稍後要猜你的答案。":"請獨立完成排名，完成後交給下一位玩家。"}</span></div><h2 className="ranking-question">{r.q.prompt}</h2><p className="ranking-format">{formats[r.format].title} · {formats[r.format].hint}</p><div className="ranking-sort-list">{list.map((item,i)=><article key={item}><span className="ranking-position">第 {i+1} 名</span><strong>{item}</strong><div><button disabled={i===0} onClick={()=>move(i,-1)}>↑</button><button disabled={i===list.length-1} onClick={()=>move(i,1)}>↓</button></div></article>)}</div><button className="game-primary" onClick={submit}>{r.mode==="guess"?"確認我的真實排名":"確認排名，交給下一位"} <span>↗</span></button></>}
