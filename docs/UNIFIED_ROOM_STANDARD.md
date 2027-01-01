@@ -51,19 +51,19 @@ The standard unifies the player journey and room UI, not the gameplay rules. Eac
 
 ## Migration notes
 
-- The current repository has different room backends and flows:
+- GAME 01–10 now use the same `RoomEntryPanel` entry form and `RoomLobbyPanel` lobby shell. The shared lobby owns the room code/invitation actions, player count, player list, host badge, and waiting/status hierarchy.
+- The room backends remain intentionally separate:
   - GAME 01 and GAME 02 use legacy game-specific RPC/state models.
   - GAME 03 uses its own Fate Wheel RPC/state model.
   - GAME 04, GAME 05, GAME 07, and GAME 08 use `PartyGameRoomProvider`.
   - GAME 06 uses a dedicated reaction-test room and Realtime flow, alongside a separate in-person host-observation mode.
-  - GAME 09 and GAME 10 are route/specification placeholders; their gameplay rules and multiplayer requirements are not yet defined.
-- Reuse the shared invitation UI across existing backends first. Backend consolidation is a separate migration and must not break existing rooms or private-state guarantees.
-- GAME 09 and GAME 10 may adopt the standard room entry/lobby only after their rules and whether they require multiplayer have been confirmed. Do not invent game mechanics or imply these placeholder routes are playable.
+  - GAME 09 and GAME 10 remain route/specification placeholders; their gameplay rules and multiplayer requirements are not yet defined. They use the shared entry/lobby shell only and must not imply that gameplay is ready.
+- Backend consolidation is a separate migration. Do not break existing rooms or private-state guarantees to force all games onto one RPC model.
 - GAME 11 is excluded.
 
 ## Acceptance checklist
 
-- [ ] All ten game routes use the same entry/lobby visual language and room information hierarchy.
+- [x] All ten game routes use the shared entry form and lobby shell with the same room information hierarchy.
 - [ ] Room code copy works on supported mobile and desktop browsers.
 - [ ] Invite URL copy works and includes the correct game route and room code.
 - [ ] Native share works where supported; fallback copies the invite URL.
