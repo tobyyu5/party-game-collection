@@ -12,6 +12,11 @@ export type PartyGameSnapshot = {
   private_states: Record<string, Record<string, unknown>>;
 };
 
+function definitiveRoomEnd(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /Room not found or player is not a member\\.|Game session is not available\\./i.test(message);
+}
+
 type SaveInput = { phase: string; roundNumber?: number; state: Record<string, unknown>; privateState?: Record<string, unknown>; expectedRevision?: number };
 type RoomContextValue = {
   gameSlug: string;
@@ -100,7 +105,15 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
         if (error) throw error;
         if (active) setSnapshot(data as PartyGameSnapshot);
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "房間同步暫時中斷。");
+        if (!active) return;
+        if (definitiveRoomEnd(error)) {
+          window.localStorage.removeItem(storageKey);
+          setPlayerId("");
+          setSnapshot(null);
+          setNotice("房主已結束房間，已返回遊戲入口。");
+          return;
+        }
+        setNotice(error instanceof Error ? error.message : "房間同步暫時中斷。");
       }
     };
     const heartbeat = async () => {
