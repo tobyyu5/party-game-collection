@@ -92,3 +92,28 @@ A read-only inventory of project `uphzzljxxoljlhurkqgt` found:
 - Free test database: blocked by the account's current two active Free projects (Party Game Collection and the separate TIME BOMB Party project). Supabase Free allows two active projects per owner/admin across organizations; do not pause or alter either existing project just to free a slot.
 - Two-device multiplayer tests: not yet run.
 - Production deployment: untouched.
+
+## Minimal multiplayer acceptance matrix
+
+| Game | Required two-device check | Keep only these game-specific mechanics |
+|---|---|---|
+| Broken Telephone | Host creates, guest joins, prompt/turn advances on both devices | Player-specific current turn and previous-step privacy |
+| Know Me | Host configures a round, all players answer, both see the same progress/results | Private answers and group reveal |
+| Ranking Chaos | Shared round starts, rankings/votes submit, both see result | Vote/ranking state and round result |
+| Whodunit | Shared case starts, player actions/votes sync, both see resolution | Private clues/roles and runoff logic |
+| Most Likely | Guest joins, host selects deck, everyone votes, both see tally/result | Deck selection and vote tally |
+| Undercover | Guest joins, each player sees only their own role, voting and reveal sync | Hidden roles/words, vote state, faction win conditions |
+| Fate Wheel | Host configures/spins, guest sees same wheel result | Shared wheel items and spin result |
+| Reaction Test | Host starts signal, guest receives same signal, response and score sync | Server-timed signal, response validation, scores |
+
+The three placeholder routes (Music Quiz, Secret Mission, Time Bomb) are not part of the first minimal multiplayer acceptance gate. They can be added later by reusing the proven room foundation.
+
+## Free project capacity check
+
+The Supabase organization is confirmed on the Free plan and currently has two active projects:
+- Party Game Collection (uphzzljxxoljlhurkqgt)
+- TIME BOMB Party (umdlwfjfhngsnodltyjg)
+
+Supabase Free permits two active projects per owner/admin across organizations. The account is already at that limit. Do not pause, delete, or transfer either existing project to make room for a test project. Do not create a paid branch.
+
+This means a fully isolated third Supabase test project is not currently available at $0 without changing the account's existing project allocation. Runtime multiplayer testing must wait until a safe zero-cost test backend path is selected. Production writes are not an acceptable substitute without the user's explicit approval.
