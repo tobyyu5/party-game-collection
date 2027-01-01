@@ -264,6 +264,24 @@ export default function MostLikelyGame() {
     }
   }
 
+  async function updateDeck(value: "light" | "spicy") {
+    if (!room?.is_host || !roomCode || !playerId) return;
+    setSelectedDeck(value);
+    setBusy(true);
+    try {
+      const { error } = await getSupabase().rpc("set_most_likely_deck", {
+        p_room_code: roomCode, p_player_id: playerId, p_deck_id: value,
+      });
+      if (error) throw error;
+      await refresh(roomCode, playerId);
+      setNotice("本局題庫已同步給所有玩家。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "題庫設定同步失敗。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function castVote(targetId: string) {
     if (!roomCode || !playerId) return;
     setBusy(true);
@@ -296,9 +314,10 @@ export default function MostLikelyGame() {
             <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "vote" ? "選出你心中的人。" : "投票結果揭曉。"}</h2>
             <RoomInviteActions roomCode={room.room_code} onNotice={setNotice} />
             <RoomPlayerList players={room.players.map(p => ({ id: p.id, name: p.name, isHost: p.is_host, isConnected: p.is_connected }))} maxPlayers={room.max_players} />
+            {room.phase === "setup" && !room.is_host && <div className="room-settings-summary"><strong>本局題庫</strong><p>{(room.state.question_deck ?? "light") === "light" ? "題庫一｜荒謬派對" : "題庫二｜微醺戀愛"}</p><span>等待房主開始遊戲…</span></div>}
             {room.phase === "setup" && room.is_host && <>
               <label htmlFor="question-deck">本局題庫設定</label>
-              <select id="question-deck" value={selectedDeck} onChange={e => setSelectedDeck(e.target.value as "light" | "spicy")}>
+              <select id="question-deck" value={selectedDeck} onChange={e => void updateDeck(e.target.value as "light" | "spicy")}>
                 <option value="light">題庫一｜荒謬派對（A+B）</option>
                 <option value="spicy">題庫二｜微醺戀愛（B+C）</option>
               </select>
