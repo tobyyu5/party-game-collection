@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
+import RoomPlayerList from "@/components/room-player-list";
 
 export type PartyPlayer = { id: string; name: string; is_host: boolean; is_connected: boolean; joined_at: string };
 export type PartyGameSnapshot = {
@@ -216,9 +217,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
           <h2 style={{ margin: 0 }}>{snapshot.players.length} / {snapshot.room.max_players} 位玩家</h2>
           <span>{isHost ? "你是房主" : "已加入房間"}</span>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "14px 0" }}>
-          {snapshot.players.map(player => <span key={player.id} className="player-chip">{player.name}{player.is_host ? " · 房主" : ""}<small>{player.is_connected ? "在線" : "離線"}</small></span>)}
-        </div>
+        <RoomPlayerList players={snapshot.players.map(player => ({ id: player.id, name: player.name, isHost: player.is_host, isConnected: player.is_connected }))} maxPlayers={snapshot.room.max_players} />
         <p className="game-notice">{notice || "房間已連線，玩家名單會自動更新。"}</p>
         <button className="game-secondary" onClick={leaveRoom}>離開房間</button>
       </>}
