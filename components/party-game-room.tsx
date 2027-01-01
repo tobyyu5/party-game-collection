@@ -218,7 +218,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       players={snapshot.players.map(player => ({ id: player.id, name: player.name, isHost: player.is_host, isConnected: player.is_connected }))}
       maxPlayers={snapshot.room.max_players}
       isHost={isHost}
-      status="房間已連線，等待房主設定並開始"
+      status={snapshot.session.phase === "setup" ? "等待玩家加入與房主設定" : snapshot.session.phase === "finished" ? "本局已結束" : `遊戲進行中 · 第 ${snapshot.session.round_number} 回合`}
       notice={notice || "玩家名單會自動更新。"}
       onNotice={setNotice}
     >
