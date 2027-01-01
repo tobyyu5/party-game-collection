@@ -5,6 +5,7 @@ import GameHowTo from "@/components/game-how-to";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
+import RoomPlayerList from "@/components/room-player-list";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Player = { id: string; name: string; is_host: boolean; is_ready: boolean; is_connected?: boolean };
@@ -267,8 +268,7 @@ export default function UndercoverGame() {
                 <button className={mode === "action" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("action")}><strong>動作臥底</strong><span>不能說話，用肢體動作表演自己的詞語。</span></button>
               </div>
             </section>}
-            <div className="player-heading"><strong>玩家名單</strong><span>{playerCount} / {room.max_players} 人</span></div>
-            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認</small>}{typeof p.is_connected === "boolean" && <small>{p.is_connected ? "在線" : "離線"}</small>}</div>)}</div>
+            <RoomPlayerList players={room.players.map(p => ({ id: p.id, name: p.name, isHost: p.is_host, isConnected: p.is_connected, meta: room.phase === "reveal" && p.is_ready ? "已確認" : undefined }))} maxPlayers={room.max_players} />
 
             {room.phase === "setup" && <>
               {room.is_host ? <>
