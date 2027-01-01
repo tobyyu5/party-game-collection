@@ -245,7 +245,7 @@ export default function UndercoverGame() {
             <button disabled={!room.is_host} className={mode === "classic" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("classic")}>
               <strong>經典臥底</strong><span>輪流用語言描述自己的詞語，不可以直接說出答案。</span>
             </button>
-            <button className={mode === "action" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("action")}>
+            <button disabled={!room.is_host} className={mode === "action" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("action")}>
               <strong>動作臥底</strong><span>不能說話，用肢體動作表演自己的詞語。</span>
             </button>
           </div>
