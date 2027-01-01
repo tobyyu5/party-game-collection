@@ -3,6 +3,7 @@
 import GameHowTo from "@/components/game-how-to";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import RoomInviteActions from "@/components/room-invite-actions";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Player = { id: string; name: string; is_host: boolean; is_ready: boolean };
@@ -35,6 +36,11 @@ function recommended(count: number, includeBlank = false): [number, number, numb
 const roleLabels = { civilian: "平民", undercover: "臥底", blank: "白板" };
 
 export default function UndercoverGame() {
+  useEffect(() => {
+    const invitedCode = new URLSearchParams(window.location.search).get("room");
+    if (invitedCode) setJoinCode(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6));
+  }, []);
+
   const [stage, setStage] = useState<"setup" | "room">("setup");
   const [name, setName] = useState("");
   const [roomCode, setRoomCode] = useState("");
@@ -261,7 +267,7 @@ export default function UndercoverGame() {
           {stage === "room" && room && <>
             <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "reveal" ? "確認個人身分" : room.phase === "expression" ? "描述／表演階段" : room.phase === "vote" ? "投票階段" : room.phase === "tie_vote" ? "平票加賽" : room.phase === "round_complete" ? "本輪結算" : room.phase === "finished" ? "遊戲結束" : "本輪表演完成"} · ROUND {room.round_number}</div>
             <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "reveal" ? "只看自己的身分。" : room.phase === "expression" ? "輪到玩家出場。" : room.phase === "vote" ? "請投下你的一票。" : room.phase === "tie_vote" ? "最高票平手，再投一次。" : room.phase === "round_complete" ? "本輪投票已結束。" : room.phase === "finished" ? "勝負已揭曉。" : "所有人都完成了。"}</h2>
-            <div className="room-code"><small>ROOM CODE</small><strong>{room.room_code}</strong><span>分享給朋友加入</span></div>
+            <RoomInviteActions roomCode={room.room_code} onNotice={setNotice} />
             {room.phase === "setup" && <section className="how-to-panel">
               <h2>選擇本局玩法</h2>
               <div className="undercover-mode-grid">
