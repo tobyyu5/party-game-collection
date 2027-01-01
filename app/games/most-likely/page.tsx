@@ -300,6 +300,24 @@ export default function MostLikelyGame() {
     }
   }
 
+  async function kickPlayer(targetPlayerId: string, targetName: string) {
+    if (!room?.is_host || !roomCode || !playerId || busy) return;
+    if (!window.confirm(`確定要將「${targetName}」移出房間嗎？`)) return;
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabase().rpc("kick_party_game_player", {
+        p_room_code: roomCode, p_game_slug: "most-likely",
+        p_host_player_id: playerId, p_target_player_id: targetPlayerId,
+      });
+      if (error) throw error;
+      if (data !== true) throw new Error("移除玩家失敗，請重新整理房間名單。");
+      await refresh(roomCode, playerId);
+      setNotice("已將玩家移出房間。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "移除玩家失敗，請重試。");
+    } finally { setBusy(false); }
+  }
+
   async function leaveRoom() {
     if (!roomCode || !playerId) return;
     setBusy(true);
@@ -374,7 +392,7 @@ export default function MostLikelyGame() {
             <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "vote" ? "選出你心中的人。" : "投票結果揭曉。"}</h2>
             <div className="room-code"><small>ROOM CODE</small><strong>{room.room_code}</strong><span>分享給朋友加入</span></div>
             <div className="player-heading"><strong>玩家名單</strong><span>{room.players.length} / {room.max_players} 人</span></div>
-            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}</div>)}</div>
+            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.is_host && !p.is_host && <button type="button" className="game-text-button" disabled={busy} onClick={() => void kickPlayer(p.id, p.name)}>移除</button>}</div>)}</div>
             <button className="game-secondary" disabled={busy} onClick={() => void leaveRoom()}>離開房間</button>
             {room.phase === "setup" && room.is_host && <button className="game-primary" disabled={busy || room.players.length < 2} onClick={() => runAction("start_party_game", {}, "遊戲開始！")}>開始遊戲 <span>↗</span></button>}
             {room.phase === "setup" && !room.is_host && <p>等待房主開始遊戲…</p>}
