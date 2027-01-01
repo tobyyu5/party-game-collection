@@ -82,6 +82,7 @@ interface RoomEnv {
 export class RoomDurableObject extends DurableObject<RoomEnv> {
   private room: RoomState | null = null;
   private readonly ready: Promise<void>;
+  private queue: Promise<void> = Promise.resolve();
 
   constructor(ctx: DurableObjectState, env: RoomEnv) {
     super(ctx, env);
@@ -102,17 +103,19 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
       try { payload = await request.json() as typeof payload; }
       catch { return fail("Invalid JSON request.", 400); }
       if (typeof payload.name !== "string") return fail("RPC name is required.", 400);
-      try {
-        const before = this.room ? JSON.stringify(this.room) : null;
-        const data = await this.dispatch(payload.name, objectValue(payload.args), text(payload.roomCode));
-        const after = this.room ? JSON.stringify(this.room) : null;
-        if (after !== before) await this.persistAndBroadcast();
-        return success(data);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Room operation failed.";
-        const status = message === "Room code already exists." ? 409 : 400;
-        return fail(message, status);
-      }
+      return this.withLock(async () => {
+        try {
+          const before = this.room ? JSON.stringify(this.room) : null;
+          const data = await this.dispatch(payload.name as string, objectValue(payload.args), text(payload.roomCode));
+          const after = this.room ? JSON.stringify(this.room) : null;
+          if (after !== before) await this.persistAndBroadcast();
+          return success(data);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Room operation failed.";
+          const status = message === "Room code already exists." ? 409 : 400;
+          return fail(message, status);
+        }
+      });
     }
     if (url.pathname === "/ws" && request.headers.get("Upgrade") === "websocket") {
       const pair = new WebSocketPair();
@@ -126,48 +129,63 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
   }
 
   async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    const attachment = socket.deserializeAttachment() as { playerId?: string | null } | null;
-    if (!attachment?.playerId) {
-      try {
-        const payload = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message)) as { type?: string; player_id?: string };
-        const playerId = text(payload.player_id);
-        if (payload.type !== "auth" || !this.room || !this.isActive() || !this.findPlayer(playerId)) {
-          socket.close(1008, "Player access denied.");
-          return;
+    await this.ready;
+    await this.withLock(async () => {
+      const attachment = socket.deserializeAttachment() as { playerId?: string | null } | null;
+      if (!attachment?.playerId) {
+        try {
+          const payload = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message)) as { type?: string; player_id?: string };
+          const playerId = text(payload.player_id);
+          if (payload.type !== "auth" || !this.room || !this.isActive() || !this.findPlayer(playerId)) {
+            socket.close(1008, "Player access denied.");
+            return;
+          }
+          socket.serializeAttachment({ playerId });
+          socket.send(JSON.stringify({ type: "snapshot", data: this.snapshotFor(playerId) }));
+        } catch {
+          socket.close(1008, "Invalid authentication message.");
         }
-        socket.serializeAttachment({ playerId });
-        socket.send(JSON.stringify({ type: "snapshot", data: this.snapshotFor(playerId) }));
-      } catch {
-        socket.close(1008, "Invalid authentication message.");
+        return;
       }
-      return;
-    }
-    // Clients cannot mutate room state through raw WebSocket messages. All writes use validated RPCs.
+      // Clients cannot mutate room state through raw WebSocket messages. All writes use validated RPCs.
+    });
   }
 
   async webSocketClose(socket: WebSocket): Promise<void> {
-    try {
-      const attachment = socket.deserializeAttachment() as { playerId?: string } | null;
-      if (attachment?.playerId) {
-        const player = this.findPlayer(attachment.playerId);
-        if (player) {
-          player.is_connected = false;
-          player.last_seen_at = nowIso();
-          await this.save();
-          this.broadcastEvent("lobby_update", { players_changed: true });
+    await this.ready;
+    await this.withLock(async () => {
+      try {
+        const attachment = socket.deserializeAttachment() as { playerId?: string } | null;
+        if (attachment?.playerId) {
+          const player = this.findPlayer(attachment.playerId);
+          if (player) {
+            player.is_connected = false;
+            player.last_seen_at = nowIso();
+            await this.save();
+            this.broadcastEvent("lobby_update", { players_changed: true });
+          }
         }
+      } catch {
+        // A closed or malformed socket must not corrupt the room record.
       }
-    } catch {
-      // A closed or malformed socket must not corrupt the room record.
-    }
+    });
   }
 
   async alarm(): Promise<void> {
-    if (!this.room) return;
-    this.room.room.status = "ended";
-    this.broadcast({ type: "room_ended", reason: "expired" });
-    this.room = null;
-    await this.ctx.storage.deleteAll();
+    await this.ready;
+    await this.withLock(async () => {
+      if (!this.room) return;
+      this.room.room.status = "ended";
+      this.broadcast({ type: "room_ended", reason: "expired" });
+      this.room = null;
+      await this.ctx.storage.deleteAll();
+    });
+  }
+
+  private withLock<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task, task);
+    this.queue = result.then(() => undefined, () => undefined);
+    return result;
   }
 
   private async dispatch(name: string, args: JsonObject, roomCode: string): Promise<unknown> {
