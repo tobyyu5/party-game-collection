@@ -17,7 +17,7 @@ function makeRoomCode(length: number): string {
 function corsHeaders(request: Request, env: Env): Headers {
   const origin = request.headers.get("Origin") ?? "";
   const allowed = new Set([
-    env.APP_ORIGIN ?? "",
+  const isPagesPreview = /^https:\/\/[a-z0-9-]*party-game-collection[a-z0-9-]*\.pages\.dev$/i.test(origin);
     ...(env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).filter(Boolean),
     "http://localhost:3000",
     "http://127.0.0.1:3000",
@@ -45,7 +45,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     if (url.pathname === "/health") return jsonResponse(request, env, { ok: true, service: "party-game-api", version: "0.1.0" });
-    const wsMatch = url.pathname.match(/^\\/api\\/rooms\\/([A-Z0-9]{6}|[A-Z0-9]{8})\\/ws$/);
+    const wsMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6}|[A-Z0-9]{8})\/ws$/);
     if (wsMatch && request.method === "GET" && request.headers.get("Upgrade") === "websocket") {
       const code = wsMatch[1];
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
