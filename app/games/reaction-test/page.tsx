@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import RoomInviteActions from "@/components/room-invite-actions";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -62,6 +63,11 @@ function buildSignal(mode: ModeId, questionIndex = 0): Signal {
 }
 
 export default function ReactionTestGame() {
+  useEffect(() => {
+    const invitedCode = new URLSearchParams(window.location.search).get("room");
+    if (invitedCode) setSyncRoomInput(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8));
+  }, []);
+
   const [stage, setStage] = useState<Stage>("welcome");
   const [syncName, setSyncName] = useState("");
   const [syncRoomInput, setSyncRoomInput] = useState("");
@@ -461,7 +467,8 @@ export default function ReactionTestGame() {
 
         {stage === "syncLobby" && <div className="game-panel">
           <div className="step-label">PHONE SYNC — LOBBY</div>
-          <div className="sync-room-code"><small>ROOM CODE</small><strong>{syncRoomCode}</strong><span>{syncConnected ? "連線已建立" : "正在連線…"}</span></div>
+          <RoomInviteActions roomCode={syncRoomCode} onNotice={setSyncError} />
+          <div className="sync-room-code"><span>{syncConnected ? "連線已建立" : "正在連線…"}</span></div>
           <h2>{syncIsHost ? "等待玩家加入" : "已成功加入房間"}</h2>
           <p>請所有玩家確認自己的暱稱出現在名單中。最多 20 人參賽。</p>
           <div className="sync-player-list">{syncPlayers.map((p, i) => <div className="sync-player" key={p.id}><span>{String(i + 1).padStart(2, "0")}　{p.name}</span>{p.is_host && <b>HOST</b>}</div>)}</div>
