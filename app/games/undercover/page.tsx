@@ -218,10 +218,21 @@ export default function UndercoverGame() {
     } finally { setBusy(false); }
   }
 
-  function leaveRoom() {
-    window.localStorage.removeItem("undercover-player-session");
-    setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
-    setNotice("已清除這台裝置的房間記錄。原房間不會被刪除。");
+  async function leaveRoom() {
+    if (!roomCode || !playerId) return;
+    setBusy(true);
+    try {
+      const { data, error } = await getSupabase().rpc("leave_party_game_room", {
+        p_room_code: roomCode, p_game_slug: "undercover", p_player_id: playerId,
+      });
+      if (error) throw error;
+      if (data !== true) throw new Error("房間已結束或離房操作未獲伺服器確認。");
+      window.localStorage.removeItem("undercover-player-session");
+      setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
+      setNotice("已離開房間。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "離開房間失敗，請重試。");
+    } finally { setBusy(false); }
   }
 
   return (
@@ -364,7 +375,7 @@ export default function UndercoverGame() {
               {room.is_host && <button className="game-primary" disabled={busy} onClick={beginVote}>開啟投票 <span>↗</span></button>}
               {!room.is_host && <p>等待主持人開啟投票……</p>}
             </>}
-            <div className="undercover-room-actions"><button className="game-text-button" onClick={leaveRoom}>清除這台裝置的房間記錄</button></div>
+            <div className="undercover-room-actions"><button className="game-text-button" onClick={() => void leaveRoom()} disabled={busy}>離開房間</button></div>
           </>}
           <div className="game-notice">{notice}</div>
         </div>
