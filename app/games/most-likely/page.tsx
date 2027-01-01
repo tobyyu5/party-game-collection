@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import RoomInviteActions from "@/components/room-invite-actions";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Player = { id: string; name: string; is_host: boolean };
@@ -153,6 +154,11 @@ function getSupabase() {
 }
 
 export default function MostLikelyGame() {
+  useEffect(() => {
+    const invitedCode = new URLSearchParams(window.location.search).get("room");
+    if (invitedCode) setJoinCode(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6));
+  }, []);
+
   const [stage, setStage] = useState<"setup" | "room">("setup");
   const [host, setHost] = useState("");
   const [roomCode, setRoomCode] = useState("");
@@ -290,7 +296,7 @@ export default function MostLikelyGame() {
           {stage === "room" && room && <>
             <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "vote" ? "匿名投票" : "本題結果"} · ROUND {room.round_number}</div>
             <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "vote" ? "選出你心中的人。" : "投票結果揭曉。"}</h2>
-            <div className="room-code"><small>ROOM CODE</small><strong>{room.room_code}</strong><span>分享給朋友加入</span></div>
+            <RoomInviteActions roomCode={room.room_code} onNotice={setNotice} />
             <div className="player-heading"><strong>玩家名單</strong><span>{room.players.length} / {room.max_players} 人</span></div>
             <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}</div>)}</div>
             {room.phase === "setup" && room.is_host && <button className="game-primary" disabled={busy || room.players.length < 2} onClick={() => runAction("start_party_game", {}, "遊戲開始！")}>開始遊戲 <span>↗</span></button>}
