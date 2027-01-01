@@ -97,6 +97,77 @@ describe("RoomDurableObject shared room lifecycle", () => {
     expect((snapshot.body.data as { state: { question_deck: string } }).state.question_deck).toBe("spicy");
   });
 
+
+  it("keeps private game state scoped to each player and redacts Whodunit runoff data", async () => {
+    const room = makeRoomObject();
+    const created = await rpc(room, "create_party_room", {
+      p_game_slug: "whodunit",
+      p_display_name: "Host",
+      p_max_players: 4,
+    });
+    const host = created.body.data as { player_id: string };
+    const joined = await rpc(room, "join_party_room", {
+      p_room_code: "ABC234",
+      p_display_name: "Guest",
+    });
+    const guest = joined.body.data as { player_id: string };
+
+    const initialized = await rpc(room, "set_party_game_private_states", {
+      p_room_code: "ABC234",
+      p_game_slug: "whodunit",
+      p_player_id: host.player_id,
+      p_private_states: {
+        [host.player_id]: { role: "host-secret", vote: "guest" },
+        [guest.player_id]: { role: "guest-secret", vote: "host", runoffVote: "host" },
+      },
+    });
+    expect(initialized.body.data).toBe(2);
+
+    const guestPrivate = await rpc(room, "get_party_game_session", {
+      p_room_code: "ABC234",
+      p_game_slug: "whodunit",
+      p_player_id: guest.player_id,
+    });
+    const guestData = guestPrivate.body.data as { private_states: Record<string, Record<string, unknown>> };
+    expect(Object.keys(guestData.private_states)).toEqual([guest.player_id]);
+    expect(guestData.private_states[guest.player_id].role).toBe("guest-secret");
+
+    const hostAdvanced = await rpc(room, "save_party_game_session", {
+      p_room_code: "ABC234",
+      p_game_slug: "whodunit",
+      p_player_id: host.player_id,
+      p_phase: "runoff",
+      p_round_number: 1,
+      p_state: { runoffCandidates: [0] },
+      p_private_state: { role: "host-secret", vote: "guest" },
+      p_expected_revision: 0,
+    });
+    expect(hostAdvanced.status).toBe(200);
+
+    const runoff = await rpc(room, "get_party_game_session", {
+      p_room_code: "ABC234",
+      p_game_slug: "whodunit",
+      p_player_id: guest.player_id,
+    });
+    const runoffData = runoff.body.data as { private_states: Record<string, Record<string, unknown>> };
+    expect(runoffData.private_states[guest.player_id].vote).toBe("host");
+    expect(runoffData.private_states[guest.player_id].runoffVote).toBe("host");
+    expect(runoffData.private_states[guest.player_id].role).toBeUndefined();
+
+    const stale = await rpc(room, "save_party_game_session", {
+      p_room_code: "ABC234",
+      p_game_slug: "whodunit",
+      p_player_id: guest.player_id,
+      p_phase: "question",
+      p_round_number: 1,
+      p_state: {},
+      p_private_state: {},
+      p_expected_revision: 0,
+    });
+    expect(stale.status).toBe(400);
+    expect(stale.body.error?.message).toContain("changed");
+  });
+
   it("rejects non-members and preserves the room when the host disconnects", async () => {
     const room = makeRoomObject();
     const created = await rpc(room, "create_party_room", {
