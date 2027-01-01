@@ -3,9 +3,8 @@
 import GameHowTo from "@/components/game-how-to";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
-import RoomPlayerList from "@/components/room-player-list";
+import RoomLobbyPanel from "@/components/room-lobby-panel";
 import { clearRoomInviteParam } from "@/lib/room-invite";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -278,10 +277,15 @@ export default function UndercoverGame() {
 
         <div className={stage === "setup" ? "room-entry-shell" : "game-panel"}>
           {stage === "setup" && <RoomEntryPanel name={name} onNameChange={setName} roomCode={joinCode} onRoomCodeChange={setJoinCode} roomCodeLength={6} busy={busy} onCreate={() => void enterRoom("create")} onJoin={() => void enterRoom("join")} notice={notice} description="先建立房間或輸入朋友分享的邀請代碼；玩法、總人數及角色配置會在房間內由房主設定。" />}
-          {stage === "room" && room && <>
-            <div className="step-label">02 — {room.phase === "setup" ? "等待玩家加入" : room.phase === "reveal" ? "確認個人身分" : room.phase === "expression" ? "描述／表演階段" : room.phase === "vote" ? "投票階段" : room.phase === "tie_vote" ? "平票加賽" : room.phase === "round_complete" ? "本輪結算" : room.phase === "finished" ? "遊戲結束" : "本輪表演完成"} · ROUND {room.round_number}</div>
-            <h2>{room.phase === "setup" ? "房間準備好了。" : room.phase === "reveal" ? "只看自己的身分。" : room.phase === "expression" ? "輪到玩家出場。" : room.phase === "vote" ? "請投下你的一票。" : room.phase === "tie_vote" ? "最高票平手，再投一次。" : room.phase === "round_complete" ? "本輪投票已結束。" : room.phase === "finished" ? "勝負已揭曉。" : "所有人都完成了。"}</h2>
-            <RoomInviteActions roomCode={room.room_code} onNotice={setNotice} />
+          {stage === "room" && room && <RoomLobbyPanel
+            roomCode={room.room_code}
+            players={room.players.map(p => ({ id: p.id, name: p.name, isHost: p.is_host, isConnected: p.is_connected, meta: room.phase === "reveal" && p.is_ready ? "已確認" : undefined }))}
+            maxPlayers={room.max_players}
+            isHost={room.is_host}
+            status={room.phase === "setup" ? "等待玩家加入與房主設定" : room.phase === "reveal" ? "確認個人身分" : room.phase === "expression" ? "描述／表演階段" : room.phase === "vote" ? "投票階段" : room.phase === "tie_vote" ? "平票加賽" : room.phase === "round_complete" ? "本輪結算" : room.phase === "finished" ? "遊戲結束" : "本輪表演完成"}
+            notice={notice}
+            onNotice={setNotice}
+          />
             {room.phase === "setup" && <section className="how-to-panel">
               <h2>選擇本局玩法</h2>
               <div className="undercover-mode-grid">
@@ -289,8 +293,6 @@ export default function UndercoverGame() {
                 <button className={mode === "action" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("action")}><strong>動作臥底</strong><span>不能說話，用肢體動作表演自己的詞語。</span></button>
               </div>
             </section>}
-            <RoomPlayerList players={room.players.map(p => ({ id: p.id, name: p.name, isHost: p.is_host, isConnected: p.is_connected, meta: room.phase === "reveal" && p.is_ready ? "已確認" : undefined }))} maxPlayers={room.max_players} />
-
             {room.phase === "setup" && <>
               {room.is_host ? <>
                 <div className="undercover-config">
@@ -385,7 +387,7 @@ export default function UndercoverGame() {
               {!room.is_host && <p>等待主持人開啟投票……</p>}
             </>}
             <div className="undercover-room-actions"><button className="game-text-button" onClick={leaveRoom}>清除這台裝置的房間記錄</button></div>
-          </>}
+          </RoomLobbyPanel>}
           <div className="game-notice">{notice}</div>
         </div>
         <p className="rules-note">平民、臥底與白板由主持人配置；每位玩家只會讀取自己的身分與詞語。</p>
