@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import RoomEntryPanel from "@/components/room-entry-panel";
 import RoomLobbyPanel from "@/components/room-lobby-panel";
 import { clearRoomInviteParam } from "@/lib/room-invite";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getGameApiClient } from "@/lib/game-api/client";
 
 type Player = { id: string; name: string; is_host: boolean; is_ready: boolean; is_connected?: boolean };
 type UndercoverRoom = {
@@ -21,14 +21,6 @@ type UndercoverRoom = {
     eliminated_ids: string[]; result: { status?: string; player_id?: string; reason?: string } | null };
 };
 
-let supabase: SupabaseClient | null = null;
-function getSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) throw new Error("多人連線設定尚未完成，請稍後再試。");
-  supabase ??= createClient(url, key);
-  return supabase;
-}
 
 function recommended(count: number, includeBlank = false): [number, number, number] {
   const undercover = count <= 6 ? 1 : count <= 9 ? 2 : 3;
@@ -62,16 +54,16 @@ export default function UndercoverGame() {
   const expressionProgress = useMemo(() => room ? Math.min(room.turn_index, room.turn_total) : 0, [room?.turn_index, room?.turn_total]);
 
   const refresh = useCallback(async (code: string, id: string) => {
-    const { data, error } = await getSupabase().rpc("get_undercover_room_state", { p_room_code: code, p_player_id: id });
+    const { data, error } = await getGameApiClient().rpc("get_undercover_room_state", { p_room_code: code, p_player_id: id });
     if (error) throw error;
     const state = data as UndercoverRoom;
     if (state.phase === "finished") {
-      const { data: result, error: resultError } = await getSupabase().rpc("undercover_game_result", { p_room_code: code, p_player_id: id });
+      const { data: result, error: resultError } = await getGameApiClient().rpc("undercover_game_result", { p_room_code: code, p_player_id: id });
       if (resultError) throw resultError;
       state.game_result = result;
     }
     if (["vote", "tie_vote", "round_complete"].includes(state.phase)) {
-      const { data: voteData, error: voteError } = await getSupabase().rpc("undercover_vote_state", { p_room_code: code, p_player_id: id });
+      const { data: voteData, error: voteError } = await getGameApiClient().rpc("undercover_vote_state", { p_room_code: code, p_player_id: id });
       if (voteError) throw voteError;
       state.vote_data = voteData;
     }
@@ -100,16 +92,16 @@ export default function UndercoverGame() {
     let active = true;
     const poll = async () => {
       try {
-        const { data, error } = await getSupabase().rpc("get_undercover_room_state", { p_room_code: roomCode, p_player_id: playerId });
+        const { data, error } = await getGameApiClient().rpc("get_undercover_room_state", { p_room_code: roomCode, p_player_id: playerId });
         if (error) throw error;
         const state = data as UndercoverRoom;
         if (state.phase === "finished") {
-          const { data: result, error: resultError } = await getSupabase().rpc("undercover_game_result", { p_room_code: roomCode, p_player_id: playerId });
+          const { data: result, error: resultError } = await getGameApiClient().rpc("undercover_game_result", { p_room_code: roomCode, p_player_id: playerId });
           if (resultError) throw resultError;
           state.game_result = result;
         }
         if (["vote", "tie_vote", "round_complete"].includes(state.phase)) {
-          const { data: voteData, error: voteError } = await getSupabase().rpc("undercover_vote_state", { p_room_code: roomCode, p_player_id: playerId });
+          const { data: voteData, error: voteError } = await getGameApiClient().rpc("undercover_vote_state", { p_room_code: roomCode, p_player_id: playerId });
           if (voteError) throw voteError;
           state.vote_data = voteData;
         }
@@ -137,7 +129,7 @@ export default function UndercoverGame() {
     if (kind === "join" && joinCode.trim().length !== 6) return setNotice("請輸入六位數房間代碼。");
     setBusy(true);
     try {
-      const { data, error } = await getSupabase().rpc(
+      const { data, error } = await getGameApiClient().rpc(
         kind === "create" ? "create_party_room" : "join_party_room",
         kind === "create"
           ? { p_game_slug: "undercover", p_display_name: displayName, p_max_players: 12 }
@@ -161,7 +153,7 @@ export default function UndercoverGame() {
     if (totalRoles !== setupTotal) return setNotice("角色總數必須與本局預計人數一致。");
     setBusy(true);
     try {
-      const { error } = await getSupabase().rpc("configure_undercover_room", {
+      const { error } = await getGameApiClient().rpc("configure_undercover_room", {
         p_room_code: roomCode, p_player_id: playerId, p_mode: mode,
         p_civilians: roleCounts[0], p_undercover: roleCounts[1], p_blank: roleCounts[2],
       });
@@ -180,12 +172,12 @@ export default function UndercoverGame() {
     if (roleCounts[0] < 1) return setNotice("至少需要一位平民。");
     setBusy(true);
     try {
-      const { error: configError } = await getSupabase().rpc("configure_undercover_room", {
+      const { error: configError } = await getGameApiClient().rpc("configure_undercover_room", {
         p_room_code: roomCode, p_player_id: playerId, p_mode: mode,
         p_civilians: roleCounts[0], p_undercover: roleCounts[1], p_blank: roleCounts[2],
       });
       if (configError) throw configError;
-      const { error: startError } = await getSupabase().rpc("start_undercover_game", { p_room_code: roomCode, p_player_id: playerId });
+      const { error: startError } = await getGameApiClient().rpc("start_undercover_game", { p_room_code: roomCode, p_player_id: playerId });
       if (startError) throw startError;
       await refresh(roomCode, playerId);
       setNotice("身分已分配。請各自查看自己的畫面，記住身分後再確認。");
@@ -198,7 +190,7 @@ export default function UndercoverGame() {
     if (!roomCode || !playerId) return;
     setBusy(true);
     try {
-      const { error } = await getSupabase().rpc("undercover_submit_vote", {
+      const { error } = await getGameApiClient().rpc("undercover_submit_vote", {
         p_room_code: roomCode, p_player_id: playerId, p_target_id: targetId,
       });
       if (error) throw error;
@@ -213,7 +205,7 @@ export default function UndercoverGame() {
     if (!roomCode || !playerId) return;
     setBusy(true);
     try {
-      const { error } = await getSupabase().rpc("undercover_begin_vote", { p_room_code: roomCode, p_player_id: playerId });
+      const { error } = await getGameApiClient().rpc("undercover_begin_vote", { p_room_code: roomCode, p_player_id: playerId });
       if (error) throw error;
       await refresh(roomCode, playerId);
       setNotice("投票階段開始，請每位玩家選出一位懷疑對象。");
@@ -226,7 +218,7 @@ export default function UndercoverGame() {
     if (!roomCode || !playerId) return;
     setBusy(true);
     try {
-      const { error } = await getSupabase().rpc("undercover_start_next_round", { p_room_code: roomCode, p_player_id: playerId });
+      const { error } = await getGameApiClient().rpc("undercover_start_next_round", { p_room_code: roomCode, p_player_id: playerId });
       if (error) throw error;
       await refresh(roomCode, playerId);
       setNotice("下一輪開始，請依序描述或表演。");
@@ -239,7 +231,7 @@ export default function UndercoverGame() {
     if (!roomCode || !playerId) return;
     setBusy(true);
     try {
-      const { error } = await getSupabase().rpc(fn, { p_room_code: roomCode, p_player_id: playerId });
+      const { error } = await getGameApiClient().rpc(fn, { p_room_code: roomCode, p_player_id: playerId });
       if (error) throw error;
       await refresh(roomCode, playerId); setNotice(success);
     } catch (error) {
