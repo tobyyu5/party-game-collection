@@ -63,11 +63,6 @@ function buildSignal(mode: ModeId, questionIndex = 0): Signal {
 }
 
 export default function ReactionTestGame() {
-  useEffect(() => {
-    const invitedCode = new URLSearchParams(window.location.search).get("room");
-    if (invitedCode) setSyncRoomInput(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8));
-  }, []);
-
   const [stage, setStage] = useState<Stage>("welcome");
   const [syncName, setSyncName] = useState("");
   const [syncRoomInput, setSyncRoomInput] = useState("");
@@ -96,6 +91,12 @@ export default function ReactionTestGame() {
   const [totalErrors, setTotalErrors] = useState<Record<string, number>>({});
   const [soundOn, setSoundOn] = useState(true);
   const [countdown, setCountdown] = useState(3);
+  useEffect(() => {
+    const invitedCode = new URLSearchParams(window.location.search).get("room");
+    if (invitedCode) setSyncRoomInput(invitedCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8));
+  }, []);
+
+
   const audioRef = useRef<AudioContext | null>(null);
   const mode = MODES[modeIndex];
   const stageRef = useRef(stage);
