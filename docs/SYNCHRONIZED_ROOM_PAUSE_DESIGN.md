@@ -109,3 +109,50 @@ The current live definitions reveal a race-control gap that must be addressed in
 - Shared `save_party_game_session` already locks the generic room row before the session; `set_party_game_private_states` and `start_party_game` must be checked and brought into the same room-first ordering.
 
 Consequently, adding a pause column and pause RPC alone would not guarantee the promised race behavior. The migration must update all mutation functions so every operation acquires the same room-row lock first, checks pause state, and only then locks/updates game-specific rows. This is a required correctness gate, not optional optimization.
+
+## Verified live database function audit (read-only)
+
+The live public function catalog was inspected through read-only SQL on 2027-01-01. No database writes were performed.
+
+### Confirmed missing room-first lock and pause guard
+
+The following generic room-family write functions currently do not acquire a `rooms` row lock and have no pause guard:
+
+- `start_party_game(text,uuid)`
+- `submit_party_vote(text,uuid,uuid)`
+- `set_most_likely_deck(text,uuid,text)`
+- `configure_undercover_room(text,uuid,text,integer,integer,integer)`
+- `start_undercover_game(text,uuid)`
+- `undercover_confirm_role(text,uuid)`
+- `undercover_begin_vote(text,uuid)` (locks session only)
+- `undercover_complete_turn(text,uuid)` (locks session only)
+- `undercover_start_next_round(text,uuid)` (locks session only)
+- `undercover_submit_vote(text,uuid,uuid)` (locks session only)
+
+These must be rewritten to lock and validate the generic room row first, then lock session/player rows in a consistent order, then check pause state before mutation.
+
+### Existing room-first locking, but still no pause guard
+
+- Shared: `save_party_game_session`, `set_party_game_private_states`
+- Fate Wheel: `configure_fate_wheel_room`, `reset_fate_wheel_room`, `spin_fate_wheel`
+- Reaction Test: `reaction_test_prepare_mode`, `reaction_test_start_signal`, `reaction_test_submit_response`, `reaction_test_finalize_signal`, `reaction_test_finish_question`
+
+The Fate Wheel and shared functions lock `public.rooms`; Reaction Test functions lock `public.reaction_test_rooms`. Add the pause guard after the room lock and after membership/host validation, before any state mutation. The Reaction Test family needs its own `is_paused` field and dedicated host-authorized pause RPC unless it is migrated to a shared room abstraction.
+
+### Read-side gap
+
+The shared `get_party_game_session` return payload does not currently include pause metadata in its room object. The custom readers `get_undercover_room_state`, `get_fate_wheel_room_state`, and `get_party_room_state` must expose the generic room pause fields. `reaction_test_get_state` must expose the dedicated Reaction Test pause field.
+
+### Migration completeness requirements
+
+1. Include exact current function signatures and preserve all existing validation, response shapes, grants, and side effects.
+2. Add room pause columns and host-only pause RPC(s).
+3. Rewrite every write RPC listed above with room-first lock ordering and pause rejection.
+4. Add paused metadata to all state readers.
+5. Ensure lifecycle operations (leave, kick, cleanup, host end) remain usable while paused.
+6. Check all additional write functions in the full catalog and all frontend RPC call sites, including any dynamic RPC invocation not found by literal search.
+7. Validate function grants and SECURITY DEFINER search_path settings; do not broaden execute access.
+8. Prepare rollback SQL and test direct RPC bypass attempts.
+9. Do not execute this migration against the production project. The next execution stage requires an isolated database branch; stop and obtain explicit cost approval before creating one.
+
+This audit corrects the earlier preliminary list: `submit_party_vote` is the actual Most Likely vote RPC, and several Undercover functions that appeared to lock a row only lock the session, not the room.
