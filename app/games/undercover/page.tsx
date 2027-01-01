@@ -5,7 +5,7 @@ import GameHowTo from "@/components/game-how-to";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-type Player = { id: string; name: string; is_host: boolean; is_ready: boolean };
+type Player = { id: string; name: string; is_host: boolean; is_ready: boolean; lobby_ready: boolean };
 function definitiveUndercoverRoomEnd(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
   return /Undercover room not found or expired\.|Player access denied\./i.test(message);
@@ -265,7 +265,7 @@ export default function UndercoverGame() {
     } finally { setBusy(false); }
   }
 
-  async function kickPlayer(targetPlayerId: string, targetName: string) {
+  async function toggleLobbyReady() {\n    if (!room || !roomCode || !playerId || busy) return;\n    const me = room.players.find(p => p.id === playerId); if (!me) return;\n    setBusy(true);\n    try { const { data, error } = await getSupabase().rpc("set_party_game_player_ready", { p_room_code: roomCode, p_game_slug: "undercover", p_player_id: playerId, p_is_ready: !me.lobby_ready }); if (error) throw error; if (data !== true) throw new Error("準備狀態更新失敗，請重新整理。"); await refresh(roomCode, playerId); }\n    catch (error) { setNotice(error instanceof Error ? error.message : "準備狀態更新失敗。"); } finally { setBusy(false); }\n  }\n\n  async function kickPlayer(targetPlayerId: string, targetName: string) {
     if (!room?.is_host || !roomCode || !playerId || busy) return;
     if (!window.confirm(`確定要將「${targetName}」移出房間嗎？`)) return;
     setBusy(true);
@@ -346,7 +346,7 @@ export default function UndercoverGame() {
               </div>
             </section>}
             <div className="player-heading"><strong>玩家名單</strong><span>{playerCount} / {room.max_players} 人</span></div>
-            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認</small>}{room.is_host && !p.is_host && <button type="button" className="game-text-button" disabled={busy} onClick={() => void kickPlayer(p.id, p.name)}>移除</button>}</div>)}</div>
+            <div className="player-list">{room.players.map(p => <div className="player-chip" key={p.id}><span>{p.name}</span>{p.is_host && <small>房主</small>}{room.phase === "reveal" && p.is_ready && <small>已確認身分</small>}{room.phase === "setup" && <small>{p.lobby_ready ? "已準備" : "尚未準備"}</small>}{room.is_host && !p.is_host && <button type="button" className="game-text-button" disabled={busy} onClick={() => void kickPlayer(p.id, p.name)}>移除</button>}</div>)}</div>
 
             {room.phase === "setup" && <>
               {room.is_host ? <>
