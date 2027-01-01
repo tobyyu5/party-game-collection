@@ -6,6 +6,11 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type ModeId = "color" | "command" | "chaos";
 type Stage = "welcome" | "setup" | "rules" | "ready" | "countdown" | "playing" | "review" | "modeResult" | "final" | "syncSetup" | "syncLobby" | "syncRules" | "syncCountdown" | "syncPlaying" | "syncReview" | "syncModeResult" | "syncFinal";
+function definitiveReactionRoomEnd(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /房間不存在或已過期|玩家驗證失敗/.test(message);
+}
+
 type SyncPlayer = { id: string; name: string; is_host: boolean; total_errors: number };
 type Signal = { label: string; color: string; shape?: string; action: string; noAction?: boolean };
 
@@ -243,8 +248,14 @@ export default function ReactionTestGame() {
         });
         if (error || !active) {
           if (error) {
+            if (definitiveReactionRoomEnd(error)) {
+              window.localStorage.removeItem("reaction-test-session");
+              setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false); setSyncPlayers([]);
+              setSyncConnected(false); setStage("syncSetup");
+              setSyncError("房主已結束房間，已返回遊戲入口。");
+              return;
+            }
             // A transient network failure must not destroy the player's recovery credentials.
-            // Keep the current screen/session and let the six-second poll retry the authoritative RPC.
             setSyncConnected(false);
             setSyncError("連線暫時中斷，正在自動重新連線…");
           }
