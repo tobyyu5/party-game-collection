@@ -46,3 +46,12 @@ Status: frontend integration and SQL draft in progress; no production database c
 - Found and fixed a Most Likely session lifecycle gap: it previously did not persist/restore its room credential, and its leave handler attempted to remove a key that was never written. It now writes `most-likely-player-session` after successful room entry and restores/validates the session on page load; server-confirmed leave clears that same key.
 - Latest CI before the Most Likely persistence fix: runs #305–#308 all succeeded. Run #309 was queued for commit `e22b7e9f72fe9269f2b61e4e0d266305d48bc3a9` at the time of this update.
 - Production database remains unchanged. The catalog checks above were read-only; the SQL remains an unexecuted draft.
+
+## Host-end notification handling
+
+- Added authoritative room-end detection to shared-provider polling and the Undercover, Most Likely, Fate Wheel, and Reaction Test custom polling paths.
+- When the server reader returns its known room-missing/expired or membership-denied response after host deletion, the client clears the matching local session and returns to the game entry with a host-ended message.
+- Transient polling/network failures do not trigger this cleanup path. Reaction Test already retained credentials on transient failures; its poll now separately handles the authoritative room-missing/expired messages.
+- Added UI-HOST / UI-NET / UI-RESTORE cases to the test plan. These are test requirements, not claims of completed multi-device tests.
+- Most Likely now persists the session credential, fixing its previously ineffective leave cleanup and missing reload recovery.
+- Latest CI runs #309 and #310 passed before the host-end polling commits. Runs #311–#314 were in progress at the last check; verify the newest run after the documentation update.
