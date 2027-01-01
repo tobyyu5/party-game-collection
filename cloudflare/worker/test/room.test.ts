@@ -107,6 +107,29 @@ describe("RoomDurableObject shared room lifecycle", () => {
 
 
 
+
+  it("serializes concurrent writes and rejects a stale competing revision", async () => {
+    const room = makeRoomObject();
+    const created = await rpc(room, "create_party_room", { p_game_slug: "know-me", p_display_name: "Host" });
+    const host = created.body.data as { player_id: string };
+    const joined = await rpc(room, "join_party_room", { p_room_code: "ABC234", p_display_name: "Guest" });
+    const guest = joined.body.data as { player_id: string };
+
+    const write = (playerId: string, answer: string) => rpc(room, "save_party_game_session", {
+      p_room_code: "ABC234",
+      p_game_slug: "know-me",
+      p_player_id: playerId,
+      p_expected_revision: 0,
+      p_phase: "question",
+      p_round_number: 1,
+      p_state: { question: "test" },
+      p_private_state: { answer },
+    });
+    const results = await Promise.all([write(host.player_id, "A"), write(guest.player_id, "B")]);
+    expect(results.filter(result => result.status === 200)).toHaveLength(1);
+    expect(results.filter(result => result.status === 400)).toHaveLength(1);
+  });
+
   it("authenticates WebSockets before sending snapshots or room broadcasts", async () => {
     class FakeSocket {
       attachment: { playerId?: string | null } | null = { playerId: null };
