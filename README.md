@@ -1,27 +1,31 @@
 # Party Game Collection
 
-A mobile-first collection of multiplayer party games, designed to be easy to join, play together, maintain, and migrate.
+A mobile-first collection of party games designed for friends gathered in person, with synchronized multiplayer rooms where the game format requires them.
 
 ## Product principles
 
-- Mobile-first experience with simple, readable controls.
-- Multiplayer rooms with synchronized state.
-- Persistent data where the game requires it.
-- Maintainable source code with clear documentation.
-- Source code remains backed up in GitHub and portable to another host.
-- Each game may define its own rules; shared platform behavior should not silently override game-specific rules.
+- Traditional Chinese first, with English as a secondary language.
+- Mobile-first controls and responsive layouts.
+- Multiplayer rooms with authoritative server-side state.
+- Keep game-specific rules separate from shared room infrastructure.
+- Preserve the standalone TIME BOMB Party implementation as a separate legacy game.
+- Keep the code portable and avoid unnecessary vendor lock-in.
 
-## Planned technology
+## Technology direction
 
-- Next.js for the web application
-- Vercel for deployment
-- Supabase for database and realtime capabilities
-- GitHub as the source-of-truth repository
+- Next.js 15 / React 19 for the web application.
+- Cloudflare Pages for the target static frontend.
+- Cloudflare Workers + SQLite-backed Durable Objects for multiplayer room APIs and state.
+- WebSocket for live room updates.
+- D1 only for persistent content/catalogue data if needed.
+- GitHub as the source of truth.
+
+The current live site still uses Vercel and Supabase while the isolated Cloudflare migration is in progress. Do not infer that the Cloudflare migration is deployed or release-ready from a passing build.
 
 ## Project status
 
-The repository foundation and project documentation are the first milestone. Game selection and implementation are tracked in [docs/GAME_BACKLOG.md](docs/GAME_BACKLOG.md).
+Game specifications and the project handoff are tracked in `docs/GAME_BACKLOG.md` and `docs/PROJECT_CONTROL.md`. The migration status, safety boundaries and release gates are in `docs/CLOUDFLARE_MIGRATION_ARCHITECTURE.md`.
 
 ## Development
 
-The application scaffold and exact commands will be documented here when the initial app is committed. Do not assume an application is deployed until a live deployment URL has been verified.
+Install dependencies with `npm install`, then run `npm run dev`. Use `npm run build` and `npm run lint` for the app checks. Worker code and tests live in `cloudflare/worker` and use that package's own scripts.
