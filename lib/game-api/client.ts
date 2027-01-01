@@ -26,15 +26,15 @@ export class GameApiChannel {
     }
     const endpoint = new URL(`/api/rooms/${encodeURIComponent(roomCode)}/ws`, base);
     endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
-    endpoint.searchParams.set("player_id", this.playerId);
     try {
       this.socket = new WebSocket(endpoint.toString());
-      this.socket.onopen = () => this.statusCallback?.("SUBSCRIBED");
+      this.socket.onopen = () => this.socket?.send(JSON.stringify({ type: "auth", player_id: this.playerId }));
       this.socket.onclose = () => this.statusCallback?.("CLOSED");
       this.socket.onerror = () => this.statusCallback?.("CHANNEL_ERROR");
       this.socket.onmessage = event => {
         try {
           const message = JSON.parse(String(event.data)) as { type?: string; event?: string; payload?: unknown };
+          if (message.type === "snapshot") this.statusCallback?.("SUBSCRIBED");
           if (message.type === "broadcast" && message.event) {
             for (const handler of this.handlers) if (handler.event === message.event) handler.callback({ payload: message.payload });
           } else if ((message.type === "room_update" || message.type === "snapshot") && this.handlers[0]) {
