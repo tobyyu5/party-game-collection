@@ -389,3 +389,114 @@ $function$;
 
 revoke all on function public.reset_party_game_readiness(text,text,uuid) from public;
 grant execute on function public.reset_party_game_readiness(text,text,uuid) to anon, authenticated;
+
+
+-- 7) Reaction Test has a dedicated room/player schema; keep its readiness
+-- independent from public.room_players and from gameplay response state.
+alter table public.reaction_test_players
+  add column if not exists is_ready boolean not null default true;
+
+create or replace function public.reaction_test_set_ready(
+  p_room_code text,
+  p_player_id uuid,
+  p_is_ready boolean
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room_id uuid;
+begin
+  select r.id into v_room_id
+  from public.reaction_test_rooms r
+  join public.reaction_test_players me on me.room_id = r.id
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+    and r.status = 'lobby'
+    and r.expires_at > pg_catalog.now()
+    and me.id = p_player_id
+  for update of r;
+
+  if not found then return false; end if;
+
+  update public.reaction_test_players
+  set is_ready = p_is_ready
+  where room_id = v_room_id and id = p_player_id;
+
+  return found;
+end;
+$function$;
+
+create or replace function public.reaction_test_get_readiness(
+  p_room_code text,
+  p_player_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room_id uuid;
+  v_players jsonb;
+begin
+  select r.id into v_room_id
+  from public.reaction_test_rooms r
+  join public.reaction_test_players me on me.room_id = r.id
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+    and r.expires_at > pg_catalog.now()
+    and me.id = p_player_id;
+
+  if not found then raise exception '房間不存在或已過期'; end if;
+
+  select coalesce(
+    pg_catalog.jsonb_agg(
+      pg_catalog.jsonb_build_object('id', p.id, 'is_ready', p.is_ready)
+      order by p.joined_at, p.id
+    ), '[]'::jsonb
+  ) into v_players
+  from public.reaction_test_players p
+  where p.room_id = v_room_id;
+
+  return pg_catalog.jsonb_build_object('players', v_players);
+end;
+$function$;
+
+create or replace function public.reaction_test_reset_readiness(
+  p_room_code text,
+  p_host_player_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_room_id uuid;
+begin
+  select r.id into v_room_id
+  from public.reaction_test_rooms r
+  join public.reaction_test_players host_player on host_player.room_id = r.id
+  where r.code = pg_catalog.upper(pg_catalog.btrim(p_room_code))
+    and r.expires_at > pg_catalog.now()
+    and host_player.id = p_host_player_id
+    and host_player.is_host
+  for update of r;
+
+  if not found then return false; end if;
+
+  update public.reaction_test_players
+  set is_ready = true
+  where room_id = v_room_id;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.reaction_test_set_ready(text,uuid,boolean) from public;
+grant execute on function public.reaction_test_set_ready(text,uuid,boolean) to anon;
+revoke all on function public.reaction_test_get_readiness(text,uuid) from public;
+grant execute on function public.reaction_test_get_readiness(text,uuid) to anon;
+revoke all on function public.reaction_test_reset_readiness(text,uuid) from public;
+grant execute on function public.reaction_test_reset_readiness(text,uuid) to anon;
