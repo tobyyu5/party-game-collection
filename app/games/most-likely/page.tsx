@@ -332,7 +332,7 @@ export default function MostLikelyGame() {
         <h1>誰最有可能？</h1>
         <p className="game-intro">丟出一個問題，選出你心中最符合的那個人。</p>
         <section className="how-to-panel"><h2>遊戲怎麼玩？</h2><p>每回合會出現一個「誰最有可能……？」的題目，所有玩家各自選出一位最符合的人。投票期間彼此看不到選擇，房主公布結果後，就能一起看誰拿到最多票。</p><div className="how-to-grid"><div><strong>👥 遊玩人數</strong><span>2–20 人；建議 4–8 人</span></div><div><strong>🗳️ 遊戲方式</strong><span>每人每題投 1 票，可投給自己</span></div><div><strong>🏁 回合結算</strong><span>最高票者成為本題主角；同票並列</span></div><div><strong>🎮 遊戲流程</strong><span>加入房間 → 看題目 → 匿名投票 → 公布結果 → 下一題</span></div></div></section>
-        <div className={stage === "setup" ? "room-entry-shell" : "game-panel"}>
+        <div className={stage === "setup" ? "room-entry-shell" : ""}>
           {stage === "setup" && <RoomEntryPanel name={host} onNameChange={setHost} roomCode={joinCode} onRoomCodeChange={setJoinCode} roomCodeLength={6} busy={busy} onCreate={() => void enterRoom("create")} onJoin={() => void enterRoom("join")} notice={notice} description="先建立房間或輸入朋友的邀請代碼，遊戲題庫會在房間內由房主設定。" />}
           {stage === "room" && room && <RoomLobbyPanel
             roomCode={room.room_code}
