@@ -132,6 +132,7 @@ export default function ReactionTestGame() {
   useEffect(() => { toneRef.current = tone; }, [tone]);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("room")) return;
     const saved = window.localStorage.getItem("reaction-test-session");
     if (!saved) return;
     try {
