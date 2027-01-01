@@ -1,3 +1,4 @@
+import { normalizeRoomCode } from "./validation";
 export interface Env {
   ROOMS: DurableObjectNamespace<RoomDurableObject>;
   APP_ORIGIN?: string;
@@ -83,9 +84,11 @@ export default {
       return jsonResponse(request, env, { data: null, error: { message: "Could not allocate a unique room code. Please try again." } }, 503);
     }
 
-    const roomCode = String(args.p_room_code).trim().toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(roomCode) && !/^[A-Z0-9]{8}$/.test(roomCode)) {
-      return jsonResponse(request, env, { data: null, error: { message: "Room code format is invalid." } }, 400);
+    let roomCode: string;
+    try {
+      roomCode = normalizeRoomCode(args.p_room_code);
+    } catch (error) {
+      return jsonResponse(request, env, { data: null, error: { message: error instanceof Error ? error.message : "Room code format is invalid." } }, 400);
     }
     const stub = env.ROOMS.get(env.ROOMS.idFromName(roomCode));
     const result = await stub.fetch("https://room.internal/rpc", {
