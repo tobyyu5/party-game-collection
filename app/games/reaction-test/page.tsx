@@ -163,6 +163,26 @@ export default function ReactionTestGame() {
     setStage("syncLobby");
   };
 
+  const leaveSyncRoom = async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !syncRoomCode || !syncPlayerId) {
+      setSyncError("找不到有效的房間連線，請重新整理後再試。");
+      return;
+    }
+    setSyncError("");
+    const { data, error } = await client.rpc("reaction_test_leave_room", {
+      p_room_code: syncRoomCode,
+      p_player_id: syncPlayerId,
+    });
+    if (error || data !== true) {
+      setSyncError(error?.message ?? "房間已結束或離房操作未獲伺服器確認。");
+      return;
+    }
+    window.localStorage.removeItem("reaction-test-session");
+    setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false); setSyncPlayers([]);
+    setStage("syncSetup");
+  };
+
   const startSyncSignal = useCallback(async (targetMode: number, targetQuestion: number, targetSignal: number) => {
     const client = getSupabaseBrowserClient();
     if (!client || !syncRoomCode || !syncPlayerId) return;
@@ -469,7 +489,7 @@ export default function ReactionTestGame() {
           <button className="sound-toggle" onClick={() => tone(420, 0.1)}>測試提示音／啟用音樂</button>
           <div className="rule-list">{mode.rules.map((r, i) => <div key={r}><span>{String(i + 1).padStart(2, "0")}</span><b>{r}</b></div>)}</div>
           {syncIsHost ? <button className="game-primary" disabled={syncPlayers.length < 2 || !syncConnected} onClick={startSyncCountdown}>玩家到齊，開始遊戲 <span>↗</span></button> : <div className="sync-waiting">等待房主開始遊戲…</div>}
-          <button className="text-back" onClick={() => { window.localStorage.removeItem("reaction-test-session"); setSyncRoomCode(""); setSyncPlayerId(""); setSyncIsHost(false); setStage("syncSetup"); }}>離開房間</button>
+          <button className="text-back" onClick={() => void leaveSyncRoom()}>離開房間</button>
           {syncError && <p className="sync-error">{syncError}</p>}
         </div>}
 
@@ -527,7 +547,7 @@ export default function ReactionTestGame() {
           <div className="step-label">PHONE SYNC — FINAL RESULTS</div><div className="champion-mark">♛</div><h2>反應力之王</h2>
           <p>三種模式、三十道挑戰，失誤最少者獲勝。</p>
           <div className="leaderboard final-leaderboard">{[...syncPlayers].sort((a, b) => a.total_errors - b.total_errors).map((p, i) => <div className={"leader-row " + (i === 0 ? "champion" : "")} key={p.id}><span className="leader-rank">{String(i + 1).padStart(2, "0")}</span><b>{p.name}{i === 0 ? " 👑" : ""}</b><strong>{p.total_errors}<small> 次失誤</small></strong></div>)}</div>
-          <button className="game-primary" onClick={() => { window.localStorage.removeItem("reaction-test-session"); resetGame(); setSyncRoomCode(""); setSyncPlayerId(""); setSyncPlayers([]); setSyncIsHost(false); }}>返回遊戲首頁 <span>↗</span></button>
+          <button className="game-primary" onClick={() => void leaveSyncRoom()}>返回遊戲首頁 <span>↗</span></button>
         </div>}
 
         {stage === "setup" && <div className="game-panel">
