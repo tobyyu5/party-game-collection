@@ -89,7 +89,7 @@ function WhodunitContent(){
  const runoffCounts=players.map(p=>runoffVotes.filter(v=>v===p.id).length),runoffTop=Math.max(0,...runoffCounts),runoffTied=players.filter(p=>runoffCounts[p.id]===runoffTop&&runoffTop>0).map(p=>p.id);
  const accused=runoffCandidates.length?(runoffTied.length===1?runoffTied[0]:-1):(tied.length===1?tied[0]:-1);
  async function start(){
-  if(!room.isHost||!room.snapshot)return;
+  if(!room.isHost||!room.snapshot||!room.confirmStart())return;
   if(players.length<4||players.length>10){setNotice("請加入 4～10 位玩家。");return;}
   const c=CASES[Math.floor(Math.random()*CASES.length)];
   const roles=shuffle<Role>(["killer","detective","witness",...Array.from({length:players.length-3},()=>"suspect" as Role)]);
