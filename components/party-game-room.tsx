@@ -215,7 +215,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
           <span>{isHost ? "你是房主" : "已加入房間"}</span>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "14px 0" }}>
-          {snapshot.players.map(player => <span key={player.id} className="player-chip">{player.name}{player.is_host ? " · 房主" : ""}</span>)}
+          {snapshot.players.map(player => <span key={player.id} className="player-chip">{player.name}{player.is_host ? " · 房主" : ""}<small>{player.is_connected ? "在線" : "離線"}</small></span>)}
         </div>
         <p className="game-notice">{notice || "房間已連線，玩家名單會自動更新。"}</p>
         <button className="game-secondary" onClick={leaveRoom}>離開房間</button>
