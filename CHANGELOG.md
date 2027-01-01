@@ -31,3 +31,14 @@ Notable project changes are recorded here.
 - Kept unconfirmed game rules explicitly open rather than inventing mechanics.
 - Recovered the original Time Bomb Party source from `tobyyu5/Time-bomb` and integrated its `index2.html` as Game 11 at `/games/time-bomb`, preserving the existing standalone implementation and Firebase-based sync.
 - Updated Game 04 “崩壞傳聲筒” with a three-mode selector: drawing telephone, whisper telephone, and mixed mode. Recorded high-level flows while keeping detailed mechanics explicitly unconfirmed.
+
+
+## 2027-01-01 — Cloudflare migration foundation
+
+- Added isolated `cloudflare/migration-pre-release` branch based on the pinned Cloudflare test source snapshot.
+- Documented the Cloudflare Pages + Workers + Durable Objects + WebSocket target architecture and release gates.
+- Added a first-pass room Durable Object, shared-room/Undercover/Fate Wheel/Reaction Test RPC handlers, and the live Undercover word-pair catalogue.
+- Added a Cloudflare API client adapter and migrated the shared room provider plus the four multiplayer game clients away from the Supabase SDK.
+- Removed the Supabase browser client module and package dependency from the migration branch. The live Supabase project remains untouched for rollback.
+- Kept Fate Wheel draw mode capped at 30 participants.
+- This is a development milestone only; backend parity, CI, full tests and Cloudflare preview acceptance remain incomplete.
