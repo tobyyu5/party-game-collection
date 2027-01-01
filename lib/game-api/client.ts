@@ -8,6 +8,9 @@ export class GameApiChannel {
   private handlers: Array<{ event: string; callback: BroadcastHandler }> = [];
   private socket: WebSocket | null = null;
   private statusCallback?: (status: GameApiChannelStatus) => void;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectAttempts = 0;
+  private stopped = false;
 
   constructor(private readonly topic: string, private readonly playerId: string) {}
 
@@ -18,39 +21,70 @@ export class GameApiChannel {
 
   subscribe(callback?: (status: GameApiChannelStatus) => void): this {
     this.statusCallback = callback;
+    this.stopped = false;
+    this.reconnectAttempts = 0;
+    this.connect();
+    return this;
+  }
+
+  private connect(): void {
     const roomCode = this.topic.startsWith("reaction:") ? this.topic.slice("reaction:".length) : "";
     const base = getApiBaseUrl();
     if (!roomCode || !this.playerId || !base || typeof WebSocket === "undefined") {
       this.statusCallback?.("CHANNEL_ERROR");
-      return this;
+      return;
     }
     const endpoint = new URL(`/api/rooms/${encodeURIComponent(roomCode)}/ws`, base);
     endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
     try {
-      this.socket = new WebSocket(endpoint.toString());
-      this.socket.onopen = () => this.socket?.send(JSON.stringify({ type: "auth", player_id: this.playerId }));
-      this.socket.onclose = () => this.statusCallback?.("CLOSED");
-      this.socket.onerror = () => this.statusCallback?.("CHANNEL_ERROR");
-      this.socket.onmessage = event => {
+      const socket = new WebSocket(endpoint.toString());
+      this.socket = socket;
+      socket.onopen = () => socket.send(JSON.stringify({ type: "auth", player_id: this.playerId }));
+      socket.onclose = event => {
+        if (this.socket === socket) this.socket = null;
+        if (this.stopped) return;
+        if (event.code === 1008 || event.code === 1003) {
+          this.statusCallback?.("CHANNEL_ERROR");
+          return;
+        }
+        this.statusCallback?.("CLOSED");
+        this.scheduleReconnect();
+      };
+      socket.onerror = () => this.statusCallback?.("CHANNEL_ERROR");
+      socket.onmessage = event => {
         try {
           const message = JSON.parse(String(event.data)) as { type?: string; event?: string; payload?: unknown };
-          if (message.type === "snapshot") this.statusCallback?.("SUBSCRIBED");
+          if (message.type === "snapshot") {
+            this.reconnectAttempts = 0;
+            this.statusCallback?.("SUBSCRIBED");
+          }
           if (message.type === "broadcast" && message.event) {
             for (const handler of this.handlers) if (handler.event === message.event) handler.callback({ payload: message.payload });
-          } else if ((message.type === "room_update" || message.type === "snapshot") && this.handlers[0]) {
-            this.handlers[0].callback({ payload: message });
           }
         } catch {
-          // Ignore malformed event frames; the authoritative RPC poll remains the recovery path.
+          // Ignore malformed event frames; periodic state refresh remains the recovery path.
         }
       };
     } catch {
       this.statusCallback?.("CHANNEL_ERROR");
+      this.scheduleReconnect();
     }
-    return this;
+  }
+
+  private scheduleReconnect(): void {
+    if (this.stopped || this.reconnectTimer) return;
+    const delay = Math.min(15_000, 1_000 * (2 ** Math.min(this.reconnectAttempts, 4)));
+    this.reconnectAttempts += 1;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connect();
+    }, delay);
   }
 
   unsubscribe(): Promise<"ok"> {
+    this.stopped = true;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
     this.socket?.close();
     this.socket = null;
     this.statusCallback?.("CLOSED");
