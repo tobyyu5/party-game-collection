@@ -97,13 +97,19 @@ describe("RoomDurableObject shared room lifecycle", () => {
     expect((snapshot.body.data as { state: { question_deck: string } }).state.question_deck).toBe("spicy");
   });
 
-  it("rejects non-members and invalidates the room when the host leaves", async () => {
+  it("rejects non-members and preserves the room when the host disconnects", async () => {
     const room = makeRoomObject();
     const created = await rpc(room, "create_party_room", {
       p_game_slug: "most-likely",
       p_display_name: "Host",
     });
     const host = created.body.data as { player_id: string };
+
+    const joined = await rpc(room, "join_party_room", {
+      p_room_code: "ABC234",
+      p_display_name: "Guest",
+    });
+    const guest = joined.body.data as { player_id: string };
 
     const denied = await rpc(room, "get_party_room_state", {
       p_room_code: "ABC234",
@@ -118,10 +124,13 @@ describe("RoomDurableObject shared room lifecycle", () => {
     });
     expect(left.body.data).toBe(true);
 
-    const expired = await rpc(room, "get_party_room_state", {
+    const snapshot = await rpc(room, "get_party_game_session", {
       p_room_code: "ABC234",
-      p_player_id: host.player_id,
+      p_game_slug: "most-likely",
+      p_player_id: guest.player_id,
     });
-    expect(expired.status).toBe(400);
+    expect(snapshot.status).toBe(200);
+    const data = snapshot.body.data as { players: Array<{ id: string; is_connected: boolean }> };
+    expect(data.players.find(player => player.id === host.player_id)?.is_connected).toBe(false);
   });
 });
