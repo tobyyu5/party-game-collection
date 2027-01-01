@@ -342,13 +342,6 @@ export class RoomDurableObject {
   private leaveRoom(args: JsonObject): boolean {
     const room = this.requireMember(args.p_player_id, text(args.p_game_slug));
     const playerId = text(args.p_player_id);
-    if (room.room.host_player_id === playerId) {
-      this.broadcast({ type: "room_ended", reason: "host_left" });
-      room.room.status = "ended";
-      this.room = null;
-      void this.ctx.storage.delete("room");
-      return true;
-    }
     const player = this.findPlayer(playerId)!;
     player.is_connected = false;
     player.last_seen_at = nowIso();
