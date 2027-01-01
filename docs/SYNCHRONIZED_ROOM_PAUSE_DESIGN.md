@@ -156,3 +156,16 @@ The shared `get_party_game_session` return payload does not currently include pa
 9. Do not execute this migration against the production project. The next execution stage requires an isolated database branch; stop and obtain explicit cost approval before creating one.
 
 This audit corrects the earlier preliminary list: `submit_party_vote` is the actual Most Likely vote RPC, and several Undercover functions that appeared to lock a row only lock the session, not the room.
+
+## Security and grant preservation findings
+
+The read-only ACL/configuration inspection shows all affected functions are SECURITY DEFINER, but their execute grants and search_path settings are not uniform:
+
+- Most shared, Fate Wheel, and Reaction Test functions explicitly grant execute to anon (and sometimes authenticated) while revoking or not granting PUBLIC.
+- Several Undercover functions show the default PUBLIC execute ACL (`=X/postgres`) in addition to anon/authenticated.
+- `reset_fate_wheel_room` also shows default ACL and uses `search_path=public`; other functions generally pin an empty search_path and schema-qualify references.
+- The migration must preserve or intentionally tighten grants with explicit review; do not blindly copy grants across game families.
+- For any rewritten SECURITY DEFINER function, preserve the current safe search_path discipline (prefer empty search_path plus schema-qualified object references). Any function that depends on unqualified objects needs a complete body review before changing search_path.
+- No ACL or function configuration was modified during this inspection.
+
+This is a security-sensitive migration: the isolated test must verify direct RPC authorization as anon/authenticated, non-host denial, non-member denial, and paused-state denial. A successful browser test alone is not sufficient.
