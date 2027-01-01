@@ -14,21 +14,25 @@ function makeRoomCode(length: number): string {
   return Array.from(bytes, value => ROOM_CODE_ALPHABET[value % ROOM_CODE_ALPHABET.length]).join("");
 }
 
-function corsHeaders(request: Request, env: Env): Headers {
-  const origin = request.headers.get("Origin") ?? "";
+function isAllowedOrigin(origin: string, env: Env): boolean {
+  if (!origin) return false;
   const allowed = new Set([
     env.APP_ORIGIN ?? "",
     ...(env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).filter(Boolean),
     "http://localhost:3000",
     "http://127.0.0.1:3000",
   ]);
-  const isPagesPreview = /^https:\/\/[a-z0-9-]*party-game-collection[a-z0-9-]*\.pages\.dev$/i.test(origin);
+  return allowed.has(origin) || /^https:\/\/[a-z0-9-]*party-game-collection[a-z0-9-]*\.pages\.dev$/i.test(origin);
+}
+
+function corsHeaders(request: Request, env: Env): Headers {
+  const origin = request.headers.get("Origin") ?? "";
   const headers = new Headers({
     "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Vary": "Origin",
   });
-  if (allowed.has(origin) || isPagesPreview) headers.set("Access-Control-Allow-Origin", origin);
+  if (isAllowedOrigin(origin, env)) headers.set("Access-Control-Allow-Origin", origin);
   return headers;
 }
 
@@ -46,6 +50,8 @@ export default {
     if (url.pathname === "/health") return jsonResponse(request, env, { ok: true, service: "party-game-api", version: "0.1.0" });
     const wsMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6}|[A-Z0-9]{8})\/ws$/);
     if (wsMatch && request.method === "GET" && request.headers.get("Upgrade") === "websocket") {
+      const origin = request.headers.get("Origin") ?? "";
+      if (!isAllowedOrigin(origin, env)) return new Response("Origin not allowed.", { status: 403 });
       const code = wsMatch[1];
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
       return stub.fetch(new Request("https://room.internal/ws", { method: "GET", headers: request.headers }));
