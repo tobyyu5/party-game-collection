@@ -262,19 +262,6 @@ export default function UndercoverGame() {
         <p className="game-intro">同一場遊戲，兩種玩法。找出藏在人群裡的臥底。</p>
         <GameHowTo description="每位玩家會拿到自己的身分與詞語。平民要辨認臥底，臥底則要隱藏身分並推測平民的詞語；若有白板角色，還要設法混入局勢。" items={[{label:"👥 遊玩人數",value:"4–12 人，依房間設定角色配置"},{label:"🎭 經典臥底",value:"輪流描述自己的詞語，不可直接說出答案"},{label:"🤫 動作臥底",value:"不能說話，以肢體動作表演自己的詞語"},{label:"🗳️ 遊戲流程",value:"查看身分 → 依序描述／表演 → 投票 → 淘汰與結算"}]} note="音樂臥底由外部 Music Impostor 服務提供，並非本網站內建模式。" />
 
-        {stage === "setup" && <section className="how-to-panel">
-          <h2>選擇你的玩法</h2>
-          <div className="undercover-mode-grid">
-            <button disabled={!room?.is_host} className={mode === "classic" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("classic")}>
-              <strong>經典臥底</strong><span>輪流用語言描述自己的詞語，不可以直接說出答案。</span>
-            </button>
-            <button disabled={!room?.is_host} className={mode === "action" ? "undercover-mode selected" : "undercover-mode"} onClick={() => setMode("action")}>
-              <strong>動作臥底</strong><span>不能說話，用肢體動作表演自己的詞語。</span>
-            </button>
-          </div>
-          <div className="undercover-third-party"><span>音樂臥底</span> 由外部服務提供：<a href="https://musicimpostor.com/" target="_blank" rel="noreferrer">Music Impostor ↗</a> <small>第三方網站，非 PARTY GAME CLUB 製作或營運。</small></div>
-        </section>}
-
         <div className={stage === "setup" ? "room-entry-shell" : ""}>
           {stage === "setup" && <RoomEntryPanel name={name} onNameChange={setName} roomCode={joinCode} onRoomCodeChange={setJoinCode} roomCodeLength={6} busy={busy} onCreate={() => void enterRoom("create")} onJoin={() => void enterRoom("join")} notice={notice} description="先建立房間或輸入朋友分享的邀請代碼；玩法、總人數及角色配置會在房間內由房主設定。" />}
           {stage === "room" && room && <RoomLobbyPanel
