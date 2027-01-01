@@ -222,6 +222,13 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
       await refresh().catch(() => undefined);
       throw error;
     }
+    if (input.phase === "setup") {
+      const { data: resetReady, error: readyError } = await client.rpc("reset_party_game_readiness", {
+        p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_host_player_id: playerId
+      });
+      if (readyError) throw readyError;
+      if (resetReady !== true) throw new Error("新一局已重設，但無法重設玩家準備狀態。");
+    }
     const next = await refresh();
     if (!next) throw new Error("無法讀取最新房間狀態。");
     return next;
