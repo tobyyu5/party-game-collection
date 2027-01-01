@@ -71,3 +71,13 @@ Status: frontend integration and SQL draft in progress; no production database c
 - Fixed escaped error-message matchers so authoritative room-missing / membership-denied responses are actually recognized.
 - Shared provider, Undercover, Most Likely, and Fate Wheel now preserve stored room credentials when a heartbeat returns false but the authoritative follow-up read fails for a transient reason. Credentials are cleared only when that reader returns a known definitive room/membership error.
 - Undercover and Most Likely restore paths likewise preserve stored credentials on transient network failures.
+
+## Shared-room readiness (first rollout slice)
+
+- Added an additive `room_players.is_ready` column with a default of true, so existing and newly joined members start ready after migration.
+- Added `set_party_game_player_ready`, validating active room, game slug, membership, and lobby phase while locking the room and the caller's player row.
+- Added `get_party_game_readiness` as a separate read RPC so the existing session reader's privacy and phase logic does not need to be replaced.
+- Added host-only `reset_party_game_readiness`; a host resetting a game to setup returns all members to ready.
+- Shared provider now merges readiness state into the roster, shows per-player status and ready count, and lets each player toggle their own status in setup.
+- Start buttons for Broken Telephone, Know Me, Ranking Chaos, and Whodunit ask the host to confirm when any player is unready. Host may proceed after confirmation; cancelling leaves the game untouched.
+- The SQL remains draft-only and is not applied to production. Frontend readiness depends on applying the draft migration in an isolated test database before end-to-end verification.
