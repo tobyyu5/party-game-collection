@@ -186,6 +186,14 @@ export class RoomDurableObject {
         return this.undercoverGameResult(args);
       case "undercover_start_next_round":
         return this.undercoverStartNextRound(args);
+      case "get_fate_wheel_room_state":
+        return this.getFateWheelRoomState(args);
+      case "configure_fate_wheel_room":
+        return this.configureFateWheelRoom(args);
+      case "reset_fate_wheel_room":
+        return this.resetFateWheelRoom(args);
+      case "spin_fate_wheel":
+        return this.spinFateWheel(args);
       default:
         throw new Error("This game operation has not been migrated yet: " + name);
     }
@@ -704,6 +712,90 @@ export class RoomDurableObject {
     room.session.revision += 1;
     room.session.updated_at = nowIso();
     return true;
+  }
+
+
+  private getFateWheelRoomState(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "fate-wheel");
+    const playerId = text(args.p_player_id);
+    const me = this.findPlayer(playerId)!;
+    return {
+      room_code: room.room.code,
+      status: room.room.status,
+      is_host: me.is_host,
+      player_id: playerId,
+      players: room.players.map(player => ({ id: player.id, name: player.name, is_host: player.is_host })),
+      max_players: room.room.max_players,
+      phase: room.session.phase,
+      state: structuredClone(room.session.state),
+      revision: room.session.revision,
+    };
+  }
+
+  private configureFateWheelRoom(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "fate-wheel");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("Only the host can configure the wheel.");
+    if (room.room.status !== "lobby") throw new Error("The game has already started.");
+    const mode = text(args.p_mode);
+    const items = Array.isArray(args.p_items) ? args.p_items.map(text) : null;
+    if ((mode !== "system" && mode !== "custom") || !items) throw new Error("Invalid wheel configuration.");
+    if (items.length < 5 || items.length > 20) throw new Error("The wheel needs 5 to 20 options.");
+    if (items.some(item => item.length < 1 || item.length > 40)) throw new Error("Each option must contain 1 to 40 characters.");
+    room.session.phase = "setup";
+    room.session.state = { mode, items, result: null, round: 0 };
+    room.session.revision += 1;
+    room.session.updated_at = nowIso();
+    return { ok: true, mode, count: items.length };
+  }
+
+  private resetFateWheelRoom(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "fate-wheel");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("Only the host can restart the wheel.");
+    const mode = text(args.p_mode);
+    const items = Array.isArray(args.p_items) ? args.p_items.map(text) : null;
+    const assignments = Array.isArray(args.p_assignments) ? args.p_assignments : [];
+    if (!items) throw new Error("Invalid wheel configuration.");
+    if (!["adventure", "truth", "custom", "draw"].includes(mode)) throw new Error("Invalid wheel mode.");
+    if (mode === "draw") {
+      if (items.length < 2 || items.length > 12) throw new Error("Choose 2 to 12 teams.");
+      if (assignments.length < 1) throw new Error("No player assignments provided.");
+      for (const item of assignments) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Invalid player assignment.");
+        const assignment = item as JsonObject;
+        if (typeof assignment.name !== "string" || !Number.isInteger(Number(assignment.team)) || Number(assignment.team) < 1 || Number(assignment.team) > items.length) {
+          throw new Error("Invalid player assignment.");
+        }
+      }
+    } else {
+      if (items.length !== 10) throw new Error("The wheel needs exactly 10 options.");
+      if (items.some(item => item.length < 1 || item.length > 40)) throw new Error("Each option must contain 1 to 40 characters.");
+    }
+    room.session.phase = mode === "draw" ? "result" : "setup";
+    room.session.state = { mode, items, result: mode === "draw" ? "分組完成" : null, round: 0, assignments };
+    room.session.revision += 1;
+    room.session.updated_at = nowIso();
+    room.room.status = mode === "draw" ? "playing" : "lobby";
+    return { ok: true, mode, count: items.length };
+  }
+
+  private spinFateWheel(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "fate-wheel");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("Only the host can spin the wheel.");
+    const items = Array.isArray(room.session.state.items) ? room.session.state.items.map(text) : [];
+    if (room.session.state.mode === "draw") throw new Error("Team draw is already complete.");
+    if (items.length !== 10) throw new Error("Configure the wheel before spinning.");
+    const index = Math.floor(Math.random() * items.length);
+    const result = items[index];
+    const round = Number(room.session.state.round ?? 0) + 1;
+    room.session.phase = "result";
+    room.session.state = { ...room.session.state, result, round, result_index: index };
+    room.session.revision += 1;
+    room.session.updated_at = nowIso();
+    room.room.status = "playing";
+    return { result, round, revision: room.session.revision };
   }
 
   private snapshotFor(playerId: string): unknown {
