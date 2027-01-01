@@ -78,6 +78,21 @@ describe("Undercover Durable Object flow", () => {
     }
     state = await rpc(room, "get_undercover_room_state", { p_room_code: "ABC234", p_player_id: host.player_id }, "ABC234");
     expect((state.body.data as { phase: string }).phase).toBe("expression_complete");
+
+    const voting = await rpc(room, "undercover_begin_vote", { p_room_code: "ABC234", p_player_id: host.player_id }, "ABC234");
+    expect(voting.body.data).toBe(true);
+    const targets = [ids[1], ids[0], ids[0], ids[0]];
+    for (let index = 0; index < ids.length; index += 1) {
+      const vote = await rpc(room, "undercover_submit_vote", {
+        p_room_code: "ABC234", p_player_id: ids[index], p_target_id: targets[index],
+      }, "ABC234");
+      expect(vote.status).toBe(200);
+    }
+    const voteState = await rpc(room, "undercover_vote_state", { p_room_code: "ABC234", p_player_id: host.player_id }, "ABC234");
+    const voteData = voteState.body.data as { phase: string; vote_count: number; active_count: number };
+    expect(["round_complete", "finished"]).toContain(voteData.phase);
+    expect(voteData.vote_count).toBe(4);
+    expect(voteData.active_count).toBe(3);
   });
 });
 
