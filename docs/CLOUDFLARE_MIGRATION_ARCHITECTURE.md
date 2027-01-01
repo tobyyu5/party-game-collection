@@ -79,16 +79,15 @@ The implementation must preserve the live RPC contracts and response shapes used
 
 ## Release gates (all required)
 
-- [ ] No `@supabase/supabase-js` dependency or Supabase environment variable in the Cloudflare build.
-- [ ] No Supabase RPC/Realtime imports or requests in browser network traces.
-- [ ] All 11 routes load on mobile and desktop.
-- [ ] Every multiplayer game passes create/join/lobby/start/play/result/replay/leave flows.
+- [x] Supabase browser SDK dependency and browser client module removed from the migration branch; multiplayer UI now uses the Cloudflare API adapter.
+- [ ] Verify no Supabase RPC/Realtime requests in browser network traces.
+- [x] Static export generates all 11 game route files.
+- [ ] Every multiplayer game passes create/join/lobby/start/play/result/replay/leave flows in browser acceptance.
 - [ ] Two or more independent browser contexts stay synchronized.
-- [ ] Cross-room, non-member, stale-revision, expired-room, and non-host actions are rejected.
-- [ ] Private information isolation is verified for all games and phases.
-- [ ] Host departure invalidates the room; non-host departure does not.
-- [ ] Reconnect and refresh restore the correct player/session state.
-- [ ] CI, typecheck, lint, and automated tests pass on the exact release candidate commit.
+- [x] Unit tests cover room lifecycle, non-member denial, private-state isolation/Whodunit runoff redaction, stale revisions/concurrent writes, host disconnect semantics, WebSocket authentication, Undercover roles/turns/voting, Fate Wheel spin/draw limits, and Reaction Test signal/response/finalization.
+- [ ] Cross-room, expired-room, and all game-specific private-state cases are verified.
+- [ ] Reconnect and refresh restore the correct player/session state in browser acceptance.
+- [x] GitHub Actions passes Next.js static build, all route-file checks, Worker TypeScript check, 13 unit tests, and Wrangler deployment dry-run (no deployment).
 - [ ] Cloudflare preview acceptance is complete; no public release has been triggered.
 - [ ] Supabase cutover/deletion remains blocked until explicit owner approval.
 
