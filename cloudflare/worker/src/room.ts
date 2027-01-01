@@ -1,3 +1,4 @@
+import { UNDERCOVER_WORD_PAIRS } from "./undercover-word-pairs";
 type JsonObject = Record<string, unknown>;
 type RoomPlayer = {
   id: string;
@@ -29,6 +30,9 @@ type RoomState = {
   players: RoomPlayer[];
   session: GameSession;
   private_states: Record<string, JsonObject>;
+  undercover_assignments: Record<string, { role: "civilian" | "undercover" | "blank"; secret_word: string | null }>;
+  undercover_ready: string[];
+  undercover_votes: Record<string, Record<string, string>>;
 };
 
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
@@ -162,6 +166,26 @@ export class RoomDurableObject {
         return this.nextPartyQuestion(args);
       case "set_most_likely_deck":
         return this.setMostLikelyDeck(args);
+      case "configure_undercover_room":
+        return this.configureUndercoverRoom(args);
+      case "start_undercover_game":
+        return this.startUndercoverGame(args);
+      case "get_undercover_room_state":
+        return this.getUndercoverRoomState(args);
+      case "undercover_confirm_role":
+        return this.undercoverConfirmRole(args);
+      case "undercover_complete_turn":
+        return this.undercoverCompleteTurn(args);
+      case "undercover_begin_vote":
+        return this.undercoverBeginVote(args);
+      case "undercover_submit_vote":
+        return this.undercoverSubmitVote(args);
+      case "undercover_vote_state":
+        return this.undercoverVoteState(args);
+      case "undercover_game_result":
+        return this.undercoverGameResult(args);
+      case "undercover_start_next_round":
+        return this.undercoverStartNextRound(args);
       default:
         throw new Error("This game operation has not been migrated yet: " + name);
     }
@@ -183,6 +207,9 @@ export class RoomDurableObject {
       players: [player],
       session: { id: crypto.randomUUID(), phase: "setup", round_number: 0, state: { question_index: 0, votes: {} }, revision: 0, updated_at: createdAt },
       private_states: {},
+      undercover_assignments: {},
+      undercover_ready: [],
+      undercover_votes: {},
     };
     void this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
     if (name === "reaction_test_create_room") {
@@ -418,6 +445,263 @@ export class RoomDurableObject {
     if (room.room.status !== "lobby") throw new Error("The question deck can only be changed before the game starts.");
     if (deck !== "light" && deck !== "spicy") throw new Error("Invalid question deck.");
     room.session.state.question_deck = deck;
+    room.session.updated_at = nowIso();
+    return true;
+  }
+
+
+  private configureUndercoverRoom(args: JsonObject): boolean {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("Only the host of this Undercover room can configure the game.");
+    if (room.room.status !== "lobby") throw new Error("The game has already started.");
+    const mode = text(args.p_mode);
+    const civilians = Number(args.p_civilians);
+    const undercover = Number(args.p_undercover);
+    const blank = Number(args.p_blank);
+    if (mode !== "classic" && mode !== "action") throw new Error("Choose Classic or Action mode.");
+    if (![civilians, undercover, blank].every(Number.isInteger) || civilians < 1 || undercover < 0 || blank < 0) {
+      throw new Error("At least one civilian is required; other role counts cannot be negative.");
+    }
+    if (civilians + undercover + blank !== room.players.length) throw new Error("Role counts must equal the current player count.");
+    room.session.state = { mode, civilians, undercover, blank };
+    room.session.phase = "setup";
+    room.session.revision += 1;
+    room.session.updated_at = nowIso();
+    return true;
+  }
+
+  private startUndercoverGame(args: JsonObject): boolean {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("Only the host of this Undercover room can start the game.");
+    if (room.room.status !== "lobby") throw new Error("The game has already started.");
+    const count = room.players.length;
+    if (count < 4 || count > 12) throw new Error("Undercover requires 4 to 12 players.");
+    const state = room.session.state;
+    const civilians = Number(state.civilians ?? 0);
+    const undercover = Number(state.undercover ?? -1);
+    const blank = Number(state.blank ?? -1);
+    if (civilians < 1 || undercover < 0 || blank < 0 || civilians + undercover + blank !== count) {
+      throw new Error("Please save a valid role configuration before starting.");
+    }
+    const mode = text(state.mode) || "classic";
+    const pairs = UNDERCOVER_WORD_PAIRS.filter(pair => pair.mode === mode);
+    if (!pairs.length) throw new Error("No word pairs are configured for this mode.");
+    const pair = pairs[Math.floor(Math.random() * pairs.length)];
+    const shuffled = [...room.players];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    room.undercover_assignments = {};
+    room.undercover_ready = [];
+    room.undercover_votes = {};
+    shuffled.forEach((player, index) => {
+      let role: "civilian" | "undercover" | "blank";
+      let secretWord: string | null;
+      if (index < civilians) { role = "civilian"; secretWord = pair.word_a; }
+      else if (index < civilians + undercover) { role = "undercover"; secretWord = pair.word_b; }
+      else { role = "blank"; secretWord = null; }
+      room.undercover_assignments[player.id] = { role, secret_word: secretWord };
+    });
+    room.room.status = "playing";
+    room.session.phase = "reveal";
+    room.session.round_number = 1;
+    room.session.state = { ...state, current_player_ids: shuffled.map(player => player.id), current_turn_index: 0 };
+    room.session.revision += 1;
+    room.session.updated_at = nowIso();
+    return true;
+  }
+
+  private getUndercoverRoomState(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    const playerId = text(args.p_player_id);
+    const assignment = room.undercover_assignments[playerId];
+    const state = room.session.state;
+    const order = Array.isArray(state.current_player_ids) ? state.current_player_ids.map(String) : [];
+    const turnIndex = Number(state.current_turn_index ?? 0);
+    const currentId = room.session.phase === "expression" ? order[turnIndex] ?? null : null;
+    const currentPlayer = currentId ? this.findPlayer(currentId) : undefined;
+    const eliminated = Array.isArray(state.eliminated_ids) ? state.eliminated_ids.map(String) : [];
+    return {
+      room_code: room.room.code,
+      status: room.room.status,
+      phase: room.session.phase,
+      round_number: room.session.round_number,
+      players: room.players.map(player => ({
+        id: player.id, name: player.name, is_host: player.is_host, is_ready: room.undercover_ready.includes(player.id),
+      })),
+      is_host: this.findPlayer(playerId)!.is_host,
+      player_id: playerId,
+      max_players: room.room.max_players,
+      mode: text(state.mode) || "classic",
+      civilians: Number(state.civilians ?? 0),
+      undercover: Number(state.undercover ?? 0),
+      blank: Number(state.blank ?? 0),
+      ready_count: room.undercover_ready.length,
+      my_ready: room.undercover_ready.includes(playerId),
+      my_role: assignment?.role ?? null,
+      my_word: assignment?.secret_word ?? null,
+      current_player_id: currentId,
+      current_player_name: currentPlayer?.name ?? null,
+      turn_index: turnIndex,
+      turn_total: order.length,
+      eliminated_ids: eliminated,
+    };
+  }
+
+  private undercoverConfirmRole(args: JsonObject): boolean {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    const playerId = text(args.p_player_id);
+    if (!room.undercover_assignments[playerId]) throw new Error("Your role has not been assigned.");
+    if (!room.undercover_ready.includes(playerId)) room.undercover_ready.push(playerId);
+    if (room.undercover_ready.length === room.players.length && room.session.phase === "reveal") {
+      room.session.phase = "expression";
+      room.session.revision += 1;
+      room.session.updated_at = nowIso();
+    }
+    return true;
+  }
+
+  private undercoverCompleteTurn(args: JsonObject): boolean {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    if (room.room.status !== "playing" || room.session.phase !== "expression") throw new Error("The expression phase is not active.");
+    const playerId = text(args.p_player_id);
+    const order = Array.isArray(room.session.state.current_player_ids) ? room.session.state.current_player_ids.map(String) : [];
+    const index = Number(room.session.state.current_turn_index ?? 0);
+    if (order[index] !== playerId) throw new Error("It is not your turn yet.");
+    const next = index + 1;
+    room.session.state.current_turn_index = next;
+    room.session.phase = next >= order.length ? "expression_complete" : "expression";
+    room.session.revision += 1;
+    room.session.updated_at = nowIso();
+    return true;
+  }
+
+  private undercoverBeginVote(args: JsonObject): boolean {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("Only the host can open voting.");
+    if (room.room.status !== "playing" || room.session.phase !== "expression_complete") {
+      throw new Error("All expression turns must finish before voting.");
+    }
+    const eliminated = Array.isArray(room.session.state.eliminated_ids) ? room.session.state.eliminated_ids.map(String) : [];
+    const active = room.players.filter(player => !eliminated.includes(player.id)).length;
+    if (active < 2) throw new Error("At least two active players are required to vote.");
+    room.session.phase = "vote";
+    room.session.state.vote_stage = 1;
+    room.session.state.tied_candidate_ids = [];
+    room.session.revision += 1;
+    room.session.updated_at = nowIso();
+    return true;
+  }
+
+  private undercoverSubmitVote(args: JsonObject): boolean {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    if (room.room.status !== "playing" || !["vote", "tie_vote"].includes(room.session.phase)) throw new Error("Voting is not active.");
+    const voterId = text(args.p_player_id);
+    const targetId = text(args.p_target_id);
+    if (!this.findPlayer(targetId)) throw new Error("Player access denied.");
+    const state = room.session.state;
+    const eliminated = Array.isArray(state.eliminated_ids) ? state.eliminated_ids.map(String) : [];
+    const tied = Array.isArray(state.tied_candidate_ids) ? state.tied_candidate_ids.map(String) : [];
+    const stage = room.session.phase === "tie_vote" ? 2 : 1;
+    if (eliminated.includes(voterId)) throw new Error("Eliminated players cannot vote.");
+    if (eliminated.includes(targetId)) throw new Error("That player has already been eliminated.");
+    if (voterId === targetId) throw new Error("You cannot vote for yourself.");
+    if (room.session.phase === "tie_vote" && !tied.includes(targetId)) throw new Error("You can only vote for a tied candidate.");
+    const voteKey = String(room.session.round_number) + ":" + String(stage);
+    const votes = room.undercover_votes[voteKey] ?? {};
+    votes[voterId] = targetId;
+    room.undercover_votes[voteKey] = votes;
+    const activePlayers = room.players.filter(player => !eliminated.includes(player.id));
+    if (Object.keys(votes).length < activePlayers.length) return true;
+
+    const tally = new Map<string, number>();
+    for (const votedFor of Object.values(votes)) tally.set(votedFor, (tally.get(votedFor) ?? 0) + 1);
+    const top = Math.max(0, ...tally.values());
+    const winners = [...tally.entries()].filter(([, votesFor]) => votesFor === top).map(([id]) => id);
+    if (winners.length > 1 && stage === 1) {
+      room.session.phase = "tie_vote";
+      room.session.state.vote_stage = 2;
+      room.session.state.tied_candidate_ids = winners;
+      room.session.state.last_vote_result = { status: "tie", candidate_ids: winners };
+    } else {
+      const nextEliminated = [...eliminated];
+      if (winners.length === 1) nextEliminated.push(winners[0]);
+      room.session.state.eliminated_ids = nextEliminated;
+      const remaining = room.players.filter(player => !nextEliminated.includes(player.id));
+      const civiliansLeft = remaining.filter(player => room.undercover_assignments[player.id]?.role === "civilian").length;
+      const undercoverLeft = remaining.filter(player => room.undercover_assignments[player.id]?.role === "undercover").length;
+      const voteResult = winners.length === 1
+        ? { status: "eliminated", player_id: winners[0] }
+        : { status: "no_elimination", reason: "second_tie" };
+      if (undercoverLeft === 0) {
+        room.session.phase = "finished";
+        room.session.state.game_result = { winner: "civilian", reason: "所有臥底都已被淘汰，平民陣營獲勝。", civilians_remaining: civiliansLeft, undercover_remaining: undercoverLeft };
+        room.room.status = "finished";
+      } else if (undercoverLeft >= civiliansLeft) {
+        room.session.phase = "finished";
+        room.session.state.game_result = { winner: "undercover", reason: "剩餘臥底人數已達到或超過平民，臥底陣營獲勝。", civilians_remaining: civiliansLeft, undercover_remaining: undercoverLeft };
+        room.room.status = "finished";
+      } else {
+        room.session.phase = "round_complete";
+      }
+      room.session.state.last_vote_result = voteResult;
+    }
+    room.session.revision += 1;
+    room.session.updated_at = nowIso();
+    return true;
+  }
+
+  private undercoverVoteState(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    const playerId = text(args.p_player_id);
+    const state = room.session.state;
+    const eliminated = Array.isArray(state.eliminated_ids) ? state.eliminated_ids.map(String) : [];
+    const tied = Array.isArray(state.tied_candidate_ids) ? state.tied_candidate_ids.map(String) : [];
+    const stage = Number(state.vote_stage ?? 1);
+    const votes = room.undercover_votes[String(room.session.round_number) + ":" + String(stage)] ?? {};
+    const activePlayers = room.players.filter(player => !eliminated.includes(player.id));
+    return {
+      phase: room.session.phase,
+      vote_stage: stage,
+      my_vote: votes[playerId] ?? null,
+      vote_count: Object.keys(votes).length,
+      active_count: activePlayers.length,
+      players: activePlayers.map(player => ({ id: player.id, name: player.name, eligible: room.session.phase !== "tie_vote" || tied.includes(player.id) })),
+      tied_candidate_ids: tied,
+      eliminated_ids: eliminated,
+      result: state.last_vote_result ?? null,
+    };
+  }
+
+  private undercoverGameResult(args: JsonObject): unknown {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    if (room.session.phase !== "finished") throw new Error("The game has not finished.");
+    return objectValue(room.session.state.game_result);
+  }
+
+  private undercoverStartNextRound(args: JsonObject): boolean {
+    const room = this.requireMember(args.p_player_id, "undercover");
+    const me = this.findPlayer(text(args.p_player_id))!;
+    if (!me.is_host) throw new Error("Only the host can start the next round.");
+    if (room.room.status !== "playing" || room.session.phase !== "round_complete") throw new Error("The current round is not complete.");
+    const eliminated = Array.isArray(room.session.state.eliminated_ids) ? room.session.state.eliminated_ids.map(String) : [];
+    const active = room.players.filter(player => !eliminated.includes(player.id));
+    if (active.length < 2) throw new Error("Not enough active players remain.");
+    for (let i = active.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [active[i], active[j]] = [active[j], active[i]];
+    }
+    room.session.phase = "expression";
+    room.session.round_number += 1;
+    room.session.state.current_player_ids = active.map(player => player.id);
+    room.session.state.current_turn_index = 0;
+    room.session.state.vote_stage = 1;
+    room.session.state.tied_candidate_ids = [];
+    room.session.revision += 1;
     room.session.updated_at = nowIso();
     return true;
   }
