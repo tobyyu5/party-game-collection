@@ -124,7 +124,7 @@ function KnowMeContent() {
   }, [room.snapshot?.session.revision]);
 
   async function start() {
-    if (!room.isHost || !room.snapshot) return;
+    if (!room.isHost || !room.snapshot || !room.confirmStart()) return;
     if (players.length < 3 || players.length > 8) { setNotice("需要 3～8 位玩家才能開始。"); return; }
     const targetPool = players.map((_, i) => i).filter(i => players.length < 2 || i !== lastTarget);
     const nextTarget = targetPool[Math.floor(Math.random() * targetPool.length)];
