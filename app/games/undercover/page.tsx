@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
 import RoomPlayerList from "@/components/room-player-list";
+import { clearRoomInviteParam } from "@/lib/room-invite";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Player = { id: string; name: string; is_host: boolean; is_ready: boolean; is_connected?: boolean };
@@ -145,6 +146,7 @@ export default function UndercoverGame() {
       );
       if (error) throw error;
       const result = data as { room_code: string; player_id: string };
+      clearRoomInviteParam();
       setRoomCode(result.room_code); setPlayerId(result.player_id); setStage("room");
       window.localStorage.setItem("undercover-player-session", JSON.stringify({ roomCode: result.room_code, playerId: result.player_id, name: displayName }));
       await refresh(result.room_code, result.player_id);
