@@ -98,6 +98,44 @@ describe("RoomDurableObject shared room lifecycle", () => {
   });
 
 
+
+  it("authenticates WebSockets before sending snapshots or room broadcasts", async () => {
+    class FakeSocket {
+      attachment: { playerId?: string | null } | null = { playerId: null };
+      messages: string[] = [];
+      closed = false;
+      serializeAttachment(value: { playerId?: string | null }) { this.attachment = value; }
+      deserializeAttachment() { return this.attachment; }
+      send(value: string) { this.messages.push(value); }
+      close() { this.closed = true; }
+    }
+    const storage = new MemoryStorage();
+    const sockets: WebSocket[] = [];
+    const ctx = {
+      storage,
+      blockConcurrencyWhile: async (callback: () => Promise<void>) => callback(),
+      getWebSockets: () => sockets,
+      acceptWebSocket: (socket: WebSocket) => { sockets.push(socket); },
+    };
+    const room = new RoomDurableObject(ctx as unknown as DurableObjectState, {});
+    const created = await rpc(room, "create_party_room", { p_game_slug: "most-likely", p_display_name: "Host" });
+    const host = created.body.data as { player_id: string };
+
+    const valid = new FakeSocket();
+    const invalid = new FakeSocket();
+    sockets.push(valid as unknown as WebSocket, invalid as unknown as WebSocket);
+    await room.webSocketMessage(valid as unknown as WebSocket, JSON.stringify({ type: "auth", player_id: host.player_id }));
+    await room.webSocketMessage(invalid as unknown as WebSocket, JSON.stringify({ type: "auth", player_id: "not-a-member" }));
+
+    expect(valid.messages.length).toBe(1);
+    expect(JSON.parse(valid.messages[0]).type).toBe("snapshot");
+    expect(invalid.closed).toBe(true);
+
+    await rpc(room, "join_party_room", { p_room_code: "ABC234", p_display_name: "Guest" });
+    expect(valid.messages.length).toBeGreaterThan(1);
+    expect(invalid.messages.length).toBe(0);
+  });
+
   it("keeps private game state scoped to each player and redacts Whodunit runoff data", async () => {
     const room = makeRoomObject();
     const created = await rpc(room, "create_party_room", {
