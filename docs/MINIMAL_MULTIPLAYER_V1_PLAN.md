@@ -55,6 +55,8 @@ A read-only inventory of project `uphzzljxxoljlhurkqgt` found:
 - Shared tables `rooms`, `room_players`, `game_sessions`, `game_events`, `game_private_states`.
 - Dedicated Undercover and Reaction Test tables.
 - The project currently has no active room rows in the inspected tables.
+- The applied schema includes both `create_party_room(text,text)` and `create_party_room(text,text,integer)` overloads; the latter enforces a 2–40 player capacity. The `join_party_room` function enforces the room capacity.
+- The deployed cleanup function currently deletes a room if it expires, if the host has not been seen for 10 minutes, or if no player has been seen for 10 minutes. The shared frontend heartbeat is therefore not just a visual online indicator; it keeps an active room from being treated as abandoned. Do not remove it without changing and testing cleanup behavior.
 - Applied migration ledger contains versions not present in the GitHub main `supabase/migrations` directory, including:
   - `20261230160122_expand_fate_wheel_modes_and_restart`
   - `20270101040758_fix_shared_room_presence`
@@ -81,10 +83,12 @@ A read-only inventory of project `uphzzljxxoljlhurkqgt` found:
 
 ## Acceptance status
 
-- Source inventory: started.
+- Source inventory: completed for all 11 game routes.
+- Existing baseline `main` already avoids the extra readiness, kick, and synchronized-pause layer added on the separate `feature/unified-room-lifecycle-v1` branch. The clean branch intentionally starts from `main` rather than inheriting those 69 commits.
+- GitHub Actions build and lint passed on the docs-only plan commits (runs #367 and #368); no application code changes have been made on this clean branch yet.
 - Clean implementation branch: created from main.
 - Application code simplified: not yet.
 - Database migration history reconciled: not yet.
-- Free test database: not yet provisioned.
+- Free test database: blocked by the account's current two active Free projects (Party Game Collection and the separate TIME BOMB Party project). Supabase Free allows two active projects per owner/admin across organizations; do not pause or alter either existing project just to free a slot.
 - Two-device multiplayer tests: not yet run.
 - Production deployment: untouched.
