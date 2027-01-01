@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import RoomInviteActions from "@/components/room-invite-actions";
 import RoomEntryPanel from "@/components/room-entry-panel";
 import RoomPlayerList from "@/components/room-player-list";
+import { clearRoomInviteParam } from "@/lib/room-invite";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -154,6 +155,7 @@ export default function ReactionTestGame() {
     });
     if (error) { setSyncError(error.message); return; }
     const room = data as { room_code: string; player_id: string; players?: SyncPlayer[] };
+    clearRoomInviteParam();
     setSyncRoomCode(room.room_code); setSyncPlayerId(room.player_id); setSyncIsHost(true);
     setSyncPlayers(room.players ?? []);
     window.localStorage.setItem("reaction-test-session", JSON.stringify({ roomCode: room.room_code, playerId: room.player_id, isHost: true }));
@@ -169,6 +171,7 @@ export default function ReactionTestGame() {
     });
     if (error) { setSyncError(error.message); return; }
     const room = data as { room_code: string; player_id: string };
+    clearRoomInviteParam();
     setSyncRoomCode(room.room_code); setSyncPlayerId(room.player_id); setSyncIsHost(false);
     window.localStorage.setItem("reaction-test-session", JSON.stringify({ roomCode: room.room_code, playerId: room.player_id, isHost: false }));
     setStage("syncLobby");
