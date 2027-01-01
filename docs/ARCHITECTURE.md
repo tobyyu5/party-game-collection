@@ -1,57 +1,76 @@
 # Architecture
 
-## Stack
+## Current production boundary
 
-- **Web framework:** Next.js
-- **Hosting/deployment:** Vercel
-- **Database and guest-room backend:** Supabase
-- **Source control:** GitHub
+- **Application:** Next.js 15 / React 19.
+- **Current live hosting:** Vercel Production.
+- **Current live multiplayer backend:** Supabase project retained for rollback until Cloudflare cutover is explicitly approved.
+- **Source control:** GitHub.
+- **Migration branch:** `cloudflare/migration-pre-release`; this is isolated from `main` and must not be treated as a production release.
 
-## Shared multiplayer model
+## Target Cloudflare architecture
 
-- `rooms` stores the game slug, room code, host, capacity, and room status.
-- `room_players` stores each guest identity, display name, host role, and heartbeat.
-- `game_sessions` stores public game phase, round number, state, and an optimistic revision.
-- `game_private_states` stores per-player private answers, roles, rankings, and turn submissions. RLS is enabled and direct anon table reads/writes are not granted.
+- **Cloudflare Pages:** static export of the Next.js client.
+- **Cloudflare Workers:** server-side `/api/rpc` entry point and request validation.
+- **Durable Objects (SQLite-backed):** one authoritative object per room; serializes state transitions, stores player membership/private state, enforces host and member permissions, handles room expiry and broadcasts updates.
+- **WebSocket:** room event transport, with authenticated snapshot/reconnect and periodic RPC refresh as recovery.
+- **D1:** optional catalogue store for persistent content only. Live room state remains in room-scoped Durable Objects.
+- **TIME BOMB Party:** remains a separate legacy game and is not merged into the Party Game Collection backend.
 
-### Shared RPCs
+## Room and game model
 
-- `create_party_room` / `join_party_room`: create or join a room.
-- `get_party_game_session`: validates room membership and returns the public state plus only the caller's private state until the appropriate reveal phase.
-- `save_party_game_session`: validates membership, expected revision, host permissions, and game-specific completion before advancing protected reveal/result phases.
-- `set_party_game_private_states`: host-only initialization of player-private payloads.
-- `touch_party_game_player`: heartbeat for reconnect and player presence.
+A room-scoped Durable Object owns:
+- Room code, game slug, host, capacity, lifecycle and expiry.
+- Player identities, names, join order and presence timestamps.
+- Public session phase, round, revision and state.
+- Per-player private state and game-specific records.
+- Game-specific transitions for Most Likely, Undercover, Fate Wheel, shared-session games, and Reaction Test.
 
-The shared-room client polls the session once per second and sends a heartbeat every 15 seconds. This is the current synchronization transport for GAME 04, 05, 07, and 08. GAME 01, 02, and 03 retain their existing game-specific RPC/state models; GAME 06 retains its dedicated Realtime flow and its separate in-person host-observation mode. The shared `RoomInviteActions` component provides copy-code, copy-link, and native-share controls across these room implementations. Invite URLs preserve the current game route and carry only the room code in the `room` query parameter; the matching game route pre-fills the join field. GAME 09 and GAME 10 use the shared room provider as a lobby shell while their gameplay rules remain unconfirmed and start controls are intentionally absent. GAME 11 remains isolated.
+The browser uses `lib/game-api/client.ts` for JSON RPC and WebSocket channel calls. The adapter preserves the existing `{ data, error }` response shape while the backend is ported. New code must not import Supabase.
 
-### Privacy and integrity
+## Multiplayer games
 
-- Private game payloads are stored separately from public session state.
-- The RPC only returns the caller's private payload during private turns.
-- GAME 04 reveals the turn chain only after all players submit; the previous step is returned only to the current player during play.
-- GAME 05 reveals answers and guesses only after all players submit.
-- GAME 07 reveals only vote fields during runoff and reveals roles/case truth after the result.
-- GAME 08 reveals rankings only after every player submits the active round.
-- Session writes use optimistic revision checks to reject stale concurrent updates.
-- Security-definer RPCs use an empty search path, schema-qualified objects, and explicit membership/host checks.
+| Game | Route | Target backend |
+|---|---|---|
+| 01 Most Likely | `/games/most-likely` | Room Durable Object |
+| 02 Undercover | `/games/undercover` | Room Durable Object + versioned word-pair catalogue |
+| 03 Fate Wheel | `/games/fate-wheel` | Room Durable Object |
+| 04 Broken Telephone | `/games/broken-telephone` | Room Durable Object |
+| 05 Know Me | `/games/know-me` | Room Durable Object |
+| 06 Reaction Test | `/games/reaction-test` | Room Durable Object + WebSocket |
+| 07 Whodunit | `/games/whodunit` | Room Durable Object |
+| 08 Ranking Chaos | `/games/ranking-chaos` | Room Durable Object |
+| 09 Music Quiz | `/games/music-quiz` | Existing local/client-side behavior until its multiplayer scope is specified |
+| 10 Secret Mission | `/games/secret-mission` | Existing local/client-side behavior until its multiplayer scope is specified |
+| 11 Time Bomb | `/games/time-bomb` | Preserve standalone embedded implementation |
 
-## Design requirements
+## Security and integrity requirements
 
-- Keep game-specific rules separate from shared room and player infrastructure.
-- Treat server-side validation as authoritative for protected phase transitions.
-- Persist durable game state in Supabase rather than relying on one browser's memory.
-- Keep secrets in environment variables, never in committed source files.
-- Keep database schema changes in source-controlled migrations.
+- Every read/write validates room membership and expiry inside the Durable Object.
+- Host-only actions validate the stored host identity server-side.
+- Player IDs are unguessable credentials; never log them.
+- Private state is returned only to its owner until each game's documented reveal phase.
+- Whodunit runoff must reveal only vote fields; Broken Telephone must redact the prior step except for the current player.
+- State transitions are serialized per room; stale revisions are rejected.
+- Host departure ends the room; transient disconnect is handled separately.
+- API input, room capacity, game phase, vote eligibility, and action sequence are validated server-side.
+- Secrets stay in Cloudflare/GitHub secret storage and never enter browser bundles or committed source.
 
-## Deployment and acceptance
+## Migration status (not release-ready)
 
-- Preview and Production Supabase environment variables are configured in Vercel.
-- Production SSO/deployment protection must remain enabled.
-- GitHub Actions Build check includes the Next.js production build and ESLint.
-- A passing build is not the same as a real cross-device acceptance test. Final testing with separate phones/browsers remains a user acceptance step.
+- [x] Isolated source branch created from the exact snapshot used by the Cloudflare test workflow.
+- [x] Target architecture documented.
+- [x] Initial Durable Object and shared-room RPC foundation added.
+- [x] First-pass Undercover, Fate Wheel and Reaction Test handlers added.
+- [x] Client adapter added; Most Likely, Undercover, Fate Wheel, Reaction Test and shared-room provider migrated to it.
+- [ ] Complete remaining shared-session RPC behavior and edge-case parity.
+- [ ] Type-check and automated test all Worker/game handlers.
+- [ ] Verify all 11 routes and game-specific UI flows.
+- [ ] Test concurrent actions, private-state isolation, reconnect, host departure and room expiry.
+- [ ] Deploy Worker and Pages to an isolated Cloudflare preview only after credentials/permissions are confirmed.
+- [ ] Complete independent multi-client browser acceptance.
+- [ ] Remove historical Supabase code/config only after a verified cutover and explicit owner approval.
 
-## Not yet established
+## Release policy
 
-- The app uses guest nicknames and room membership rather than a full user-account authentication model.
-- Cross-device behaviour still needs final real-device acceptance.
-- Vercel deployment availability is subject to the project's plan quota.
+No change to Vercel Production, no merge to the production branch, no public Cloudflare release, and no Supabase pause/deletion is authorized by this migration work. Stop at the pre-release acceptance gate and request explicit approval before cutover.
