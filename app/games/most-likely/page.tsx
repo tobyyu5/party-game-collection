@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+function definitiveMostLikelyRoomEnd(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /Room not found or expired\\.|Player access denied\\./i.test(message);
+}
+
 type Player = { id: string; name: string; is_host: boolean };
 type RoomState = {
   room_code: string;
@@ -214,8 +219,16 @@ export default function MostLikelyGame() {
           p_room_code: roomCode,
           p_player_id: playerId,
         });
+        if (error && active) {
+          if (definitiveMostLikelyRoomEnd(error)) {
+            window.localStorage.removeItem("most-likely-player-session");
+            setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
+            setNotice("房主已結束房間，已返回遊戲入口。");
+            return;
+          }
+          setNotice(error.message);
+        }
         if (!error && active) setRoom(data as RoomState);
-        if (error && active) setNotice(error.message);
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : "同步失敗。");
       }
