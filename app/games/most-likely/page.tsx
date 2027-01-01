@@ -253,10 +253,13 @@ export default function MostLikelyGame() {
               p_room_code: roomCode, p_player_id: playerId,
             });
             if (verifyError) throw verifyError;
-          } catch {
-            if (active) {
+          } catch (verifyError) {
+            if (active && definitiveMostLikelyRoomEnd(verifyError)) {
+              window.localStorage.removeItem("most-likely-player-session");
               setRoom(null); setRoomCode(""); setPlayerId(""); setStage("setup");
               setNotice("房間已結束或你的連線資格已失效，請重新加入。");
+            } else if (active) {
+              setNotice("連線暫時中斷，保留房間資料並等待重新確認。");
             }
           }
         }
