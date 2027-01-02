@@ -278,6 +278,8 @@ export default function ReactionTestGame() {
       }
     };
     channel
+      .on("broadcast", { event: "room_snapshot" }, () => { void refresh(); })
+      .on("broadcast", { event: "room_update" }, () => { void refresh(); })
       .on("broadcast", { event: "lobby_update" }, () => { void refresh(); })
       .on("broadcast", { event: "signal" }, () => { toneRef.current(560, 0.1, "square"); void refresh(); })
       .on("broadcast", { event: "question_finished" }, () => { void refresh(); })
@@ -286,9 +288,8 @@ export default function ReactionTestGame() {
       .subscribe(status => setSyncConnected(status === "SUBSCRIBED"));
     syncChannelRef.current = channel;
     void refresh();
-    const poll = window.setInterval(() => { void refresh(); }, 6000);
     return () => {
-      active = false; window.clearInterval(poll); setSyncConnected(false);
+      active = false; setSyncConnected(false);
       if (syncChannelRef.current === channel) syncChannelRef.current = null;
       void client.removeChannel(channel);
     };
