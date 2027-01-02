@@ -97,43 +97,26 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
 
   useEffect(() => {
     if (!snapshot || !playerId) return;
-    let active = true;
     const client = getGameApiClient();
     if (!client) return;
-    const poll = async () => {
-      try {
-        const { data, error } = await client.rpc("get_party_game_session", {
-          p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
-        });
-        if (error) throw error;
-        if (active) setSnapshot(data as PartyGameSnapshot);
-      } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "房間同步暫時中斷。");
-      }
-    };
-    const heartbeat = async () => {
-      try {
-        await client.rpc("touch_party_game_player", {
-          p_room_code: snapshot.room.code, p_game_slug: gameSlug, p_player_id: playerId
-        });
-      } catch {
-        // A later heartbeat retries; stale presence expires server-side after 45 seconds.
-      }
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") void heartbeat();
-    };
-    void heartbeat();
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("focus", handleVisibilityChange);
-    const pollTimer = window.setInterval(() => void poll(), 1000);
-    const heartbeatTimer = window.setInterval(() => void heartbeat(), 15000);
+    const channel = client.channel("room:" + snapshot.room.code, { playerId })
+      .on("broadcast", { event: "room_update" }, message => {
+        if (message.payload && typeof message.payload === "object") {
+          setSnapshot(message.payload as PartyGameSnapshot);
+        }
+      })
+      .on("broadcast", { event: "room_snapshot" }, message => {
+        if (message.payload && typeof message.payload === "object") {
+          setSnapshot(message.payload as PartyGameSnapshot);
+        }
+      })
+      .subscribe(status => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setNotice("多人連線暫時中斷，系統正在嘗試重新連線。");
+        }
+      });
     return () => {
-      active = false;
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("focus", handleVisibilityChange);
-      window.clearInterval(pollTimer);
-      window.clearInterval(heartbeatTimer);
+      void client.removeChannel(channel);
     };
   }, [gameSlug, playerId, snapshot?.room.code]);
 
