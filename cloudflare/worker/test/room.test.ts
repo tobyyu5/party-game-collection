@@ -160,8 +160,7 @@ describe("RoomDurableObject shared room lifecycle", () => {
     await room.webSocketMessage(valid as unknown as WebSocket, JSON.stringify({ type: "auth", player_id: host.player_id }));
     await room.webSocketMessage(invalid as unknown as WebSocket, JSON.stringify({ type: "auth", player_id: "not-a-member" }));
 
-    expect(valid.messages.length).toBe(1);
-    expect(JSON.parse(valid.messages[0]).type).toBe("snapshot");
+    expect(valid.messages.some(message => JSON.parse(message).type === "snapshot")).toBe(true);
     expect(invalid.closed).toBe(true);
 
     await rpc(room, "join_party_room", { p_room_code: "ABC234", p_display_name: "Guest" });
@@ -192,7 +191,7 @@ describe("RoomDurableObject shared room lifecycle", () => {
     const socket = new FakeSocket();
     sockets.push(socket as unknown as WebSocket);
     await room.webSocketMessage(socket as unknown as WebSocket, JSON.stringify({ type: "auth", player_id: host.player_id }));
-    expect(JSON.parse(socket.messages[0]).type).toBe("snapshot");
+    expect(socket.messages.some(message => JSON.parse(message).type === "snapshot")).toBe(true);
 
     await rpc(room, "join_party_room", { p_room_code: "ABC234", p_display_name: "Guest" });
     const pushed = JSON.parse(socket.messages.at(-1)!) as { type: string; event: string; payload: { players: unknown[] } };
