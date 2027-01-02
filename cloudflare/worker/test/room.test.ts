@@ -11,11 +11,13 @@ import { RoomDurableObject } from "../src/room";
 
 class MemoryStorage {
   private values = new Map<string, unknown>();
+  alarmTime: number | null = null;
   async get<T>(key: string): Promise<T | undefined> { return this.values.get(key) as T | undefined; }
   async put<T>(key: string, value: T): Promise<void> { this.values.set(key, structuredClone(value)); }
   async delete(key: string): Promise<boolean> { return this.values.delete(key); }
   async deleteAll(): Promise<void> { this.values.clear(); }
-  async setAlarm(_time: number): Promise<void> {}
+  async setAlarm(time: number): Promise<void> { this.alarmTime = time; }
+  async deleteAlarm(): Promise<void> { this.alarmTime = null; }
 }
 
 function makeRoomObject() {
@@ -165,6 +167,80 @@ describe("RoomDurableObject shared room lifecycle", () => {
     await rpc(room, "join_party_room", { p_room_code: "ABC234", p_display_name: "Guest" });
     expect(valid.messages.length).toBeGreaterThan(1);
     expect(invalid.messages.length).toBe(0);
+  });
+
+  it("pushes personalized room snapshots over WebSocket without polling", async () => {
+    class FakeSocket {
+      attachment: { playerId?: string | null } | null = { playerId: null };
+      messages: string[] = [];
+      serializeAttachment(value: { playerId?: string | null }) { this.attachment = value; }
+      deserializeAttachment() { return this.attachment; }
+      send(value: string) { this.messages.push(value); }
+      close() {}
+    }
+    const storage = new MemoryStorage();
+    const sockets: WebSocket[] = [];
+    const ctx = {
+      storage,
+      blockConcurrencyWhile: async (callback: () => Promise<void>) => callback(),
+      getWebSockets: () => sockets,
+      acceptWebSocket: (socket: WebSocket) => { sockets.push(socket); },
+    };
+    const room = new RoomDurableObject(ctx as unknown as DurableObjectState, {});
+    const created = await rpc(room, "create_party_room", { p_game_slug: "know-me", p_display_name: "Host" });
+    const host = created.body.data as { player_id: string };
+    const socket = new FakeSocket();
+    sockets.push(socket as unknown as WebSocket);
+    await room.webSocketMessage(socket as unknown as WebSocket, JSON.stringify({ type: "auth", player_id: host.player_id }));
+    expect(JSON.parse(socket.messages[0]).type).toBe("snapshot");
+
+    await rpc(room, "join_party_room", { p_room_code: "ABC234", p_display_name: "Guest" });
+    const pushed = JSON.parse(socket.messages.at(-1)!) as { type: string; event: string; payload: { players: unknown[] } };
+    expect(pushed.type).toBe("broadcast");
+    expect(pushed.event).toBe("room_update");
+    expect(pushed.payload.players).toHaveLength(2);
+  });
+
+  it("expires a room ten minutes after the host WebSocket disconnects", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-02T00:00:00.000Z"));
+    try {
+      const storage = new MemoryStorage();
+      const sockets: WebSocket[] = [];
+      const ctx = {
+        storage,
+        blockConcurrencyWhile: async (callback: () => Promise<void>) => callback(),
+        getWebSockets: () => sockets,
+        acceptWebSocket: (socket: WebSocket) => { sockets.push(socket); },
+      };
+      const room = new RoomDurableObject(ctx as unknown as DurableObjectState, {});
+      const created = await rpc(room, "create_party_room", { p_game_slug: "most-likely", p_display_name: "Host" });
+      const host = created.body.data as { player_id: string };
+      const joined = await rpc(room, "join_party_room", { p_room_code: "ABC234", p_display_name: "Guest" });
+      const guest = joined.body.data as { player_id: string };
+
+      class FakeSocket {
+        attachment: { playerId?: string | null } | null = { playerId: host.player_id };
+        messages: string[] = [];
+        serializeAttachment(value: { playerId?: string | null }) { this.attachment = value; }
+        deserializeAttachment() { return this.attachment; }
+        send(value: string) { this.messages.push(value); }
+        close() {}
+      }
+      const socket = new FakeSocket();
+      sockets.push(socket as unknown as WebSocket);
+      await room.webSocketClose(socket as unknown as WebSocket);
+      expect(storage.alarmTime).toBe(Date.now() + 10 * 60 * 1000);
+
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+      await room.alarm();
+      const afterExpiry = await rpc(room, "get_party_game_session", {
+        p_room_code: "ABC234", p_game_slug: "most-likely", p_player_id: guest.player_id,
+      });
+      expect(afterExpiry.status).toBe(400);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps private game state scoped to each player and redacts Whodunit runoff data", async () => {
