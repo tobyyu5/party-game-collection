@@ -210,9 +210,10 @@ export default function MostLikelyGame() {
   useEffect(() => {
     if (!roomCode || !playerId) return;
     let active = true;
-    const poll = async () => {
+    const client = getGameApiClient();
+    const refreshState = async () => {
       try {
-        const { data, error } = await getGameApiClient().rpc("get_party_room_state", {
+        const { data, error } = await client.rpc("get_party_room_state", {
           p_room_code: roomCode,
           p_player_id: playerId,
         });
@@ -222,9 +223,17 @@ export default function MostLikelyGame() {
         if (active) setNotice(error instanceof Error ? error.message : "同步失敗。");
       }
     };
-    void poll();
-    const timer = window.setInterval(poll, 1800);
-    return () => { active = false; window.clearInterval(timer); };
+    const channel = client.channel("room:" + roomCode, { playerId })
+      .on("broadcast", { event: "room_snapshot" }, () => { void refreshState(); })
+      .on("broadcast", { event: "room_update" }, () => { void refreshState(); })
+      .subscribe(status => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setNotice("多人連線暫時中斷，正在重新連線。");
+      });
+    void refreshState();
+    return () => {
+      active = false;
+      void client.removeChannel(channel);
+    };
   }, [roomCode, playerId]);
 
   async function enterRoom(mode: "create" | "join") {
