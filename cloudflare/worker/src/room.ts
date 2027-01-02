@@ -170,7 +170,7 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
             this.room.host_offline_expires_at = null;
             await this.ctx.storage.setAlarm(new Date(this.room.room.expires_at).getTime());
           }
-          await this.save();
+          await this.persistAndBroadcast();
           socket.send(JSON.stringify({ type: "snapshot", data: this.snapshotFor(playerId) }));
         } catch {
           socket.close(1008, "Invalid authentication message.");
@@ -195,6 +195,7 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
               this.room!.host_offline_expires_at = new Date(Date.now() + 10 * 60 * 1000).toISOString();
               await this.ctx.storage.setAlarm(Date.now() + 10 * 60 * 1000);
             }
+            this.broadcastEvent("lobby_update", { players_changed: true });
             await this.persistAndBroadcast();
           }
         }
@@ -443,6 +444,7 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
     if (player.is_host) {
       room.host_offline_expires_at = new Date(Date.now() + 10 * 60 * 1000).toISOString();
       await this.ctx.storage.setAlarm(Date.now() + 10 * 60 * 1000);
+      this.broadcastEvent("lobby_update", { players_changed: true });
     }
     return true;
   }
