@@ -28,7 +28,11 @@ export class GameApiChannel {
   }
 
   private connect(): void {
-    const roomCode = this.topic.startsWith("reaction:") ? this.topic.slice("reaction:".length) : "";
+    const roomCode = this.topic.startsWith("reaction:")
+      ? this.topic.slice("reaction:".length)
+      : this.topic.startsWith("room:")
+        ? this.topic.slice("room:".length)
+        : "";
     const base = getApiBaseUrl();
     if (!roomCode || !this.playerId || !base || typeof WebSocket === "undefined") {
       this.statusCallback?.("CHANNEL_ERROR");
@@ -56,13 +60,16 @@ export class GameApiChannel {
           const message = JSON.parse(String(event.data)) as { type?: string; event?: string; payload?: unknown };
           if (message.type === "snapshot") {
             this.reconnectAttempts = 0;
+            for (const handler of this.handlers) {
+              if (handler.event === "room_snapshot") handler.callback({ payload: message.data });
+            }
             this.statusCallback?.("SUBSCRIBED");
           }
           if (message.type === "broadcast" && message.event) {
             for (const handler of this.handlers) if (handler.event === message.event) handler.callback({ payload: message.payload });
           }
         } catch {
-          // Ignore malformed event frames; periodic state refresh remains the recovery path.
+          // Ignore malformed event frames; the next reconnect snapshot restores the latest state.
         }
       };
     } catch {
