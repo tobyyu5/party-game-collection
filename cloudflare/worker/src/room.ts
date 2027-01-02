@@ -162,7 +162,6 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
             socket.close(1008, "Player access denied.");
             return;
           }
-          socket.serializeAttachment({ playerId });
           const player = this.findPlayer(playerId)!;
           player.is_connected = true;
           player.last_seen_at = nowIso();
@@ -171,6 +170,7 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
             await this.ctx.storage.setAlarm(new Date(this.room.room.expires_at).getTime());
           }
           await this.persistAndBroadcast();
+          socket.serializeAttachment({ playerId });
           socket.send(JSON.stringify({ type: "snapshot", data: this.snapshotFor(playerId) }));
         } catch {
           socket.close(1008, "Invalid authentication message.");
