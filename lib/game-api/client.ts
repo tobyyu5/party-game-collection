@@ -57,7 +57,7 @@ export class GameApiChannel {
       socket.onerror = () => this.statusCallback?.("CHANNEL_ERROR");
       socket.onmessage = event => {
         try {
-          const message = JSON.parse(String(event.data)) as { type?: string; event?: string; payload?: unknown };
+          const message = JSON.parse(String(event.data)) as { type?: string; event?: string; payload?: unknown; data?: unknown };
           if (message.type === "snapshot") {
             this.reconnectAttempts = 0;
             for (const handler of this.handlers) {
