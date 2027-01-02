@@ -22,3 +22,24 @@ jobs:
         run: npm run build
       - name: Run ESLint
         run: npm run lint
+
+  cloudflare-worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare/worker
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Worker dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check Worker
+        run: npm run typecheck
+      - name: Test Worker
+        run: npm test
+      - name: Wrangler dry-run (no deployment)
+        run: npm run dryRun
