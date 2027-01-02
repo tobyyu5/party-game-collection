@@ -66,7 +66,7 @@ export function PartyGameRoomProvider({ gameSlug, maxPlayers = 12, children }: {
     if (error) throw error;
     setSnapshot(data as PartyGameSnapshot);
     return data as PartyGameSnapshot;
-  }, [gameSlug, playerId, snapshot?.room.code]);
+  }, [playerId, snapshot?.room.code]);
 
   useEffect(() => {
     const invitedCode = new URLSearchParams(window.location.search).get("room");
