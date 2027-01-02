@@ -224,10 +224,12 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
           return;
         }
       }
-      const roomExpiry = new Date(this.room.room.expires_at).getTime();
-      if (roomExpiry > Date.now()) {
-        await this.ctx.storage.setAlarm(roomExpiry);
-        return;
+      if (offlineDeadline === null) {
+        const roomExpiry = new Date(this.room.room.expires_at).getTime();
+        if (roomExpiry > Date.now()) {
+          await this.ctx.storage.setAlarm(roomExpiry);
+          return;
+        }
       }
       this.broadcast({ type: "room_ended", reason: "expired" });
       this.room = null;
