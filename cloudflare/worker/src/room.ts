@@ -35,6 +35,7 @@ type RoomState = {
   undercover_assignments: Record<string, { role: "civilian" | "undercover" | "blank"; secret_word: string | null }>;
   undercover_ready: string[];
   undercover_votes: Record<string, Record<string, string>>;
+  host_offline_expires_at?: string | null;
   reaction: {
     mode_index: number;
     question_index: number;
@@ -48,7 +49,6 @@ type RoomState = {
 };
 
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
-const PRESENCE_TIMEOUT_MS = 45_000;
 
 function objectValue(value: unknown): JsonObject {
   return value && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : {};
@@ -163,6 +163,14 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
             return;
           }
           socket.serializeAttachment({ playerId });
+          const player = this.findPlayer(playerId)!;
+          player.is_connected = true;
+          player.last_seen_at = nowIso();
+          if (player.is_host && this.room.host_offline_expires_at) {
+            this.room.host_offline_expires_at = null;
+            await this.ctx.storage.setAlarm(new Date(this.room.room.expires_at).getTime());
+          }
+          await this.save();
           socket.send(JSON.stringify({ type: "snapshot", data: this.snapshotFor(playerId) }));
         } catch {
           socket.close(1008, "Invalid authentication message.");
@@ -183,8 +191,11 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
           if (player) {
             player.is_connected = false;
             player.last_seen_at = nowIso();
-            await this.save();
-            this.broadcastEvent("lobby_update", { players_changed: true });
+            if (player.is_host) {
+              this.room!.host_offline_expires_at = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+              await this.ctx.storage.setAlarm(Date.now() + 10 * 60 * 1000);
+            }
+            await this.persistAndBroadcast();
           }
         }
       } catch {
@@ -197,7 +208,27 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
     await this.ready;
     await this.withLock(async () => {
       if (!this.room) return;
-      this.room.room.status = "ended";
+      const offlineDeadline = this.room.host_offline_expires_at
+        ? new Date(this.room.host_offline_expires_at).getTime()
+        : null;
+      if (offlineDeadline !== null && offlineDeadline > Date.now()) {
+        await this.ctx.storage.setAlarm(offlineDeadline);
+        return;
+      }
+      if (offlineDeadline !== null) {
+        const host = this.findPlayer(this.room.room.host_player_id);
+        if (host?.is_connected) {
+          this.room.host_offline_expires_at = null;
+          await this.ctx.storage.setAlarm(new Date(this.room.room.expires_at).getTime());
+          await this.save();
+          return;
+        }
+      }
+      const roomExpiry = new Date(this.room.room.expires_at).getTime();
+      if (roomExpiry > Date.now()) {
+        await this.ctx.storage.setAlarm(roomExpiry);
+        return;
+      }
       this.broadcast({ type: "room_ended", reason: "expired" });
       this.room = null;
       await this.ctx.storage.deleteAll();
@@ -306,6 +337,7 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
       undercover_assignments: {},
       undercover_ready: [],
       undercover_votes: {},
+      host_offline_expires_at: null,
       reaction: { mode_index: 0, question_index: 0, signal_index: 0, signal: {}, signal_started_at: null, signal_deadline_at: null, signal_finalized_at: null, responses: {} },
     };
     await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
@@ -331,7 +363,6 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
 
   private getPartyGameSession(args: JsonObject): unknown {
     const room = this.requireMember(args.p_player_id, text(args.p_game_slug));
-    this.refreshPresence(room);
     const playerId = text(args.p_player_id);
     const privateState = room.private_states[playerId] ?? {};
     const phase = room.session.phase;
@@ -401,12 +432,16 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
     return true;
   }
 
-  private leaveRoom(args: JsonObject): boolean {
+  private async leaveRoom(args: JsonObject): Promise<boolean> {
     const room = this.requireMember(args.p_player_id, text(args.p_game_slug));
     const playerId = text(args.p_player_id);
     const player = this.findPlayer(playerId)!;
     player.is_connected = false;
     player.last_seen_at = nowIso();
+    if (player.is_host) {
+      room.host_offline_expires_at = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      await this.ctx.storage.setAlarm(Date.now() + 10 * 60 * 1000);
+    }
     return true;
   }
 
@@ -1098,12 +1133,6 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
     const room = this.requireMember(playerId);
     return this.getPartyGameSession({ p_player_id: playerId, p_game_slug: room.room.game_slug });
   }
-  private refreshPresence(room: RoomState): void {
-    const cutoff = Date.now() - PRESENCE_TIMEOUT_MS;
-    for (const player of room.players) {
-      if (new Date(player.last_seen_at).getTime() < cutoff) player.is_connected = false;
-    }
-  }
   private findPlayer(playerId: string): RoomPlayer | undefined {
     return this.room?.players.find(player => player.id === playerId);
   }
@@ -1127,7 +1156,20 @@ export class RoomDurableObject extends DurableObject<RoomEnv> {
   private async persistAndBroadcast(): Promise<void> {
     if (!this.room) return;
     await this.save();
-    this.broadcast({ type: "room_update", revision: this.room.session.revision });
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        const attachment = socket.deserializeAttachment() as { playerId?: string | null } | null;
+        const playerId = attachment?.playerId;
+        if (!playerId || !this.findPlayer(playerId)) continue;
+        socket.send(JSON.stringify({
+          type: "broadcast",
+          event: "room_update",
+          payload: this.snapshotFor(playerId),
+        }));
+      } catch {
+        // A closed or unauthenticated socket is skipped.
+      }
+    }
   }
   private async save(): Promise<void> {
     if (this.room) await this.ctx.storage.put("room", this.room);
