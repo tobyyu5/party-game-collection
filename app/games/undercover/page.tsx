@@ -90,18 +90,19 @@ export default function UndercoverGame() {
   useEffect(() => {
     if (!roomCode || !playerId) return;
     let active = true;
-    const poll = async () => {
+    const client = getGameApiClient();
+    const refreshState = async () => {
       try {
-        const { data, error } = await getGameApiClient().rpc("get_undercover_room_state", { p_room_code: roomCode, p_player_id: playerId });
+        const { data, error } = await client.rpc("get_undercover_room_state", { p_room_code: roomCode, p_player_id: playerId });
         if (error) throw error;
         const state = data as UndercoverRoom;
         if (state.phase === "finished") {
-          const { data: result, error: resultError } = await getGameApiClient().rpc("undercover_game_result", { p_room_code: roomCode, p_player_id: playerId });
+          const { data: result, error: resultError } = await client.rpc("undercover_game_result", { p_room_code: roomCode, p_player_id: playerId });
           if (resultError) throw resultError;
           state.game_result = result as UndercoverRoom["game_result"];
         }
         if (["vote", "tie_vote", "round_complete"].includes(state.phase)) {
-          const { data: voteData, error: voteError } = await getGameApiClient().rpc("undercover_vote_state", { p_room_code: roomCode, p_player_id: playerId });
+          const { data: voteData, error: voteError } = await client.rpc("undercover_vote_state", { p_room_code: roomCode, p_player_id: playerId });
           if (voteError) throw voteError;
           state.vote_data = voteData as UndercoverRoom["vote_data"];
         }
@@ -110,8 +111,17 @@ export default function UndercoverGame() {
         if (active) setNotice(error instanceof Error ? error.message : "同步失敗，請重新整理。");
       }
     };
-    const timer = window.setInterval(() => void poll(), 1800);
-    return () => { active = false; window.clearInterval(timer); };
+    const channel = client.channel("room:" + roomCode, { playerId })
+      .on("broadcast", { event: "room_snapshot" }, () => { void refreshState(); })
+      .on("broadcast", { event: "room_update" }, () => { void refreshState(); })
+      .subscribe(status => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setNotice("多人連線暫時中斷，正在重新連線。");
+      });
+    void refreshState();
+    return () => {
+      active = false;
+      void client.removeChannel(channel);
+    };
   }, [roomCode, playerId]);
 
   useEffect(() => {
